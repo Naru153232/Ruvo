@@ -42,6 +42,8 @@ import { MenuButton } from "ruvo";
 
 メニューの項目。`destructive` は赤い文字、`checked` は選択中の印です。
 
+選択した行に表示した項目の `onPress` を呼びます。OS のメニューは開いた時点、Ruvo が描くメニューはその行を最後に描いた時点の処理を使います。`onPress` をメソッドとして書いた場合、`this` はその項目です。
+
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
 | `{ label: string; onPress: () => void; disabled?: boolean; destructive?: boolean; checked?: boolean }[]` | なし | すべて |

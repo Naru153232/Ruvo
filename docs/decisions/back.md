@@ -10,6 +10,7 @@
 - [Engine](../../crates/ruvo-engine/src/input.rs) はこのノードがツリーに属し、表示と入力が有効な間だけ番号を返します。Android の戻る操作と iOS で確定した操作は、共通の `GoBack` の押下と解放を経由します。各 OS で直接履歴を書き換えると、画面側でのキーの処理や取り消しを飛ばしてしまいます。
 - [iOS ホスト](../../crates/ruvo-shell-ios/src/ios/back.rs) は [UIKit の画面端の認識器](https://developer.apple.com/documentation/uikit/uiscreenedgepangesturerecognizer) を初めて戻れる画面で作ります。認識中の通常入力は [UIKit のキャンセル](https://developer.apple.com/documentation/uikit/uigesturerecognizer/cancelstouchesinview) を Engine に伝えます。前面でなくなるとき、画面やレイアウトの方向が変わったときは操作を中止します。
 - [支援技術から閉じる操作](https://developer.apple.com/documentation/objectivec/nsobject-swift.class/accessibilityperformescape%28%29) は [対象の照合](../../crates/ruvo-engine/src/semantics.rs) を行い、現在の画面に属する読み上げ要素が操作された場合に限って一つ戻ります。処理後に画面が変わったかを返します。
+- 指を離してから戻る動きが終わるまでの予約は、操作を始めたルーターと最前面の画面に結び付けます。別の画面に移った後に届いた通知では履歴を変えません。履歴を外れた画面の表示と動きの記録は、退出の動きが終わったら一緒に解放します。
 
 ## 制約と見直す条件
 

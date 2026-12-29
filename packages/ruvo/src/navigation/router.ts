@@ -653,7 +653,34 @@ export function Router(props: RouterProps): VNode {
 	// 指の通知は後から届くので、最新の表示の状態を ref に置く。
 	const gesture = useRef({ swipeable, key: shown.key, sign });
 
-	gesture.current = { swipeable, key: shown.key, sign };
+	useLayoutEffect(() => {
+		gesture.current = { swipeable, key: shown.key, sign };
+	}, [swipeable, shown.key, sign]);
+
+	// 指を離した画面だけが終了を待つ。画面の変更と Router の破棄で予約を取り消す。
+	useLayoutEffect(() => {
+		if (!dragging || dragging.phase === "drag") {
+			return;
+		}
+
+		const timer = clock.setTimeout(() => {
+			if (active.value !== owner || drag.current !== dragging
+				|| top(owner.nav.value).key !== dragging.key) {
+				return;
+			}
+
+			// ブラウザで履歴の移動が保留になっても、別の画面を戻さない。
+			if (dragging.phase === "done" && goBack(owner, (nav) =>
+				active.value === owner && top(nav).key === dragging.key ? 1 : 0)) {
+				return;
+			}
+
+			drag.current = null;
+			redraw();
+		}, SETTLE);
+
+		return () => clock.clearTimeout(timer);
+	}, [owner, dragging]);
 
 	const [responder] = useState(() => {
 		/** 指を離した位置から、戻るか元に戻すかを決める。 */
@@ -666,18 +693,6 @@ export function Router(props: RouterProps): VNode {
 
 			drag.current = { ...active, phase };
 			redraw();
-			clock.setTimeout(() => {
-				if (drag.current?.key !== active.key || gesture.current.key !== active.key) {
-					return;
-				}
-
-				if (phase === "done" && router.back()) {
-					return;
-				}
-
-				drag.current = null;
-				redraw();
-			}, SETTLE);
 		}
 
 		return PanResponder.create({
@@ -712,11 +727,13 @@ export function Router(props: RouterProps): VNode {
 
 	const alive = new Set(current.tabs.flatMap((tab) => tab.stack.map((item) => item.key)));
 
-	contents.forEach((_, key) => {
+	// 退場中の画面だけは、動きが終わるまで中身と動きの指定を両方残す。
+	for (const key of motions.keys()) {
 		if (!alive.has(key) && key !== leaving?.key) {
+			motions.delete(key);
 			contents.delete(key);
 		}
-	});
+	}
 
 	const children = current.tabs.flatMap((tab) => tab.stack.map((item, index) => {
 		const route = required(routes, item.path);

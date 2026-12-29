@@ -52,6 +52,8 @@ const name = await promptDialog({ title: "名前", defaultValue: "無題" });
 
 どれも `native: false` を渡すと Ruvo が描きます。実機では未確認です。
 
+OS の表示では、タイトル、本文、ボタン名などはそれぞれ UTF-8 で 16 KiB までです。ボタンはキャンセルを含めて 256 個までです。`ActionSheet` にはキャンセルが自動で加わるので、操作は 255 個まで指定できます。上限を超えた依頼は選ばずに閉じた扱いになり、次の依頼に進みます。
+
 ## 指定
 
 ### `showToast(message, options)`
@@ -72,7 +74,7 @@ const name = await promptDialog({ title: "名前", defaultValue: "無題" });
 
 ### `ActionSheet.show(options)`
 
-選んだ操作の番号を返します。選ばずに閉じると `null` です。
+選んだ操作の番号を返します。選ばずに閉じると `null` です。`onPress` や `onCancel` がその場で例外を投げると、返した Promise はその例外で失敗します。
 
 | 名前 | 型 | 既定値 |
 |---|---|---|

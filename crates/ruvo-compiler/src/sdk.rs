@@ -268,6 +268,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/device/window.ts"),
 	),
 	(
+		"ruvo/settings",
+		"settings.ts",
+		include_str!("../../../packages/ruvo/src/device/settings.ts"),
+	),
+	(
 		"ruvo/screen",
 		"screen.ts",
 		include_str!("../../../packages/ruvo/src/device/screen.ts"),
@@ -728,6 +733,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/components/animated.ts"),
 	),
 	(
+		"ruvo/modal-events",
+		"modal-events.ts",
+		include_str!("../../../packages/ruvo/src/components/modal-events.ts"),
+	),
+	(
 		"ruvo/overlay",
 		"overlay.ts",
 		include_str!("../../../packages/ruvo/src/components/overlay.ts"),
@@ -828,9 +838,19 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/core/reactive.ts"),
 	),
 	(
+		"ruvo/references",
+		"references.ts",
+		include_str!("../../../packages/ruvo/src/core/references.ts"),
+	),
+	(
 		"ruvo/render",
 		"render.ts",
 		include_str!("../../../packages/ruvo/src/core/render.ts"),
+	),
+	(
+		"ruvo/render-pass",
+		"render-pass.ts",
+		include_str!("../../../packages/ruvo/src/core/render-pass.ts"),
 	),
 	(
 		"ruvo/runtime",

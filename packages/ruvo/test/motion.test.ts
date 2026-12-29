@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import { installMockHost } from "./mock-host.ts";
 
 const host = installMockHost();
-const { render, Accordion, ContextMenu, Drawer, Spinner } = await import("ruvo");
+const { render, Accordion, Animated, ContextMenu, Drawer, Spinner } = await import("ruvo");
 const { jsx } = await import("ruvo/jsx-runtime");
+const { clock } = await import("ruvo/timer");
 
 /** 指定した時間だけ待つ。 */
 const wait = (ms = 0) => new Promise((done) => setTimeout(done, ms));
@@ -61,4 +62,41 @@ test("Spinner draws a gray ring and a blue arc", () => {
 
 	assert.deepEqual(commands.map((command: { type: string }) => command.type), ["circle", "path"]);
 	assert.equal(commands[1].stroke, "#2563eb");
+});
+
+test("動きを減らすときは Animated の退場待ちを省き、途中の変更でも一度だけ閉じる", (t) => {
+	const timers = new Set<number>();
+	let closed = 0;
+	/** 退場の長さを区別できるよう、既定値より長くする。 */
+	function draw(visible: boolean): void {
+		render(jsx(Animated, {
+			visible, duration: 3000, onDismiss: () => { closed++; }, children: "内容",
+		}));
+	}
+
+	t.mock.method(clock, "setTimeout", (_run: () => void, delay: number) => {
+		assert.equal(delay, 3000);
+		timers.add(0);
+		return 0;
+	});
+	t.mock.method(clock, "clearTimeout", (id: number) => timers.delete(id));
+	host.emit(0, "viewport", { reducedMotion: true });
+	draw(true);
+	draw(false);
+	assert.doesNotMatch(host.dump(), /内容/);
+	assert.equal(closed, 1);
+	assert.equal(timers.size, 0);
+	host.emit(0, "viewport", { reducedMotion: false });
+	assert.doesNotMatch(host.dump(), /内容/);
+	draw(true);
+	draw(false);
+	assert.match(host.dump(), /内容/);
+	assert.equal(timers.size, 1);
+	host.emit(0, "viewport", { reducedMotion: true });
+	assert.doesNotMatch(host.dump(), /内容/);
+	assert.equal(timers.size, 0);
+	assert.equal(closed, 2);
+	render(null);
+	assert.equal(closed, 2);
+	host.emit(0, "viewport", { reducedMotion: false });
 });

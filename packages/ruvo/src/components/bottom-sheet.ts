@@ -1,6 +1,7 @@
 // 画面の下から出る、指で引いて高さを変えられる面。開閉の状態はアプリが持つ。
 // 中身は Ruvo が描く。iOS 16 以降は OS のシートに載せ、ほかは面も Ruvo が描いて動かす。
 import { withParts } from "ruvo/jsx-runtime";
+import { modalEvents } from "ruvo/modal-events";
 import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
 import { nativeControl } from "ruvo/native-control";
@@ -335,22 +336,7 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 		class: closing
 			? "ruvo-overlay ruvo-bottom-sheet-overlay ruvo-leaving"
 			: "ruvo-overlay ruvo-bottom-sheet-overlay",
-		// 閉じない場合も、戻る操作は受け取って後ろの画面へ渡さない。
-		ruvoBack: closing ? undefined : true,
-		"data-ruvo-modal": closing ? undefined : true,
-		pointerEvents: closing ? "none" : undefined,
-		onPress: (event: ClickEvent) => {
-			// この面を中に持つ押せる要素が、背景の操作を受け取らないようにする。
-			event.stopPropagation();
-			close();
-		},
-		onKeyDown: (event: KeyEvent) => {
-			if (event.key === "Escape" || event.key === "GoBack") {
-				event.preventDefault();
-				event.stopPropagation();
-				close();
-			}
-		},
+		...modalEvents(closing, close),
 		children: panel,
 	});
 };

@@ -2,6 +2,7 @@
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component } from "ruvo/jsx-runtime";
 import { nativeEvent } from "ruvo/native-event";
+import { measured } from "ruvo/references";
 import { flush, recheck } from "ruvo/render";
 import { respond } from "ruvo/responder";
 import { batch, runtime } from "ruvo/runtime";
@@ -251,6 +252,12 @@ function dispatch(id: number, type: string, payload: any): true | "heard" | unde
 		}
 
 		// 全体を囲む要素はアプリの要素ではないが、キーはアプリ全体の購読先に渡す。
+		// 計測は参照を外した時点で取り消しているので、ツリー全体を探す必要はない。
+		if (type === "measured") {
+			measured(id, payload);
+			return;
+		}
+
 		let path = id === runtime.wrapper ? [] : runtime.tree && pathTo(id, runtime.tree);
 
 		if (!path) {
@@ -259,15 +266,6 @@ function dispatch(id: number, type: string, payload: any): true | "heard" | unde
 				respond({ ...payload, type }, [], find);
 			}
 
-			return;
-		}
-
-		// `ref` の `measure` への答え。
-		if (type === "measured") {
-			const answer = runtime.measuring?.get(payload.token);
-
-			runtime.measuring?.delete(payload.token);
-			answer?.(payload);
 			return;
 		}
 

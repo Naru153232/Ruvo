@@ -1,15 +1,16 @@
 // 右クリックか長押しで開くメニュー。開閉の状態は部品が持つ。OS のメニューがあれば、それを開く。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { withParts } from "ruvo/jsx-runtime";
+import { modalEvents } from "ruvo/modal-events";
 import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
 import { beside } from "ruvo/popover";
 import type {
-	ClickEvent, Component, ElementHandle, ElementProps, KeyEvent, VNode,
+	ClickEvent, Component, ElementHandle, ElementProps, VNode,
 } from "ruvo/jsx-runtime";
 import { hasDialog, openDialog } from "ruvo/native-dialog";
-import { useEffect, useRef, useState } from "ruvo/state";
+import { useEffect, useLayoutEffect, useRef, useState } from "ruvo/state";
 import { useLingeringValue } from "ruvo/timer";
 
 export type ContextMenuItem = {
@@ -83,14 +84,18 @@ export function useMenu(options: MenuOptions): {
 	const { items, title, onOpen, onClose, native } = options;
 	const [at, setAt] = useState<Position | null>(null);
 	/** 開いている OS のメニューを閉じる関数。 */
-	const [shut, setShut] = useState<(() => void) | null>(null);
+	const shut = useRef<(() => void) | null>(null);
+	const [nativeOpen, setNativeOpen] = useState(false);
 	const { width, height } = useViewport();
-	const latest = useRef({ options, shut });
+	const closed = useRef(onClose);
 
-	latest.current = { options, shut };
+	// 閉じた通知だけは、最後に描画できた画面へ送る。
+	useLayoutEffect(() => {
+		closed.current = onClose;
+	}, [onClose]);
 
 	// 部品が消えたら、OS のメニューも残さない。
-	useEffect(() => () => latest.current.shut?.(), []);
+	useEffect(() => () => shut.current?.(), []);
 
 	const close = () => {
 		setAt(null);
@@ -99,7 +104,7 @@ export function useMenu(options: MenuOptions): {
 
 	/** `point` は OS のメニューを開く点。`anchor` は Ruvo が描くときの位置。 */
 	const show = (point: Position, anchor: Position): void => {
-		if (items.length === 0) {
+		if (items.length === 0 || shut.current) {
 			return;
 		}
 
@@ -109,7 +114,10 @@ export function useMenu(options: MenuOptions): {
 			return;
 		}
 
-		const dismiss = openDialog({
+		// OS が返す番号は表示時の並び。配列や項目自体が編集されても操作を取り違えない。
+		const actions = items.map((item) => item.disabled ? undefined : item.onPress.bind(item));
+
+		shut.current = openDialog({
 			kind: "menu",
 			title,
 			at: [point.x, point.y],
@@ -118,18 +126,16 @@ export function useMenu(options: MenuOptions): {
 				label, disabled, checked, role: destructive ? "destructive" : undefined,
 			})),
 		}, ({ button }) => {
-			// 開いた後に描き直していても、最新の処理を呼ぶ。
-			const now = latest.current.options;
-
-			setShut(null);
-			now.onClose?.();
+			shut.current = null;
+			setNativeOpen(false);
+			closed.current?.();
 
 			if (button !== null) {
-				now.items[button]?.onPress();
+				actions[button]?.();
 			}
 		});
 
-		setShut(() => dismiss);
+		setNativeOpen(true);
 		onOpen?.();
 	};
 
@@ -139,9 +145,11 @@ export function useMenu(options: MenuOptions): {
 	const drop = (x: number, y: number, w: number, h: number): void =>
 		show({ x, y: y + h + 4 }, { x, y, width: w, height: h });
 
-	/** メニューの1行。 */
-	const row = (item: ContextMenuItem, index: number): VNode =>
-		jsx(
+	/** 表示した行の処理と、メソッドを呼ぶ相手を一緒に覚える。 */
+	const row = (item: ContextMenuItem, index: number): VNode => {
+		const onPress = item.onPress.bind(item);
+
+		return jsx(
 			"button",
 			{
 				class: item.destructive
@@ -152,12 +160,13 @@ export function useMenu(options: MenuOptions): {
 				onPress: (event: ClickEvent) => {
 					event.stopPropagation();
 					close();
-					item.onPress();
+					onPress();
 				},
 				children: item.checked ? `✓ ${item.label}` : item.label,
 			},
 			index,
 		);
+	};
 
 	const shown = useLingeringValue(at, CLOSING);
 	const closing = at === null;
@@ -167,24 +176,12 @@ export function useMenu(options: MenuOptions): {
 			class: closing
 				? "ruvo-overlay ruvo-menu-overlay ruvo-leaving"
 				: "ruvo-overlay ruvo-menu-overlay",
-			ruvoBack: closing ? undefined : true,
-			// 後ろのスクロールと、この部品を中に持つ要素の指の操作を止める。
-			"data-ruvo-modal": closing ? undefined : true,
-			pointerEvents: closing ? "none" : undefined,
-			// 外側の部品に、背景の操作を伝えない。
-			onPress: (event: ClickEvent) => {
-				event.stopPropagation();
-				close();
-			},
+			...modalEvents(closing, close),
 			onContextMenu: (event: ClickEvent) => {
 				event.preventDefault();
 				event.stopPropagation();
-				close();
-			},
-			onKeyDown: (event: KeyEvent) => {
-				if (event.key === "Escape" || event.key === "GoBack") {
-					event.preventDefault();
-					event.stopPropagation();
+
+				if (!closing) {
 					close();
 				}
 			},
@@ -206,7 +203,7 @@ export function useMenu(options: MenuOptions): {
 			}),
 		});
 
-	return { open, drop, isOpen: at !== null || shut !== null, menu };
+	return { open, drop, isOpen: at !== null || nativeOpen, menu };
 }
 
 /** 子の上で右クリックか長押しをすると、`items` のメニューを開く。 */
