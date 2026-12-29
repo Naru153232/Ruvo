@@ -88,7 +88,7 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `Avatar` / `Badge` / `Chip` / `Card` / `Accordion` / `FloatingButton` / `SearchBar` | 小さな表示と操作の部品。[使い方](../use/display.md) |
 | `onGestureStart` など | 拡大と回転、ペンの筆圧と傾き。[使い方](../use/gestures.md) |
 | `Modal` / `Dialog` / `Sheet` / `Drawer` | 画面に重ねて表示する。[使い方](../use/overlays.md) |
-| `Tabs` | 見出しで内容を切り替える。[使い方](../use/tabs.md) |
+| `Tabs` | 非推奨。[Tab](../use/tab.md) を使う。[使い方](../use/tabs.md) |
 | `BottomTab.View` / `BottomTab.Item` | 画面下のタブ。[使い方](../use/bottom-tab.md) |
 | `SymbolView` | SF Symbols の絵柄。[使い方](../use/symbol-view.md) |
 | `WebView` (`ruvo/web-view`) | Web のページ。[使い方](../use/web-view.md) |
@@ -98,7 +98,7 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `AppleSignInButton` (`ruvo/apple-sign-in`) | Apple でサインインのボタン。[使い方](../use/apple-sign-in.md) |
 | `Tab.View` / `Tab.Item` | 上部にも置けるタブ。[使い方](../use/tab.md) |
 | `BottomTabs` (`ruvo/bottom-tabs`) | 画面下のタブ。[使い方](../use/bottom-tabs.md) |
-| `NativeBottomTabs` (`ruvo/native-tabs`) | iOS 標準のタブバー。[使い方](../use/bottom-tabs.md) |
+| `NativeBottomTabs` (`ruvo/native-tabs`) | 非推奨。`BottomTabs` に `appearance="glass"` を指定する。[使い方](../use/bottom-tabs.md) |
 | `GlassContainer` | 近い `GlassView` をつなげる。[使い方](../use/glass-container.md) |
 | `GlassView` | 後ろをぼかす面。[使い方](../use/glass-view.md) |
 | `GlassPanel` | 非推奨。次の版で削除します。[使い方](../use/glass-panel.md) |

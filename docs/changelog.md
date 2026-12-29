@@ -2,6 +2,7 @@
 
 ## 未公開
 
+- [Tabs](use/tabs.md)、`NativeBottomTab`、`NativeBottomTabs` を非推奨にしました。次の版で削除します。`Tabs` は [Tab.View](use/tab.md) に、ほかの 2 つは [BottomTab か BottomTabs](use/bottom-tabs.md) の `appearance="glass"` に置き換えてください。ビルドとテストはしていません。
 - ドロップダウンメニューの出る位置は、既定で OS が決めるようにし、`placement` で側を指定できるようにしました。iOS の `ContextMenu` は `preview` を指定しても OS のメニューで出し、Ruvo が描くプレビューの後ろは、ぼかさず暗くするだけにしました。ビルドとテストはしていません。
 - [GlassPanel](use/glass-panel.md) を非推奨にしました。次の版で削除します。[GlassView に見出しを置く](use/glass-view.md)書き方に置き換えてください。
 - iOS と Android で [ContextMenu](use/context-menu.md) を長押しすると、押した要素のプレビューを浮かせてメニューを出すようにしました (iOS は OS の標準のメニュー)。`mode="dropdown"` はそのまま、その場で開きます。ビルドと画面では確認していません。
