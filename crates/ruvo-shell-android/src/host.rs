@@ -33,6 +33,8 @@ use crate::motion::{ACTION_DOWN, Motion, Pointers};
 use crate::output::Output;
 use crate::platform::{AndroidPlatform, Requests};
 use crate::services::{Services, Surface};
+#[cfg(not(feature = "development"))]
+use crate::startup::Parts;
 use crate::text::{ImeSession, TextState};
 use crate::viewport::WindowMetrics;
 
@@ -162,7 +164,7 @@ impl Host {
 		))
 	}
 
-	/// APK の中のファイルを一度だけ評価し、開発サーバーを持たないホストを作る。
+	/// APK の中のファイルをこの場で評価し、開発サーバーを持たないホストを作る。
 	#[cfg(not(feature = "development"))]
 	pub fn from_files(
 		services: Rc<dyn Services>,
@@ -173,15 +175,29 @@ impl Host {
 	) -> Result<Self, String> {
 		// 起動に失敗したときの文も、端末の言語で出す。
 		ruvo_platform::message::set_language(language);
+		let parts =
+			Parts::read(script, resources).map_err(|error| msg!("engine.start", error.message))?;
+
+		Self::from_parts(services, metrics, language, parts)
+	}
+
+	/// 用意の済んだ材料から、開発サーバーを持たないホストを作る。
+	#[cfg(not(feature = "development"))]
+	pub fn from_parts(
+		services: Rc<dyn Services>,
+		metrics: &WindowMetrics,
+		language: &str,
+		parts: Parts,
+	) -> Result<Self, String> {
+		ruvo_platform::message::set_language(language);
 		let viewport = metrics.viewport().ok_or(msg!("screen.unknown_size"))?;
 		let requests = Rc::<RefCell<Requests>>::default();
 		let mut platform = AndroidPlatform::new(requests.clone(), services.clone());
 		platform.set_locale(language);
-		let mut text = ParleyText::new();
+		let mut text = ParleyText::with_fonts(parts.fonts);
 
 		text.set_language(language);
-		let engine = QuickJsEngine::new()
-			.and_then(|js| Engine::from_files(platform, js, text, viewport, script, resources))
+		let engine = Engine::from_package(platform, parts.js, text, viewport, parts.resources)
 			.map_err(|error| msg!("engine.start", error.message))?;
 
 		Ok(Self::assemble(engine, requests, services, viewport, None))

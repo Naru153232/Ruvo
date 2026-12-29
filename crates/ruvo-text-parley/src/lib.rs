@@ -26,6 +26,23 @@ use result::{Arranged, Cut, ELLIPSIS, ParleyLayout, visible_end};
 /// 折り返しとタブの幅は互いに影響するので、決まるまで配置し直す。その回数の上限。
 const MAX_TAB_PASSES: usize = 8;
 
+/// OS のフォントの一覧。作るには全ファイルの見出しを読むので、別のスレッドで先に用意できる。
+pub struct SystemFonts(FontContext);
+
+impl SystemFonts {
+	/// OS のフォントを探す。
+	pub fn load() -> Self {
+		// Core Text がフォントを列挙するときの一時 URL や文字列を、ここで返す。
+		// ヘッドレスでは次のイベントで自動解放する OS のプールがない。
+		#[cfg(target_vendor = "apple")]
+		let fonts = objc2::rc::autoreleasepool(|_| FontContext::new());
+		#[cfg(not(target_vendor = "apple"))]
+		let fonts = FontContext::new();
+
+		Self(fonts)
+	}
+}
+
 /// フォントの一覧と、配置に使う作業領域。
 pub struct ParleyText {
 	fonts: FontContext,
@@ -45,15 +62,13 @@ impl Default for ParleyText {
 impl ParleyText {
 	/// OSのフォントを使えるようにする。
 	pub fn new() -> Self {
-		// Core Text がフォントを列挙するときの一時 URL や文字列を、ここで返す。
-		// ヘッドレスでは次のイベントで自動解放する OS のプールがない。
-		#[cfg(target_vendor = "apple")]
-		let fonts = objc2::rc::autoreleasepool(|_| FontContext::new());
-		#[cfg(not(target_vendor = "apple"))]
-		let fonts = FontContext::new();
+		Self::with_fonts(SystemFonts::load())
+	}
 
+	/// 先に探しておいた OS のフォントを使う。
+	pub fn with_fonts(fonts: SystemFonts) -> Self {
 		Self {
-			fonts,
+			fonts: fonts.0,
 			registered: Vec::new(),
 			context: LayoutContext::new(),
 			language: None,

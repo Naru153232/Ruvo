@@ -123,6 +123,14 @@ fn control_key(control: &ruvo_platform::ControlSupport) -> String {
 	}
 }
 
+/// 配布版に同梱したスタイルと素材を読む。画面を作る前に、別のスレッドで呼んでもよい。
+pub fn read_resources(data: &[u8]) -> Result<ruvo_protocol::Resources, ScriptError> {
+	ruvo_protocol::Resources::unpack(data).map_err(|error| ScriptError {
+		message: format!("Cannot open resources.json. {error}"),
+		..Default::default()
+	})
+}
+
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 空の画面で始める。JSエンジンが動かないときだけ失敗する。
 	pub fn new(platform: P, mut js: J, text: T, viewport: Viewport) -> Result<Self, ScriptError> {
@@ -139,10 +147,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		script: &str,
 		data: &[u8],
 	) -> Result<Self, ScriptError> {
-		let resources = ruvo_protocol::Resources::unpack(data).map_err(|error| ScriptError {
-			message: format!("Cannot open resources.json. {error}"),
-			..Default::default()
-		})?;
+		let resources = read_resources(data)?;
 
 		js.eval("application.js", script)?;
 		Self::from_package(platform, js, text, viewport, resources)
