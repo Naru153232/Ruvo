@@ -20,11 +20,16 @@ import {
 import type { Action, Entry, Navigation, NavigationSnapshot } from "ruvo/navigation";
 import { forgetHistory, keepHistory } from "ruvo/restore";
 import type { Keeper } from "ruvo/restore";
-import { definitions, formatPath, linkPath, match, screenPreset } from "ruvo/routes";
-import type { ArgumentsFor, Definition, Match, Path, ScreenAnimation } from "ruvo/routes";
+import { definitions, formatPath, linkPath, match, screenClassName, screenPreset } from "ruvo/routes";
+import type {
+	ArgumentsFor, CustomScreenAnimation, Definition, Match, Path, ScreenAnimation,
+} from "ruvo/routes";
 
 export { Screen } from "ruvo/routes";
-export type { Route, RouteParams, ScreenAnimation } from "ruvo/routes";
+export { screenAnimation } from "ruvo/routes";
+export type {
+	CustomScreenAnimation, Route, RouteParams, ScreenAnimation, ScreenAnimationSpec, ScreenKeyframes,
+} from "ruvo/routes";
 export type { NavigationSnapshot } from "ruvo/navigation";
 
 export type RouterProps = {
@@ -303,16 +308,35 @@ function showLink(owner: Session, path: string): void {
 	}
 }
 
+/** TS で作った動きの、時間を指定しないときの長さ(ミリ秒)。 */
+const CUSTOM_DURATION = 300;
+
+/**
+ * アプリの CSS の動きは長さが分からないので、時間の指定がなければこの間だけ画面を残す。
+ * 速さは CSS の指定のままにする。
+ */
+const CSS_LINGER = 600;
+
+/** 一画面の動き。`spec` は TS で作った動き。 */
+type Motion = { name: string; duration?: number; spec?: CustomScreenAnimation };
+
 /** 画面に使う動きの指定。`Screen` の指定が `Router` より優先する。 */
-function motionOf(route: Match, props: RouterProps): { name: string; duration?: number } {
+function motionOf(route: Match, props: RouterProps): Motion {
 	const { definition } = route;
-
 	const animation = definition.animation ?? props.animation ?? "default";
+	const duration = definition.animationDuration ?? props.animationDuration;
 
-	return {
-		name: screenPreset(animation) ?? animation,
-		duration: definition.animationDuration ?? props.animationDuration,
-	};
+	if (typeof animation !== "string") {
+		return {
+			name: animation.name,
+			duration: duration ?? animation.duration ?? CUSTOM_DURATION,
+			spec: animation,
+		};
+	}
+
+	const preset = screenPreset(animation);
+
+	return { name: preset ?? animation, duration };
 }
 
 /** 新しく積んだ画面に付けるクラス。CSS の指定は、既定のクラスの上から style で重ねる。 */
@@ -321,30 +345,68 @@ function enterClass(name: string): string {
 		return "";
 	}
 
-	return screenPreset(name) ? `ruvo-screen-${name}` : "ruvo-screen-push";
+	return screenPreset(name) || screenClassName(name) ? `ruvo-screen-${name}` : "ruvo-screen-push";
 }
 
 /**
- * `push-*` は前の画面も一緒に動かす。`pushed` は追加で押し出される画面、
- * `returned` は戻るときに帰ってくる画面に付ける。
+ * 前の画面も一緒に動かす指定。`pushed` は追加で下になる画面、`returned` は戻るときに
+ * 帰ってくる画面に付ける。用意した動きでは `push-*` だけが動かす。
  */
 function companionClass(name: string, kind: "pushed" | "returned"): string {
-	return name.startsWith("push-") ? `ruvo-screen-${kind}-${name.slice(5)}` : "";
+	const preset = screenPreset(name);
+
+	if (preset) {
+		return preset.startsWith("push-") ? `ruvo-screen-${kind}-${preset.slice(5)}` : "";
+	}
+
+	return screenClassName(name) ? `ruvo-screen-${kind}-${name}` : "";
+}
+
+/** TS で作った動きの、この画面で使う `animation` の値。 */
+function specAnimation(motion: Motion, className: string, leaving: boolean): string | undefined {
+	const { spec, name, duration } = motion;
+
+	if (!spec || !className) {
+		return undefined;
+	}
+
+	const phase = leaving ? "exit"
+		: className === `ruvo-screen-${name}` ? "enter"
+		: className === `ruvo-screen-pushed-${name}` ? "pushed"
+		: className === `ruvo-screen-returned-${name}` ? "returned" : undefined;
+
+	// 作っていない動きは、指定しない。
+	if (!phase || !spec.css.includes(`@keyframes ${name}-${phase} `)) {
+		return undefined;
+	}
+
+	const fill = phase === "exit" || phase === "pushed" ? "forwards" : "backwards";
+
+	return `${name}-${phase} ${duration}ms ${spec.easing} ${fill}`;
 }
 
 /**
  * 戻るときに、取り除く画面を残して見せる時間(ミリ秒)。0 ならすぐに消す。
- * アプリの CSS の指定は逆向きの動きが分からないので、残さない。
+ * CSS の `animation` の値は逆向きの動きが分からないので、残さない。
  */
 function exitTime(item: Entry, route: Match, props: RouterProps): number {
 	const { name, duration } = motionOf(route, props);
+
+	// Engine が動きを省く場合は、終わりも待たない。
+	if (getViewport().reducedMotion) {
+		return 0;
+	}
 
 	if (name === "default") {
 		// default.css の長さと合わせる。
 		return duration ?? (item.modal ? 300 : 250);
 	}
 
-	return screenPreset(name) ? duration ?? 250 : 0;
+	if (screenPreset(name)) {
+		return duration ?? 250;
+	}
+
+	return screenClassName(name) ? duration ?? CSS_LINGER : 0;
 }
 
 /** 移り変わり中の画面の役割。`under` は下に残る画面、`leaving` は手前で消える画面。 */
@@ -428,12 +490,17 @@ function content(
 function screen(
 	item: Entry, route: Match, visible: boolean, canGoBack: boolean, props: RouterProps,
 	child: VNode, motion: string, role: Role = "", drag: Drag | null = null, width = 0, sign = 1,
-	system?: string, timing?: number,
+	system?: string, mover?: Motion,
 ): VNode {
-	const { name, duration: own } = motionOf(route, props);
-	// 一緒に動く前の画面は、動かす側の画面の時間に合わせる。
-	const duration = timing ?? own;
-	const custom = name !== "default" && name !== "none" && !screenPreset(name);
+	const own = motionOf(route, props);
+	// 一緒に動く前の画面は、動かす側の画面の指定に合わせる。
+	const used = mover ?? own;
+	const { duration } = used;
+	const { name } = own;
+	// 空白を含む指定は、CSS の `animation` の値として画面に直接付ける。
+	const custom = !own.spec && name !== "default" && name !== "none"
+		&& !screenPreset(name) && !screenClassName(name);
+	const made = specAnimation(used, motion, role === "leaving");
 	const classes = [
 		"ruvo-screen",
 		item.modal ? "ruvo-modal" : "",
@@ -453,12 +520,15 @@ function screen(
 		ruvoBack: visible && canGoBack ? back : undefined,
 		// ホストが OS のアニメーションで動かす。値が変わったときに一度だけ動く。
 		ruvoTransition: visible ? system : undefined,
+		// TS で作った動きの `@keyframes`。Engine がこの要素のアニメーションで使う。
+		ruvoKeyframes: made ? used.spec!.css : undefined,
 		style: {
 			display: shown ? "flex" : "none",
 			width: "100%",
 			height: "100%",
-			animation: visible && custom ? name : undefined,
-			animationDuration: duration !== undefined && (motion || custom) ? `${duration}ms` : undefined,
+			animation: made ?? (visible && custom ? name : undefined),
+			animationDuration: !made && duration !== undefined && (motion || custom)
+				? `${duration}ms` : undefined,
 			...(role === "top" ? dragStyle(drag, width, sign) : {}),
 		},
 		children: child,
@@ -763,7 +833,7 @@ export function Router(props: RouterProps): VNode {
 		const moved = under !== undefined && (item === shown || item.key === under.key);
 		const role: Role = !moved ? "" : item === shown ? "top" : "under";
 		// `push-*` は、前の画面も反対側へ動かす。
-		let mover: ReturnType<typeof motionOf> | undefined;
+		let mover: Motion | undefined;
 		let companion = "";
 
 		if (!dragging && role === "under") {
@@ -777,7 +847,7 @@ export function Router(props: RouterProps): VNode {
 		return screen(
 			item, route, item === shown, tab.stack.length > 1, props,
 			content(contents, item.key, route, item === shown, index), companion || motion, role,
-			dragging, width.current, sign, system.current, companion ? mover?.duration : undefined,
+			dragging, width.current, sign, system.current, companion ? mover : undefined,
 		);
 	}));
 

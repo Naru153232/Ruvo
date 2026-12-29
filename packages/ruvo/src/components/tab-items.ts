@@ -2,7 +2,7 @@
 import { message } from "ruvo/messages";
 import { Fragment, jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, VNode } from "ruvo/jsx-runtime";
-import { screenPreset } from "ruvo/routes";
+import { screenClassName, screenPreset } from "ruvo/routes";
 import type { ScreenAnimation } from "ruvo/routes";
 import { useRef, useState } from "ruvo/state";
 
@@ -152,11 +152,22 @@ function paneMotion(motion: TabAnimationProps, forward: boolean) {
 	const { animation = "none", animationDuration: duration } = motion;
 
 	if (animation === "none") {
-		return { name: "", style: {} };
+		return { name: "", keyframes: undefined, style: {} };
 	}
 
 	let name = "";
 	let custom: string | undefined;
+
+	if (typeof animation !== "string") {
+		// TS で作った動きは、現れる動きだけを使う。
+		const time = duration ?? animation.duration ?? 300;
+
+		return {
+			name: "",
+			keyframes: animation.css,
+			style: { animation: `${animation.name}-enter ${time}ms ${animation.easing} backwards` },
+		};
+	}
 
 	if (animation === "shift") {
 		name = forward ? "ruvo-tab-shift-next" : "ruvo-tab-shift-previous";
@@ -164,12 +175,15 @@ function paneMotion(motion: TabAnimationProps, forward: boolean) {
 		name = "ruvo-screen-fade";
 	} else if (screenPreset(animation)) {
 		name = `ruvo-screen-${screenPreset(animation)}`;
+	} else if (screenClassName(animation)) {
+		name = `ruvo-screen-${animation}`;
 	} else {
 		custom = animation;
 	}
 
 	return {
 		name,
+		keyframes: undefined,
 		style: {
 			animation: custom,
 			animationDuration: duration === undefined ? undefined : `${duration}ms`,
@@ -200,14 +214,15 @@ export function useTabPanes(
 
 	return entries.filter((entry) => visited.has(entry.name)).map((entry) => {
 		const current = entry.name === selected;
-		const { name, style } = current && shown.current.switched
+		const { name, style, keyframes } = current && shown.current.switched
 			? paneMotion({
 				animation: entry.animation ?? motion.animation,
 				animationDuration: entry.animationDuration ?? motion.animationDuration,
 			}, shown.current.forward)
-			: { name: "", style: {} };
+			: { name: "", keyframes: undefined, style: {} };
 
 		return jsx("view", {
+			ruvoKeyframes: keyframes,
 			class: name ? `ruvo-tab-pane ${name}` : "ruvo-tab-pane",
 			role: "tabpanel",
 			style: current ? style : { display: "none" },

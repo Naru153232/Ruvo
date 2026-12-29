@@ -61,6 +61,8 @@ pub struct ElementData {
 	pub touch: Option<Box<Touch>>,
 	/// `canvas` に描く図形。
 	pub drawing: Vec<crate::canvas::Item>,
+	/// `ruvoKeyframes` の `@keyframes`。届いたときに一度だけ読む。
+	pub keyframes: Vec<crate::css::sheet::Keyframes>,
 }
 
 /// 画像の読み込み結果を反映する先。背景は同じ URL の複数要素で共有する。
@@ -524,6 +526,9 @@ impl Tree {
 				} else if value.as_bool() == Some(true) {
 					self.back_targets.push(id);
 				}
+			}
+			"ruvoKeyframes" => {
+				element.keyframes = crate::css::sheet::parse_sheet(text).keyframes;
 			}
 			"ruvoTransition" => {
 				if let Some(kind) = value.as_str() {

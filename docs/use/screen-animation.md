@@ -29,4 +29,59 @@
 
 `ruvo/native-stack` では `options={{ animation: "fade" }}`、タブでは `animation` に同じ名前を指定します。タブは前の内容を押し出さないので、`push-*` は `slide-*` と同じ動きです。
 
-上の名前以外は、アプリの CSS の `animation` として扱います。重なりの扱いと指で戻る操作は[画面遷移](../api/router.md)を参照してください。
+## CSS で作る
+
+表にない1語を指定すると、同じ名前のクラスが画面に付きます。動きはアプリの CSS に `@keyframes` で書きます。
+
+```tsx
+<Screen path="/photo" component={Photo} animation="lift" />
+```
+
+```css
+.ruvo-screen-lift { animation: lift-in 0.3s ease-out; }
+.ruvo-screen-lift.ruvo-leaving { animation: lift-out 0.25s ease-in forwards; }
+.ruvo-screen-pushed-lift { animation: lift-under 0.3s ease-out forwards; }
+.ruvo-screen-returned-lift { animation: lift-back 0.25s ease-out; }
+
+@keyframes lift-in { from { opacity: 0; transform: translateY(40px) scale(0.96); } }
+@keyframes lift-out { to { opacity: 0; transform: translateY(40px) scale(0.96); } }
+@keyframes lift-under { to { transform: scale(0.94); } }
+@keyframes lift-back { from { transform: scale(0.94); } }
+```
+
+| クラス | 付くとき |
+|---|---|
+| `.ruvo-screen-名前` | 新しい画面が現れる |
+| `.ruvo-screen-名前.ruvo-leaving` | 戻って消える。書かないと、止まったまま消える |
+| `.ruvo-screen-pushed-名前` | 追加するときの前の画面（省略可） |
+| `.ruvo-screen-returned-名前` | 戻るときの前の画面（省略可） |
+
+- 速さと緩急は CSS の指定が使われます。ただし、戻る画面と前の画面を残すのは 600ms までです。それより長い動きや、終わった直後に取り除きたい場合は `animationDuration` を指定します。指定した値は CSS の時間より優先します。
+- 消える動きには、現れる動きと別の名前の `@keyframes` を使います。
+- `push`、`reveal`、`left`、`right`、`top`、`bottom` は Ruvo が使うので、名前にできません。
+- 空白を含む値（`"enter 150ms ease-out"`）は CSS の `animation` として画面に付けます。この場合、戻る画面は動かずに消えます。
+
+## TS で作る
+
+`screenAnimation` に途中の形を書きます。部品の外で一度だけ呼びます。
+
+```tsx
+import { Router, Screen, screenAnimation } from "ruvo/router";
+
+const lift = screenAnimation({
+	enter: { from: { opacity: 0, transform: "translateY(40px)" } },
+	pushed: { to: { transform: "scale(0.94)" } },
+	duration: 300,
+	easing: "ease-out",
+});
+
+<Screen path="/photo" component={Photo} animation={lift} />;
+```
+
+`exit` を省略すると `enter` の逆、`returned` を省略すると `pushed` の逆になります。`"50%"` のような途中の位置も書けます。時間の既定は 300ms です。`ruvo/native-stack` からも `screenAnimation` を読み込めます。タブでは現れる動きだけを使います。
+
+## 軽くするには
+
+どの方法も、動きは Engine が描くときに計算するので、毎フレームの JavaScript はありません。`transform`、`opacity`、`translate`、`rotate`、`scale` は配置を計算し直さないので軽い動きです。`width`、`left`、`margin` などを動かすと毎フレーム配置を計算し直すので、避けてください。
+
+重なりの扱いと指で戻る操作は[画面遷移](../api/router.md)を参照してください。
