@@ -10,6 +10,7 @@ import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, 
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { notifyCliMirror } from "./lib/notify-cli-mirror.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "");
 const source = join(root, "packages/ruvo");
@@ -198,4 +199,9 @@ try {
 	}
 } finally {
 	rmSync(work, { recursive: true, force: true });
+}
+
+// すべての公開が成功した後だけ通知する。通知に失敗しても再公開は不要。
+if (!notifyCliMirror(extra.length !== 0)) {
+	console.warn("npm の公開は完了しました。Ruvo-cli の Actions で同期状況を確認してください。");
 }
