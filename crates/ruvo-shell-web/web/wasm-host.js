@@ -22,6 +22,12 @@ const SHAPE_LENGTH = 12;
 /** ブラウザのタイマーが待てる最長の時間 (約 24.8 日)。超えると、すぐに動いてしまう。 */
 const MAX_DELAY = 2 ** 31 - 1;
 
+/** スクロールがこの時間だけ止まったら、読み上げ情報を更新する (ミリ秒)。 */
+const SEMANTICS_QUIET = 150;
+
+/** 自動で動き続ける画面でも、この間隔では読み上げ情報を更新する (ミリ秒)。 */
+const SEMANTICS_LIMIT = 1000;
+
 /**
  * Engine の記録を書く関数。番号は src/wasm/platform.rs と一致させること。
  *
@@ -71,6 +77,9 @@ export class WasmHost {
 		/** @type {number | null} */
 		this.frame = null;
 		this.wakeTimer = 0;
+		this.semanticsTimer = 0;
+		/** @type {number | null} 後に回した読み上げ情報を、遅くとも更新する時刻。 */
+		this.semanticsDeadline = null;
 		this.hasFailed = false;
 		/** @type {DataTransfer | null} コピーの操作中だけ、書き込み先になる。 */
 		this.copyTarget = null;
@@ -104,6 +113,7 @@ export class WasmHost {
 
 		this.hasFailed = true;
 		clearTimeout(this.wakeTimer);
+		clearTimeout(this.semanticsTimer);
 
 		if (this.frame !== null) {
 			globalThis.cancelAnimationFrame?.(this.frame);
@@ -200,6 +210,22 @@ export class WasmHost {
 		}
 	}
 
+	/** 読み上げ情報の更新を、スクロールが落ち着くまで待つ。 */
+	deferSemantics() {
+		if (this.hasFailed) {
+			return;
+		}
+
+		const now = performance.now();
+
+		this.semanticsDeadline ??= now + SEMANTICS_LIMIT;
+		clearTimeout(this.semanticsTimer);
+		this.semanticsTimer = setTimeout(() => {
+			this.semanticsDeadline = null;
+			this.run("ruvo_semantics");
+		}, Math.max(0, Math.min(SEMANTICS_QUIET, this.semanticsDeadline - now)));
+	}
+
 	/**
 	 * アプリの JS を動かし、結果かエラーを Engine に渡す。
 	 *
@@ -252,6 +278,7 @@ export class WasmHost {
 				(LOG_METHODS[level] ?? LOG_METHODS[1])(read(text, length));
 			},
 			semantics: (text, length) => this.accessibility.update(read(text, length)),
+			semantics_later: () => this.deferSemantics(),
 			diagnostic: (text, length) => {
 				showDiagnostic(read(text, length) || null);
 			},

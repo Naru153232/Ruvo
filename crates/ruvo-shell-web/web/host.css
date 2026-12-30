@@ -112,6 +112,8 @@ body {
 	overflow: hidden;
 	pointer-events: none;
 	opacity: 0;
+	/* 中の要素を置き直しても、ページのほかの部分を計算し直さない。 */
+	contain: strict;
 }
 
 #ruvo-accessibility > * {

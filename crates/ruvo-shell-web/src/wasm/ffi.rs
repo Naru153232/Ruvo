@@ -90,6 +90,12 @@ pub fn semantics(text: &str) {
 	unsafe { raw::semantics(pointer, len) }
 }
 
+/// スクロールが落ち着いてから `ruvo_semantics` を呼ぶよう頼む。
+pub fn semantics_later() {
+	// SAFETY: 引数がない。
+	unsafe { raw::semantics_later() }
+}
+
 /// コンソールに書く。`level` は0から順に debug、info、warn、error。
 pub fn log(level: u32, text: &str) {
 	let (pointer, len) = slice!(text);

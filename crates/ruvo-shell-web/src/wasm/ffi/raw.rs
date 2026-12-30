@@ -19,6 +19,8 @@ unsafe extern "C" {
 	pub fn diagnostic(text: *const u8, len: usize);
 	/// 読み上げ要素の一覧をブラウザへ渡す。
 	pub fn semantics(text: *const u8, len: usize);
+	/// 読み上げ情報の更新を、スクロールが落ち着いた後に頼み直す。
+	pub fn semantics_later();
 	/// ポインターの表示を変更する。
 	pub fn set_cursor(name: *const u8, len: usize);
 	/// クリップボードにテキストを書き込む。

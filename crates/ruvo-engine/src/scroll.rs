@@ -412,6 +412,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// スクロールの位置を変え、アプリに伝える。
 	fn set_scroll(&mut self, id: NodeId, scroll: Point) {
 		if let Some(node) = self.tree.get_mut(id) {
+			self.scrolled |= !node.is_text_field();
 			node.layout.scroll = scroll;
 			self.dirty = true;
 			self.show_bar(id);

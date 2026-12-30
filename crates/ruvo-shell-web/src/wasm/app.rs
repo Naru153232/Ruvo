@@ -147,6 +147,18 @@ impl App {
 			ffi::log(3, &error.to_string());
 		}
 
+		// スクロール中は位置が毎回変わる。全要素の読み上げ情報を毎フレーム作り直して
+		// DOM に写すと重いので、止まってからまとめて渡す。
+		if self.engine.take_scrolled() {
+			ffi::semantics_later();
+			return;
+		}
+
+		self.publish_semantics();
+	}
+
+	/// 読み上げ情報が変わっていれば、ブラウザに渡す。
+	pub fn publish_semantics(&mut self) {
 		let nodes = self.engine.semantics();
 
 		if nodes != self.last_semantics {

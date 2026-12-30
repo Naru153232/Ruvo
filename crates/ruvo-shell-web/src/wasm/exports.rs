@@ -215,6 +215,12 @@ extern "C" fn ruvo_frame() {
 	with_app(false, App::draw);
 }
 
+/// スクロールが落ち着いたので、後に回した読み上げ情報を渡す。
+#[unsafe(no_mangle)]
+extern "C" fn ruvo_semantics() {
+	with_app(false, App::publish_semantics);
+}
+
 /// 頼んだ時刻になった、または JS が Engine の外で画面を変えた。
 #[unsafe(no_mangle)]
 extern "C" fn ruvo_wake() {
