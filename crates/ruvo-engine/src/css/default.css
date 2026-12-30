@@ -1858,6 +1858,7 @@ textarea:focus {
 .ruvo-bottom-icon {
 	width: 24px;
 	height: 24px;
+	object-fit: contain;
 	justify-content: center;
 	align-items: center;
 }

@@ -38,7 +38,37 @@ private struct TabPicture: Decodable {
 		pixels = try list.decode(Data.self)
 	}
 
-	/// 色を OS に任せる画像にする。
+	/// 見える画素がすべて同じ灰色 (黒と白を含む) かどうか。形だけの絵柄は色を OS に任せる。
+	private var isPlain: Bool {
+		var gray: Int?
+
+		for start in stride(from: 0, to: pixels.count, by: 4) {
+			let alpha = Int(pixels[start + 3])
+
+			// 薄い画素は丸めの誤差が大きいので、色の判定に使わない。
+			if alpha < 128 {
+				continue
+			}
+
+			let red = Int(pixels[start]) * 255 / alpha
+			let green = Int(pixels[start + 1]) * 255 / alpha
+			let blue = Int(pixels[start + 2]) * 255 / alpha
+
+			if max(red, green, blue) - min(red, green, blue) > 12 {
+				return false
+			}
+
+			if let first = gray, abs(red - first) > 24 {
+				return false
+			}
+
+			gray = gray ?? red
+		}
+
+		return true
+	}
+
+	/// 形だけの絵柄は色を OS に任せ、写真や色のある画像は元の色のまま出す画像にする。
 	var image: UIImage? {
 		guard width > 0, height > 0, pixels.count == width * height * 4,
 			let provider = CGDataProvider(data: pixels as CFData),
@@ -53,7 +83,7 @@ private struct TabPicture: Decodable {
 		}
 
 		return UIImage(cgImage: made, scale: CGFloat(scale), orientation: .up)
-			.withRenderingMode(.alwaysTemplate)
+			.withRenderingMode(isPlain ? .alwaysTemplate : .alwaysOriginal)
 	}
 }
 
@@ -124,8 +154,13 @@ private func tabTitled(_ icon: UIImage?, _ label: String, color: UIColor) -> UII
 		height: iconHeight + ceil(textSize.height)
 	)
 
+	// 元の色で出す画像は塗り替えない。
+	let drawn = icon?.renderingMode == .alwaysOriginal
+		? icon
+		: icon?.withTintColor(color, renderingMode: .alwaysOriginal)
+
 	return UIGraphicsImageRenderer(size: size).image { _ in
-		icon?.withTintColor(color, renderingMode: .alwaysOriginal).draw(at: CGPoint(
+		drawn?.draw(at: CGPoint(
 			x: (size.width - iconSize.width) / 2,
 			y: (iconHeight - iconSize.height) / 2
 		))
@@ -174,14 +209,17 @@ private func tabTitled(_ icon: UIImage?, _ label: String, color: UIColor) -> UII
 		}
 
 		let chosen = item.value == selected
+		let colored = icon?.renderingMode == .alwaysOriginal
 
 		if !drawsLabels {
-			return chosen ? icon : icon?.withTintColor(color, renderingMode: .alwaysOriginal)
+			return chosen || colored ? icon : icon?.withTintColor(color, renderingMode: .alwaysOriginal)
 		}
 
 		// 選んだタブは `tint` に任せ、ほかは指定の色のまま出す。
-		let drawn = tabTitled(icon, item.label, color: chosen ? .black : color)
-			.withRenderingMode(chosen ? .alwaysTemplate : .alwaysOriginal)
+		// 元の色の画像は全体を塗れないので、選んだ見出しの色もここで決める。
+		let selectedColor: UIColor = colored ? tint.map { UIColor($0) } ?? .tintColor : .black
+		let drawn = tabTitled(icon, item.label, color: chosen ? selectedColor : color)
+			.withRenderingMode(chosen && !colored ? .alwaysTemplate : .alwaysOriginal)
 
 		drawn.accessibilityLabel = item.label
 

@@ -30,11 +30,42 @@ export default function App() {
 |---|---|
 | `name` | 項目を区別する値。省略すると `title` |
 | `title` | 見出し |
-| `icon`、`selectedIcon` | `import` した画像、`<House />` のような部品、`({ selected }) => …` のいずれか |
+| `icon`、`selectedIcon` | [アイコン](#アイコン)。`import` した画像、画像の URL、`<House />` のような部品、`({ selected }) => …` のいずれか |
 | `badge` | 数か短い文字 |
 | `disabled` | 押せなくする |
 | `systemIcon`、`selectedSystemIcon` | SF Symbols の名前。iOS の OS のタブバー用 |
 | `component`、子 | 選んだときに表示する内容 |
+
+## アイコン
+
+手元の画像も、npm のアイコン集も使えます。
+
+```tsx
+import { BottomTab, Text } from "ruvo";
+import { House, Heart } from "lucide-react";
+import avatar from "./avatar.png";
+
+export default function App() {
+	return (
+		<BottomTab.View>
+			<BottomTab.Item title="ホーム" icon={<House />}>
+				<Text>ホーム</Text>
+			</BottomTab.Item>
+			<BottomTab.Item title="お気に入り" icon={({ selected }) => <Heart fill={selected ? "currentColor" : "none"} />}>
+				<Text>お気に入り</Text>
+			</BottomTab.Item>
+			<BottomTab.Item title="自分" icon={avatar}>
+				<Text>自分</Text>
+			</BottomTab.Item>
+		</BottomTab.View>
+	);
+}
+```
+
+- 画像は png、jpg、jpeg、webp、gif、svg を `import` するか、`https://` の URL を文字列で渡します。縦横の比を保って 24×24 の枠に収めます。
+- npm のアイコンは `<House />` のように部品として渡します。対象のパッケージは [npm のアイコン](icon-libraries.md) を見てください。
+- URL を変数や計算で作るときは、設定の [`remoteImages`](image.md#配布版での機能選択) を `true` にします。
+- 大きさは `.ruvo-bottom-icon` の CSS で変えられます (Ruvo が描くバー)。
 
 ## 全体 (`BottomTab.View`)
 
@@ -75,7 +106,7 @@ export default function App() {
 
 iOS では、`BottomTab` は OS のタブバー (SwiftUI の `TabView`) を使います。iOS 26 以降は Liquid Glass になります。書き方はほかの OS と同じです。
 
-- `<Bell />` のようなアイコンや SVG はそのまま OS のタブバーに出ます。色は OS が決めるので、形だけを使います。`systemIcon` (SF Symbols の名前) を書くと、そちらを優先します。SF Symbols は指定した名前の形のまま出るので、塗りの形にするときは `bell.fill` のように書きます。
+- `<Bell />` のようなアイコンや画像はそのまま OS のタブバーに出ます。黒や灰色の 1 色の絵柄は形だけを使い、色は OS が決めます。写真や色のある絵柄は元の色のまま出ます (`color` を指定したアイコンも同じです)。`systemIcon` (SF Symbols の名前) を書くと、そちらを優先します。SF Symbols は指定した名前の形のまま出るので、塗りの形にするときは `bell.fill` のように書きます。
 - `appearance="glass"` は OS のタブバーを中身の上に重ねます。`appearance="standard"` と書くと、中身の下に置く平らなバーを Ruvo が描きます。OS のタブバーは iOS 26 以降いつもガラスになるためです。省略すると OS のタブバーを中身の下に置きます。
 - バーの見た目をアプリの CSS で変えたいときは `native={false}` にして、Ruvo に描かせます。`renderTab` と `renderBar` を使うときも Ruvo が描きます。
 

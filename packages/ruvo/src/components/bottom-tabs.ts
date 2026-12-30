@@ -77,10 +77,14 @@ function systemBar(
 		? { position: "absolute", left: 0, right: 0, bottom: 0, height }
 		: { flexShrink: 0, height };
 	const slot = (item: BottomTabItem, chosen: boolean): VNode => {
-		const source = chosen ? item.selectedIcon : item.icon;
+		// 状態から作る関数は、`selectedIcon` がなければ選択中の絵柄も作る。
+		const source = chosen
+			? item.selectedIcon ?? (typeof item.icon === "function" ? item.icon : undefined)
+			: item.icon;
 
 		return jsx("view", {
-			style: { position: "absolute", visibility: "hidden" },
+			// 色の指定がない絵柄を黒にそろえ、OS が色を付ける形として扱えるようにする。
+			style: { position: "absolute", visibility: "hidden", color: "#000000" },
 			children: source && !item.systemIcon ? iconView(source, chosen, "ruvo-bottom-icon") : null,
 		}, `${item.value}:${chosen}`);
 	};
