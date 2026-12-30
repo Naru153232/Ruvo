@@ -23,7 +23,7 @@ Open `src/App.tsx` and edit “Hello Ruvo”. Save the file to see the change.
 
 ## Install from a checkout
 
-If you have access to this repository, you can build the CLI locally. Install Node.js 22.18 or later with npm. The installer asks before installing Rust if it is missing.
+You can also build the CLI from a clone of this repository. Install Node.js 22.18 or later with npm. The installer asks before installing Rust if it is missing.
 
 ```sh
 git clone https://github.com/Naru153232/Ruvo.git
