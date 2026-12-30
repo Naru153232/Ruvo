@@ -10,7 +10,6 @@ use ruvo_platform::{
 use serde_json::json;
 
 use super::options;
-use crate::containing::scrollers;
 use crate::css::style::{Display, Overflow};
 use crate::engine::Engine;
 use crate::hit::{hit, scroll_range};
@@ -301,7 +300,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return false;
 		};
 
-		scrollers(&self.tree, target)
+		let chain = self.scroll_chain(target, delta);
+		// 余りを渡さない内側の要素の上では、端に着いていてもページを動かさない。
+		let held = self.holds_scroll(target, delta) && chain.last().copied() != self.native;
+
+		held || (chain.into_iter())
 			.take_while(|id| Some(*id) != self.native)
 			.any(|id| self.scroll_step(id, delta).0 != self.tree.nodes[&id].layout.scroll)
 	}
