@@ -3790,7 +3790,8 @@ textarea:focus {
 
 .ruvo-wheel-list {
 	position: relative;
-	height: 160px;
+	flex: 1;
+	min-height: 0;
 	overflow-x: hidden;
 }
 
@@ -3811,6 +3812,14 @@ textarea:focus {
 .ruvo-wheel-item.ruvo-checked {
 	opacity: 1;
 	font-weight: 600;
+}
+
+/* 一覧の中で指やホイールを動かしても、後ろのページや面は動かさない。 */
+.ruvo-wheel-list,
+.ruvo-select-list,
+.ruvo-combo-list,
+.ruvo-menu-panel {
+	overscroll-behavior: contain;
 }
 
 /* SDK の部品(color-picker.ts)が付けるクラス。 */

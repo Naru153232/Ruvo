@@ -69,6 +69,7 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `display` の `flex` `grid` `block` `none` `contents` `inline` `inline-block` `inline-flex` `inline-grid` |
 | 対応 | `position` の `static` `relative` `absolute` `fixed` `sticky`。`fixed` は、`transform` `perspective` `filter` などのある祖先があれば、画面でなくその祖先を基準にする。`absolute` と `fixed` の要素には、基準になる祖先より内側にある `overflow` の切り抜きとスクロールは及ばない |
 | 対応 | `overflow` の `visible` `hidden` `clip` `scroll` `auto` と、軸ごとの指定。`clip` は、指定した軸だけを切り抜ける。スクロールバーは場所を取らず、動かしている間だけ重ねて描く。`row-reverse`、`column-reverse`、`wrap-reverse`、`rtl` では、ブラウザーと同じく始まりを 0 として左と上へ負の値で動く |
+| 対応 | `overscroll-behavior` と軸ごとの指定 (`auto` `contain` `none`)。`contain` と `none` は余りを外側に渡さない。`none` は端より先へ引かない |
 | 対応 | `background` と `background-*`。複数の画像の重ね合わせ、`url()`、`linear-gradient()` `radial-gradient()` と `repeating-*`、位置、大きさ（`cover` `contain` も）、繰り返し（`space` `round` も）、`background-origin` `background-clip` `background-attachment`。位置と大きさはアニメーションできる |
 | 対応 | `conic-gradient()` `repeating-conic-gradient()`。Web は `createConicGradient` の無いブラウザでは最初の色で塗る |
 | 対応 | `background-clip: text`（`-webkit-` も）。`input` と `textarea` では背景が出ない。3D 変形した子の文字は切り抜かない |

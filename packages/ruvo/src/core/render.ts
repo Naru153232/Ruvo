@@ -378,7 +378,8 @@ function takeParts(pass: Pass, node: VNode, scope: Scope, shown: boolean): VNode
 		return node.props;
 	}
 
-	const { classNames, styles } = node.props;
+	// 部品が中で使う部品には `ruvoInherit` を付け、同じクラスの部分にも外側の指定を届ける。
+	const { classNames, styles, ruvoInherit } = node.props;
 	const own: PartMap = {};
 
 	for (const [slot, name] of Object.entries(table)) {
@@ -399,13 +400,16 @@ function takeParts(pass: Pass, node: VNode, scope: Scope, shown: boolean): VNode
 	if (inherited || used) {
 		const merged: PartMap = { ...inherited };
 
-		Object.values(table).forEach((name) => delete merged[name]);
+		if (!ruvoInherit) {
+			Object.values(table).forEach((name) => delete merged[name]);
+		}
+
 		scope.parts = Object.assign(merged, own);
 	} else {
 		delete scope.parts;
 	}
 
-	if (classNames === undefined && styles === undefined) {
+	if (classNames === undefined && styles === undefined && ruvoInherit === undefined) {
 		return node.props;
 	}
 
@@ -414,6 +418,7 @@ function takeParts(pass: Pass, node: VNode, scope: Scope, shown: boolean): VNode
 
 	delete props.classNames;
 	delete props.styles;
+	delete props.ruvoInherit;
 
 	// OS の部品の中には指定が届かないので、Ruvo が描く。
 	if (native && used) {
