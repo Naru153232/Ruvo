@@ -20,6 +20,7 @@ cargo test --locked -p ruvo-cli --test project format_is_idempotent -- --ignored
 node --experimental-strip-types scripts/dependencies.ts --check
 node --experimental-strip-types scripts/verify-packaged-dependencies.ts
 node --experimental-strip-types scripts/verify-docs.ts
+node --experimental-strip-types scripts/verify-map.ts
 node --experimental-strip-types scripts/verify-create-ruvo.ts
 npm --prefix packages/ruvo run typecheck
 npm --prefix packages/ruvo test
@@ -95,11 +96,11 @@ for feature in android-fold android-input-hints android-screen android-text-sele
 done
 
 # 生成した一時プロジェクトを CLI で変換し、画面を開かずに操作する検証。
-for feature in app-state audio auto-tracking bottom-tabs commonjs components css-url \
+for feature in app-state audio auto-tracking bottom-tabs bottom-tabs-icons bottom-tabs-features commonjs components css-url \
 	database deep-tree error-boundary feedback forms i18n icons cli-languages i18n-languages lazy linking persisted permissions release app-signing app-icon reactivity \
 	refresh resource services skeleton suspense svg text-selection theme video guides platform \
 	tool-install mac-os slider-values tabs glass glass-panel symbol-view native-tabs init-name init-screen npm-libraries \
-	markdown native-controls structure-components splash sdk-version upgrade public-env secret-leak device-selection; do
+	markdown native-controls structure-components splash sdk-version upgrade public-env secret-env secret-leak device-selection; do
 	node --experimental-strip-types "scripts/verify-$feature.ts" "$cli"
 done
 

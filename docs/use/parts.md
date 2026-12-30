@@ -32,6 +32,8 @@ import styles from "./App.module.css";
 - `Alert` や `showToast` のように関数で出すものは、`classNames` を指定できません。CSS に `.ruvo-toast`、`.ruvo-dialog-panel`、`.ruvo-action` などを書きます。OS の表示にしないときは `native: false` を指定します。
 - `Spinner`、`Rating`、円の `Progress` の大きさは、`size` などの部品の指定で変えます。CSS で広げても、描く線の大きさは変わりません。
 - 入力欄の案内の文字と選んだ範囲は `::placeholder` と `::selection`、スクロールバーの色は `scrollbar-color` で変えます。[スタイル](styles.md) を見てください。
+- `TimePicker`、`DatePicker`、`DateTimePicker` の指定は、開いた面の暦、回す一覧、候補の一覧にも届きます。
+- `WheelPicker` の行の高さ (`.ruvo-wheel-item`) と全体の高さ (`.ruvo-wheel`) を変えると、中央の帯と止まる位置も合わせます。
 - 指定はその部品の中だけに効きます。同じ部品を入れ子にしても、外側の指定は内側に届きません。
 
 ## 部分の一覧
@@ -46,13 +48,13 @@ import styles from "./App.module.css";
 | `Chart` | `plot` (`ruvo-chart-plot`)、`legend` (`ruvo-chart-legend`)、`key` (`ruvo-chart-key`)、`swatch` (`ruvo-chart-swatch`)、`readout` (`ruvo-chart-readout`)、`empty` (`ruvo-chart-empty`) |
 | `Checkbox` | `mark` (`ruvo-checkbox-mark`)、`knob` (`ruvo-checkbox-knob`) |
 | `Chip` | `label` (`ruvo-chip-label`)、`remove` (`ruvo-chip-remove`) |
-| `ColorPicker` | `well` (`ruvo-color-well`)、`panel` (`ruvo-color-panel`)、`swatches` (`ruvo-color-swatches`)、`swatch` (`ruvo-color-swatch`)、`slider` (`ruvo-color-slider`)、`track` (`ruvo-color-track`)、`hex` (`ruvo-color-hex`) |
+| `ColorPicker` | `well` (`ruvo-color-well`)、`panel` (`ruvo-color-panel`)、`swatches` (`ruvo-color-swatches`)、`swatch` (`ruvo-color-swatch`)、`slider` (`ruvo-color-slider`)、`track` (`ruvo-color-track`)、`hex` (`ruvo-color-hex`)、`popover` (`ruvo-popover`) |
 | `ComboBox` | `input` (`ruvo-combo-input`)、`list` (`ruvo-combo-list`)、`option` (`ruvo-combo-option`) |
 | `ContextMenu` | `overlay` (`ruvo-menu-overlay`)、`panel` (`ruvo-menu-panel`)、`title` (`ruvo-menu-title`)、`item` (`ruvo-menu-item`)、`preview` (`ruvo-menu-preview`) |
 | `DataTable` | `head` (`ruvo-table-head`)、`row` (`ruvo-table-row`)、`cell` (`ruvo-table-cell`)、`mark` (`ruvo-table-mark`)、`select` (`ruvo-table-select`) |
-| `DateDisplay` | `head` (`ruvo-calendar-head`)、`title` (`ruvo-calendar-title`)、`weekday` (`ruvo-calendar-weekday`)、`week` (`ruvo-calendar-week`)、`day` (`ruvo-calendar-day`)、`trigger` (`ruvo-select-trigger`) |
-| `DatePicker` | `trigger` (`ruvo-select-trigger`) |
-| `DateTimePicker` | `head` (`ruvo-calendar-head`)、`title` (`ruvo-calendar-title`)、`weekday` (`ruvo-calendar-weekday`)、`week` (`ruvo-calendar-week`)、`day` (`ruvo-calendar-day`) |
+| `DateDisplay` | `head` (`ruvo-calendar-head`)、`title` (`ruvo-calendar-title`)、`turn` (`ruvo-calendar-turn`)、`weekday` (`ruvo-calendar-weekday`)、`week` (`ruvo-calendar-week`)、`day` (`ruvo-calendar-day`)、`trigger` (`ruvo-select-trigger`)、`overlay` (`ruvo-menu-overlay`)、`panel` (`ruvo-popover`)、`wheels` (`ruvo-wheels`)、`wheel` (`ruvo-wheel`)、`band` (`ruvo-wheel-band`)、`wheelList` (`ruvo-wheel-list`)、`item` (`ruvo-wheel-item`)、`list` (`ruvo-select-list`)、`option` (`ruvo-select-option`) |
+| `DatePicker` | `head` (`ruvo-calendar-head`)、`title` (`ruvo-calendar-title`)、`turn` (`ruvo-calendar-turn`)、`weekday` (`ruvo-calendar-weekday`)、`week` (`ruvo-calendar-week`)、`day` (`ruvo-calendar-day`)、`trigger` (`ruvo-select-trigger`)、`overlay` (`ruvo-menu-overlay`)、`panel` (`ruvo-popover`)、`wheels` (`ruvo-wheels`)、`wheel` (`ruvo-wheel`)、`band` (`ruvo-wheel-band`)、`wheelList` (`ruvo-wheel-list`)、`item` (`ruvo-wheel-item`)、`list` (`ruvo-select-list`)、`option` (`ruvo-select-option`) |
+| `DateTimePicker` | `head` (`ruvo-calendar-head`)、`title` (`ruvo-calendar-title`)、`turn` (`ruvo-calendar-turn`)、`weekday` (`ruvo-calendar-weekday`)、`week` (`ruvo-calendar-week`)、`day` (`ruvo-calendar-day`)、`trigger` (`ruvo-select-trigger`)、`overlay` (`ruvo-menu-overlay`)、`panel` (`ruvo-popover`)、`wheels` (`ruvo-wheels`)、`wheel` (`ruvo-wheel`)、`band` (`ruvo-wheel-band`)、`wheelList` (`ruvo-wheel-list`)、`item` (`ruvo-wheel-item`)、`list` (`ruvo-select-list`)、`option` (`ruvo-select-option`) |
 | `Dialog` | `overlay` (`ruvo-dialog-overlay`)、`panel` (`ruvo-dialog-panel`) |
 | `Drawer` | `overlay` (`ruvo-drawer-overlay`)、`panel` (`ruvo-drawer-panel`) |
 | `EmptyState` | `icon` (`ruvo-empty-icon`)、`title` (`ruvo-empty-title`)、`description` (`ruvo-empty-description`)、`actions` (`ruvo-empty-actions`) |
@@ -66,7 +68,7 @@ import styles from "./App.module.css";
 | `MenuButton` | `overlay` (`ruvo-menu-overlay`)、`panel` (`ruvo-menu-panel`)、`title` (`ruvo-menu-title`)、`item` (`ruvo-menu-item`) |
 | `Markdown` | `heading`、`paragraph`、`link`、`code`、`pre`、`preHead`、`lang`、`copy`、`quote`、`list`、`item`、`marker`、`check`、`table`、`row`、`cell`、`rule`、`image` (クラス名は `ruvo-md-*`。`paragraph` は `ruvo-md-p`、`preHead` は `ruvo-md-pre-head`、`rule` は `ruvo-md-hr`) |
 | `Modal` | `overlay` (`ruvo-modal-overlay`)、`panel` (`ruvo-modal-panel`) |
-| `MultiDatePicker` | `head` (`ruvo-calendar-head`)、`title` (`ruvo-calendar-title`)、`weekday` (`ruvo-calendar-weekday`)、`week` (`ruvo-calendar-week`)、`day` (`ruvo-calendar-day`) |
+| `MultiDatePicker` | `head` (`ruvo-calendar-head`)、`title` (`ruvo-calendar-title`)、`turn` (`ruvo-calendar-turn`)、`weekday` (`ruvo-calendar-weekday`)、`week` (`ruvo-calendar-week`)、`day` (`ruvo-calendar-day`) |
 | `Navigator` (`createNativeStackNavigator`) | `header` (`ruvo-native-stack-header`)、`title` (`ruvo-native-stack-title`)、`back` (`ruvo-native-stack-back`)、`chevron` (`ruvo-native-stack-chevron`)、`content` (`ruvo-native-stack-content`) |
 | `PageControl` | `dot` (`ruvo-page-dot`) |
 | `Popover` | `overlay` (`ruvo-menu-overlay`)、`panel` (`ruvo-popover`)、`arrow` (`ruvo-popover-arrow`) |
@@ -89,7 +91,7 @@ import styles from "./App.module.css";
 | `Switch` | `mark` (`ruvo-switch-mark`)、`knob` (`ruvo-switch-knob`) |
 | `Tabs` (非推奨) | `list` (`ruvo-tab-list`)、`tab` (`ruvo-tab`)、`panel` (`ruvo-tab-panel`) |
 | `Tab.View` | `bar` (`ruvo-top-bar`)、`tab` (`ruvo-top-tab`)、`icon` (`ruvo-top-icon`)、`badge` (`ruvo-top-badge`)、`content` (`ruvo-top-content`) |
-| `TimePicker` | `trigger` (`ruvo-select-trigger`) |
+| `TimePicker` | `trigger` (`ruvo-select-trigger`)、`overlay` (`ruvo-menu-overlay`)、`panel` (`ruvo-popover`)、`wheels` (`ruvo-wheels`)、`wheel` (`ruvo-wheel`)、`band` (`ruvo-wheel-band`)、`wheelList` (`ruvo-wheel-list`)、`item` (`ruvo-wheel-item`)、`list` (`ruvo-select-list`)、`option` (`ruvo-select-option`) |
 | `Toolbar` | `top` (`ruvo-toolbar-top`)、`heading` (`ruvo-toolbar-heading`)、`content` (`ruvo-toolbar-content`)、`bottom` (`ruvo-toolbar-bottom`) |
 | `Tooltip` | `bubble` (`ruvo-tooltip`) |
 | `TreeView` | `row` (`ruvo-tree-row`)、`toggle` (`ruvo-tree-toggle`)、`mark` (`ruvo-tree-mark`)、`icon` (`ruvo-tree-icon`)、`label` (`ruvo-tree-label`) |

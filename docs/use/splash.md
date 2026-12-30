@@ -46,6 +46,32 @@ export default function App(): JSXElement {
 |---|---|---|
 | `boolean` | `true` | すべて |
 
+### `animation` `exit` `duration`
+
+出るときと消えるときの動き。名前は [`Animated`](animation.md) と同じです。省略すると、出るときは動かず、消えるときはフェードします。
+
+```tsx
+<SplashView visible={!ready.value} animation="fade" exit="zoom" duration={400} />
+```
+
+- `animation` は出るときと消えるときの両方に付きます。`exit` は消えるときだけを変えます。
+- `none` は動かしません。
+- `duration` は1回の時間 (ミリ秒) です。省略すると、出るときと消えるときは 250、`animation` や `exit` を指定した場合の消える動きは 200 です。
+- 消える動きは、部品を残したまま `visible={false}` にしたときだけ見えます。`if (!ready) return <SplashView />;` のように取り除くと、すぐに消えます。
+- OS の「視差効果を減らす」が有効なときは、動きを省きます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `AnimationName` / `AnimationName` / `number` | なし | すべて |
+
+### `onDismiss`
+
+画面から取り除いた後に呼びます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `() => void` | なし | すべて |
+
 ### `className` `style`
 
 見た目。指定すると `splash.backgroundColor` は使いません。

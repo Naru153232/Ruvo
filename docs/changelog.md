@@ -2,12 +2,10 @@
 
 ## 未公開
 
-<<<<<<< HEAD
+- [MapView](use/map.md) をすべての OS で使えるようにしました。MapKit のない OS は OpenStreetMap のタイルが既定で、`provider` で Google やほかのタイルの提供元も選べます (Apple も同じ)。ビルドとテストはしていません。
 - [部品の中まで CSS で変えられる](use/parts.md)ようにしました。`::placeholder`、`::selection`、`scrollbar-color`、`canvas` の色の `var()` に対応し、`Tab.View`、`Pager`、`Markdown`、ネイティブスタックに部分の指定を足しました。`BottomSheet` の指定が OS のシートで効かない問題、`Avatar` と `Skeleton` の既定の大きさと色が CSS より優先される問題も直しました。ビルドと画面では確認していません。
-=======
 - [Tabs](use/tabs.md)、`NativeBottomTab`、`NativeBottomTabs` を非推奨にしました。次の版で削除します。`Tabs` は [Tab.View](use/tab.md) に、ほかの 2 つは [BottomTab か BottomTabs](use/bottom-tabs.md) の `appearance="glass"` に置き換えてください。ビルドとテストはしていません。
 - ドロップダウンメニューの出る位置は、既定で OS が決めるようにし、`placement` で側を指定できるようにしました。iOS の `ContextMenu` は `preview` を指定しても OS のメニューで出し、Ruvo が描くプレビューの後ろは、ぼかさず暗くするだけにしました。ビルドとテストはしていません。
->>>>>>> origin/main
 - [GlassPanel](use/glass-panel.md) を非推奨にしました。次の版で削除します。[GlassView に見出しを置く](use/glass-view.md)書き方に置き換えてください。
 - iOS と Android で [ContextMenu](use/context-menu.md) を長押しすると、押した要素のプレビューを浮かせてメニューを出すようにしました (iOS は OS の標準のメニュー)。`mode="dropdown"` はそのまま、その場で開きます。ビルドと画面では確認していません。
 - [データベース](use/database.md)で別の実行環境の変更を取り込むようにしました。同じ本文を条件にできる [ファイルの保存](api/files.md)を追加し、不完全な表は変更せずにエラーを返します。
@@ -15,6 +13,8 @@
 - 開発中の再接続で古い CSS とタイマーを手放し、Web で `R` による初期化が重なる問題を直しました。
 - メニューや警告で表示時の操作を使い、表示に失敗したあとも直前の画面の処理を保つようにしました。
 - 画面移動時のガラス描画を直し、背景のぼかし、同じ画像の表示、ファイルの保存、計測の待ち処理で使うメモリを減らしました。
+- `WheelPicker` や `TimePicker` の回す一覧、候補の一覧の中で動かしても、後ろのページや `BottomSheet` が動かないようにしました。CSS の `overscroll-behavior` に対応しました。`TimePicker`、`DatePicker`、`DateTimePicker` の[部分の指定](use/parts.md)は、開いた面の中まで届きます。ビルドとテストはしていません。
+- `.env` に書いた API キーなどを、設定を足さずに `import { 名前 } from "ruvo/env"` か `import.meta.env.名前` で読めるようにしました。名前はエディターで補完されます。コードが参照した値は配布物から取り出せます。`secretEnv` を書くと、読める名前を限れます。ビルドとテストはしていません。
 
 ## 0.1.0 初期開発版
 

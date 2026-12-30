@@ -1,6 +1,6 @@
 # MapView
 
-OS の地図を、画面の中の要素の位置に表示します。
+地図を、画面の中の要素の位置に表示します。すべての OS で使えます。iOS と macOS は OS の地図 (MapKit)、ほかは OpenStreetMap のタイル画像が既定です。
 
 ```tsx
 import { Text } from "ruvo";
@@ -26,6 +26,33 @@ export default function App() {
 - `showsUserLocation` は、`ruvo/location` で[位置の許可](permissions.md)を得た後だけ効きます。地図が許可を求めることはありません。許可はおおよその位置なので、点もおおよその場所に出ます。
 - 範囲の外の座標は無視します。
 - 地図だけに意味を持たせず、住所などの文字も画面に置いてください。
+
+## 提供元を選ぶ
+
+`provider` で選びます。Apple でも、OS の地図のほかを選べます。
+
+```tsx
+// どの OS でも Google。鍵は Google Cloud で Map Tiles API を有効にして作ります。
+<MapView provider={{ google: import.meta.env.RUVO_PUBLIC_MAPS_KEY! }} center={at} />
+
+// Apple は MapKit、ほかは Google
+<MapView provider={Platform.select({ ios: "native", macos: "native", default: { google: key } })} center={at} />
+
+// ほかのタイルの提供元
+<MapView provider={{ tiles: "https://example.com/{z}/{x}/{y}.png", attribution: "© 提供元" }} center={at} />
+```
+
+| `provider` | 内容 |
+|---|---|
+| `"native"` (既定) | iOS と macOS は MapKit。ほかは OpenStreetMap |
+| `"openstreetmap"` | どの OS でも OpenStreetMap。鍵は不要。航空写真はありません |
+| `{ google, language?, region? }` | Google の Map Tiles API。自分の鍵と料金、利用条件で使います |
+| `{ tiles, attribution, satelliteTiles?, maxZoom? }` | `{z}` `{x}` `{y}` を含む 256px のタイル |
+
+- OpenStreetMap の公開タイルは無償の共有サーバーで、[利用条件](https://operations.osmfoundation.org/policies/tiles/)があります。大量の利用やオフライン保存はできず、予告なく止められることがあります。公開するアプリでは `google` か `tiles` を勧めます。
+- タイルの取得では、見ている場所が提供元に伝わります。アプリの説明やプライバシーの記載に含めてください。
+- Google の鍵はアプリに含まれて配られます。Google Cloud で、使える API と使用量を制限してください。[publicEnv](public-env.md) で渡せます。
+- 提供元の表示は地図の隅に出ます。消したり隠したりしないでください。
 
 ## Props
 
@@ -71,11 +98,27 @@ export default function App() {
 
 ### `showsUserLocation`
 
-今の位置を出します。
+OS の地図で今の位置を出します。タイル画像の地図では `userLocation` を使います。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
-| `boolean` | `false` | すべて |
+| `boolean` | `false` | iOS、macOS の `"native"` |
+
+### `provider`
+
+地図の提供元。上の[提供元を選ぶ](#提供元を選ぶ)を参照してください。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `MapProvider` | `"native"` | すべて |
+
+### `userLocation`
+
+タイル画像の地図に出す現在地。`ruvo/location` で得た座標を渡します。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `Coordinate` | なし | タイル画像の地図 |
 
 ### `interactive`
 
@@ -103,14 +146,16 @@ export default function App() {
 
 ### `fallback`
 
-使えない環境で表示するもの。`isMapAvailable()` で分かります。
+Google の鍵が空か使えないなど、地図を出せないときに表示するもの。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
 | `Child` | なし | すべて |
 
-## OS ごとの表示
+## 表示の違い
 
-- iOS と macOS は MapKit です。API キーはいりません。使わないアプリには組み込みません。`ruvo dev` でも使えます。
-- Android、Web、Windows、Linux は `fallback` を表示します。Android の OS には地図の部品がなく、外部のライブラリと API キーが要るためです。
-- 重ねた地図は、Modal などが重なる間は隠れます。
+- iOS と macOS の `"native"` は MapKit です。API キーはいりません。
+- タイル画像の地図は、指かマウスで動かし、2本の指か右上の `+` `−` で拡大します。マウスのホイールでの拡大と、回転、傾きはありません。
+- タイル画像の地図の目印は丸で表示し、押すと `title` を出します。
+- MapKit の地図は、Modal などが重なる間は隠れます。タイル画像の地図は、ほかの要素と同じように重なります。
+- 画面と実機では確認していません。

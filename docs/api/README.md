@@ -92,7 +92,7 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `BottomTab.View` / `BottomTab.Item` | 画面下のタブ。[使い方](../use/bottom-tab.md) |
 | `SymbolView` | SF Symbols の絵柄。[使い方](../use/symbol-view.md) |
 | `WebView` (`ruvo/web-view`) | Web のページ。[使い方](../use/web-view.md) |
-| `MapView` (`ruvo/map`) | OS の地図。[使い方](../use/map.md) |
+| `MapView` (`ruvo/map`) | 地図 (MapKit、OpenStreetMap、Google など)。[使い方](../use/map.md) |
 | `PdfView` (`ruvo/pdf-view`) | PDF。[使い方](../use/pdf-view.md) |
 | `previewFile` (`ruvo/preview`) | iOS のファイルのプレビュー。[使い方](../use/preview.md) |
 | `AppleSignInButton` (`ruvo/apple-sign-in`) | Apple でサインインのボタン。[使い方](../use/apple-sign-in.md) |

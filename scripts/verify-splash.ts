@@ -17,5 +17,33 @@ export default function App() {
 `);
 	app.check();
 	app.test("--expect", "app");
+
+	// 消える動きを `none` にすると、すぐに取り除いて `onDismiss` を呼ぶ。
+	app.write(`import { SplashView, Text, View, state, useEffect } from "ruvo";
+
+export default function App() {
+	const ready = state(false);
+	const gone = state(false);
+
+	useEffect(() => {
+		ready.value = true;
+	}, []);
+
+	return (
+		<View>
+			<Text>{gone.value ? "消えた" : "表示中"}</Text>
+			<SplashView
+				visible={!ready.value}
+				animation="fade"
+				exit="none"
+				duration={50}
+				onDismiss={() => (gone.value = true)}
+			/>
+		</View>
+	);
+}
+`);
+	app.check();
+	app.test("--expect", "消えた");
 });
 console.log("起動画面の検証が通りました");
