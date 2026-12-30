@@ -31,7 +31,10 @@ export default function App() {
 | `name` | 項目を区別する値。省略すると `title` |
 | `title` | 見出し |
 | `icon`、`selectedIcon` | [アイコン](#アイコン)。`import` した画像、画像の URL、`<House />` のような部品、`({ selected }) => …` のいずれか |
-| `badge` | 数か短い文字 |
+| `badge` | 数か短い文字。`true` は数字のない点 |
+| `role` | `"search"` は検索のタブ |
+| `section` | 横のバーの区切りの見出し |
+| `hidden` | バーに出さない |
 | `disabled` | 押せなくする |
 | `systemIcon`、`selectedSystemIcon` | SF Symbols の名前。iOS の OS のタブバー用 |
 | `component`、子 | 選んだときに表示する内容 |
@@ -84,6 +87,45 @@ export default function App() {
 `animation` と `animationDuration` は `BottomTab.Item` にも指定でき、項目の指定が優先します。動くのは内容を持つ項目だけで、下の「Router と使う」書き方では動きません。
 
 一度開いた内容は隠して残すので、切り替えても入力中の値などは消えません。`renderTab` と `renderBar` は [BottomTabs](bottom-tabs.md) と同じです。`Item` は `View` の直下に置きます。自分の部品で包むと項目になりません。
+
+## 検索、バーの上の欄、横のバー
+
+```tsx
+import { BottomTab, Text, useState } from "ruvo";
+
+export default function App() {
+	const [query, setQuery] = useState("");
+
+	return (
+		<BottomTab.View
+			options={{
+				appearance: "glass",
+				layout: "adaptive",
+				minimizeBehavior: "onScrollDown",
+				accessory: <Text>再生中の曲</Text>,
+				search: { value: query, placeholder: "検索", onChange: setQuery },
+			}}
+		>
+			<BottomTab.Item title="ホーム">
+				<Text>ホーム</Text>
+			</BottomTab.Item>
+			<BottomTab.Item title="検索" role="search">
+				<Text>{query}</Text>
+			</BottomTab.Item>
+		</BottomTab.View>
+	);
+}
+```
+
+| `options` の属性 | 意味 |
+|---|---|
+| `accessory` | タブバーの上に置く小さなバー。中身は自由に書ける。`appearance="glass"` と iOS の OS のバーではガラスになる。キーボードの表示中は隠す |
+| `search` | `value`、`placeholder`、`onChange`、`onSubmit`。`role="search"` のタブを選んでいる間、OS の検索欄をバーの上に出す。結果はタブの内容に描く |
+| `layout` | `"bottom"` (省略時)、左の縦のバー `"side"`、幅が 600 以上のときだけ横にする `"adaptive"` |
+| `minimizeBehavior` | `"onScrollDown"` は、下へスクロールする間はバーを隠し、戻すと出す。下のバーだけ |
+| `labels` | `"selected"` は選んだタブだけに見出しを出す |
+
+iOS 18 以降は、`role="search"` のタブが OS の検索タブになります。検索欄はバーの上に置く OS の欄で、SwiftUI の `.searchable` のようにタブバーが欄に変わる動きはしません。`accessory` は SwiftUI の `tabViewBottomAccessory` ではなく Ruvo が置くため、ほかの OS でも同じように使えます。`minimizeBehavior` はバー全体を隠し、OS の縮小表示にはなりません。`layout="side"` と `labels="selected"` は、iOS でも Ruvo が描きます。
 
 ## Router と使う
 

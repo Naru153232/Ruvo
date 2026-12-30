@@ -11,6 +11,7 @@ private struct TabItem: Decodable, Equatable {
 	let selectedIcon: String?
 	let badge: String?
 	let disabled: Bool?
+	let role: String?
 }
 
 /// TS から届く部品の値。
@@ -202,7 +203,8 @@ private func tabTitled(_ icon: UIImage?, _ label: String, color: UIColor) -> UII
 	/// iOS 26 は選んでいないタブの色の設定を使わないので、画像に色を付ける。
 	func image(_ index: Int) -> UIImage? {
 		let item = items[index]
-		let icon = picture(index)
+		// 検索のタブは、絵柄の指定がなければ虫眼鏡にする。
+		let icon = picture(index) ?? (item.role == "search" ? tabSymbol("magnifyingglass", label: item.label) : nil)
 
 		guard let color = inactiveTint else {
 			return icon
@@ -251,26 +253,53 @@ private struct TabsView: View {
 	@ObservedObject var model: TabModel
 
 	var body: some View {
-		TabView(selection: Binding(get: { model.selected }, set: { model.select($0) })) {
-			ForEach(Array(model.items.enumerated()), id: \.element.value) { index, item in
-				Color.clear
-					.background(ClearBehind())
-					.tabItem {
-						if let image = model.image(index) {
-							Image(uiImage: image)
-						}
+		tabs
+			.tint(model.tint)
+			// 見出しの有無は、作り直さないと項目に反映されない。
+			.id("\(model.labels) \(model.drawsLabels)")
+	}
 
-						if model.labels && !model.drawsLabels {
-							Text(item.label)
-						}
+	private var selection: Binding<String> {
+		Binding(get: { model.selected }, set: { model.select($0) })
+	}
+
+	/// 検索のタブがあれば、iOS 18 以降は役割を付けた Tab にする。OS が検索タブを分けて置く。
+	@ViewBuilder private var tabs: some View {
+		if #available(iOS 18.0, *), model.items.contains(where: { $0.role == "search" }) {
+			TabView(selection: selection) {
+				ForEach(Array(model.items.enumerated()), id: \.element.value) { index, item in
+					Tab(value: item.value, role: item.role == "search" ? .search : nil) {
+						content
+					} label: {
+						label(index, item)
 					}
 					.badge(item.badge.map { Text($0) })
-					.tag(item.value)
+				}
+			}
+		} else {
+			TabView(selection: selection) {
+				ForEach(Array(model.items.enumerated()), id: \.element.value) { index, item in
+					content
+						.tabItem { label(index, item) }
+						.badge(item.badge.map { Text($0) })
+						.tag(item.value)
+				}
 			}
 		}
-		.tint(model.tint)
-		// 見出しの有無は、作り直さないと項目に反映されない。
-		.id("\(model.labels) \(model.drawsLabels)")
+	}
+
+	private var content: some View {
+		Color.clear.background(ClearBehind())
+	}
+
+	@ViewBuilder private func label(_ index: Int, _ item: TabItem) -> some View {
+		if let image = model.image(index) {
+			Image(uiImage: image)
+		}
+
+		if model.labels && !model.drawsLabels {
+			Text(item.label)
+		}
 	}
 }
 

@@ -95,7 +95,7 @@ for feature in android-fold android-input-hints android-screen android-text-sele
 done
 
 # 生成した一時プロジェクトを CLI で変換し、画面を開かずに操作する検証。
-for feature in app-state audio auto-tracking bottom-tabs bottom-tabs-icons commonjs components css-url \
+for feature in app-state audio auto-tracking bottom-tabs bottom-tabs-icons bottom-tabs-features commonjs components css-url \
 	database deep-tree error-boundary feedback forms i18n icons cli-languages i18n-languages lazy linking persisted permissions release app-signing app-icon reactivity \
 	refresh resource services skeleton suspense svg text-selection theme video guides platform \
 	tool-install mac-os slider-values tabs glass glass-panel symbol-view native-tabs init-name init-screen npm-libraries \
