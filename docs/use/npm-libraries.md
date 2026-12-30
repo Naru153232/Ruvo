@@ -12,6 +12,18 @@ import { format } from "date-fns";
 
 ES モジュールと CommonJS の両方を読み込みます。
 
+## React Native、React、Solid、Expo 向けのパッケージ
+
+JavaScript だけで書かれた部品は、入れて import するだけで使えます。ネイティブコードを含むものは使えません。
+
+- `react`、`preact`、`solid-js`、`solid-js/store`、`react-native` などの import は、Ruvo が用意した同じ名前の機能に置き換えます。本体のインストールは要りません。用意していない名前を読む部品は動きません。
+- React のクラスの部品に対応します。`componentDidCatch` などのエラーの境界と、`shouldComponentUpdate` は呼びません。
+- `.js` の中の JSX、`__DEV__`、ES モジュールの中の `require()` (画像やフォントを含む) に対応します。
+- `package.json` の `react-native` の指定と `exports` の `react-native` 条件を使います。
+- `react-native` に依存するパッケージでは、`.native.js` のファイルがあれば優先し、共通の版がなければ `.ios.js`、`.android.js` の順に選びます。変換結果はすべての OS で共通なので、OS ごとに別のファイルにはなりません。
+- Flow の型注釈を含むソースと、`react-native/` で始まる内部のファイルは読めません。
+- 前に作ったアプリで型検査を通すには、`tsconfig.json` の `paths` に `react-native` などの行を足します。`examples/counter/tsconfig.json` と同じ書き方です。
+
 ## Node.js とブラウザ向けのパッケージ
 
 - `package.json` の `browser` (入口、ファイルの置き換え、`false`) と `exports` の `browser` 条件を使い、Node.js の機能を使わない版を選びます。

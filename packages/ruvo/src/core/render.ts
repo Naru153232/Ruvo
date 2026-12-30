@@ -1,6 +1,6 @@
 // 仮想ツリーを前回と比べ、差分を commit の ops にする。
 import { message } from "ruvo/messages";
-import { ErrorBoundary, Fragment, Suspended, Suspense } from "ruvo/jsx-runtime";
+import { ErrorBoundary, Fragment, Suspended, Suspense, callable } from "ruvo/jsx-runtime";
 import type { Child, Memoized, PartTable, Style, VNode } from "ruvo/jsx-runtime";
 import { outdated } from "ruvo/reactive";
 import type { Scope } from "ruvo/reactive";
@@ -437,7 +437,7 @@ function evaluate(pass: Pass, node: VNode, before: Group | null): Instance {
 		const old: Hooks = before?.hooks ?? new Map();
 		// 同じ識別子で関数が別物なら、ファイルが編集されている。
 		const reloaded = before !== null && before.type !== node.type;
-		const component = node.type as (props: any) => Child;
+		const component = callable(node.type as (props: any) => Child);
 		const work: Work = [];
 		const { hooks, rendered } = runComponent(
 			component, given, old, reloaded, work, scope, pass.providers,

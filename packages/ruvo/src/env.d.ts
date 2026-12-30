@@ -70,6 +70,9 @@ declare module "*.mp4" {
 	export default source;
 }
 
+// React Native の開発用の目印。compiler が `false` にする。
+declare const __DEV__: boolean;
+
 // ブラウザ以外でも共通して使える記録と時計。DOM の型を読み込む必要はない。
 interface Console {
 	/** 追加の診断情報を出力する。 */

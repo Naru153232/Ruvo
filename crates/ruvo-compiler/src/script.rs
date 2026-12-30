@@ -63,9 +63,10 @@ pub(crate) fn compile_as(
 	}
 
 	let allocator = Allocator::default();
-	let source_type = SourceType::from_path(resolve::file_of(id))
-		.map_err(|e| vec![diagnostics::whole_file(id, e.to_string())])?
-		.with_module(true);
+	let source_type =
+		resolve::source_type(id).map_err(|e| vec![diagnostics::whole_file(id, e.to_string())])?;
+	// UI の集計は、JSX 用の拡張子のファイルだけを対象にする。
+	let is_jsx_file = SourceType::from_path(resolve::file_of(id)).is_ok_and(|kind| kind.is_jsx());
 	// SDK には印を付けない。
 	let marked = if resolve::is_sdk(id) || root.as_os_str().is_empty() {
 		keys::Marked::unchanged(original)
@@ -91,7 +92,16 @@ pub(crate) fn compile_as(
 	let parsed = Parser::new(&allocator, source, source_type).parse();
 
 	if !parsed.diagnostics.is_empty() {
-		return Err(fail(&parsed.diagnostics));
+		let mut errors = fail(&parsed.diagnostics);
+
+		// Flow の型注釈は読めないので、原因が分かるようにする。
+		if barrel::is_package(id) && original.contains("@flow") {
+			let message = "this package ships Flow source, which Ruvo cannot read. Use a version or an entry that is compiled to JavaScript";
+
+			errors.insert(0, diagnostics::whole_file(id, message));
+		}
+
+		return Err(errors);
 	}
 
 	let mut program = parsed.program;
@@ -110,9 +120,7 @@ pub(crate) fn compile_as(
 	}
 
 	let scoping = semantic.semantic.into_scoping();
-	let ui = source_type
-		.is_jsx()
-		.then(|| crate::ui::count(&program, &scoping));
+	let ui = is_jsx_file.then(|| crate::ui::count(&program, &scoping));
 	let widgets = crate::widgets::find(&program, &scoping);
 
 	if !widgets.errors.is_empty() {
@@ -123,6 +131,11 @@ pub(crate) fn compile_as(
 
 	// 変換の前に、宣言のない `require` の位置を調べておく。変換は名前の解決結果を消費する。
 	let required = crate::commonjs::find(&program, &scoping);
+	// ES モジュールの中の `require` は、素材や必要になった部品を読むために使われる。
+	let embedded = required
+		.is_none()
+		.then(|| crate::commonjs::find_in_module(&program, &scoping))
+		.flatten();
 	let globals = crate::globals::find(root, id, &program, &scoping);
 
 	let mut options = TransformOptions::default();
@@ -144,7 +157,7 @@ pub(crate) fn compile_as(
 		sources,
 		id,
 		&at,
-		required.as_ref(),
+		(required.as_ref(), embedded.as_ref()),
 		env,
 		&mut program,
 	)?;
@@ -164,6 +177,10 @@ pub(crate) fn compile_as(
 	};
 
 	let mut prelude = globals.prelude;
+
+	if embedded.is_some() {
+		prelude.push_str(&crate::commonjs::helpers());
+	}
 
 	imports.extend(globals.imports);
 
@@ -192,7 +209,8 @@ fn rewrite_imports<'a>(
 	sources: &barrel::Sources,
 	id: &str,
 	at: &dyn Fn(usize, String) -> Diagnostic,
-	required: Option<&HashSet<u32>>,
+	// CommonJS のファイルと、ES モジュールの中の `require` の呼び出し位置。
+	(required, embedded): (Option<&HashSet<u32>>, Option<&HashSet<u32>>),
 	env: Option<&PublicEnv>,
 	program: &mut Program<'a>,
 ) -> Result<(Vec<Import>, crate::expressions::Rewritten), Vec<Diagnostic>> {
@@ -293,8 +311,10 @@ fn rewrite_imports<'a>(
 	});
 
 	// CommonJS の require は、書かれた場所で評価する依存として静的な import の後に並べる。
-	let mut found: Vec<(usize, String)> = match required {
-		Some(calls) => crate::commonjs::rewrite(allocator, program, calls, &mut rewrite)
+	// パッケージの ES モジュールでは、見つからない依存を呼んだ時点の失敗にする。
+	let optional = embedded.is_some() && barrel::is_package(id);
+	let mut found: Vec<(usize, String)> = match required.or(embedded) {
+		Some(calls) => crate::commonjs::rewrite(allocator, program, calls, optional, &mut rewrite)
 			.into_iter()
 			.map(|(offset, message)| (offset, message.to_string()))
 			.collect(),
