@@ -25,6 +25,7 @@ const FILES: [&str; 27] = [
 	"index.html",
 	"keyboard-input.js",
 	"lifecycle.js",
+	"native-scroll.js",
 	"main.js",
 	"pointer-input.js",
 	"projector.js",

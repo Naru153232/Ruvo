@@ -14,6 +14,7 @@ import { Device } from "./device.js";
 import { showDiagnostic } from "./diagnostics.js";
 import { Fonts } from "./fonts.js";
 import { Images } from "./images.js";
+import { NativeScroll } from "./native-scroll.js";
 import { call, encodeError } from "./script-host.js";
 import { WasmMemory } from "./wasm-memory.js";
 
@@ -61,6 +62,11 @@ export class WasmHost {
 		this.canvas = canvas;
 		this.services = services;
 		this.renderer = new CanvasRenderer(canvas);
+		/** @type {CanvasRenderer} 描画の命令の先。ブラウザのスクロールの面を描く間は切り替わる。 */
+		this.drawing = this.renderer;
+		/** @type {CanvasRenderer | null} */
+		this.pageRenderer = null;
+		this.native = new NativeScroll(canvas);
 		this.accessibility = new Accessibility((low, high) => this.run("ruvo_activate", low, high), {
 			adjust: (low, high, isIncrease) => this.run("ruvo_adjust", low, high, Number(isIncrease)),
 			releaseFocus: () => canvas.focus({ preventScroll: true }),
@@ -124,6 +130,7 @@ export class WasmHost {
 		this.images.dispose();
 		this.fonts.dispose();
 		this.accessibility.dispose();
+		this.native.dispose();
 		this.elements.dispose();
 	}
 
@@ -279,11 +286,25 @@ export class WasmHost {
 			},
 			semantics: (text, length) => this.accessibility.update(read(text, length)),
 			semantics_later: () => this.deferSemantics(),
+			native_layout: (x, y, width, view, height, top, margin) => {
+				this.native.layout({ x, y, width, view, height, top, margin });
+			},
+			native_end: () => this.native.hide(),
+			draw_target: (target) => {
+				if (target === 0) {
+					this.drawing = this.renderer;
+					return;
+				}
+
+				this.pageRenderer ??= new CanvasRenderer(this.native.canvas);
+				this.drawing = this.pageRenderer;
+			},
 			diagnostic: (text, length) => {
 				showDiagnostic(read(text, length) || null);
 			},
 			set_cursor: (name, length) => {
 				this.canvas.style.cursor = read(name, length);
+				this.native.root.style.cursor = this.canvas.style.cursor;
 			},
 			element_overlays: (text, length) => this.elements.update(read(text, length)),
 			device_support: () => this.device.support(),
@@ -354,71 +375,71 @@ export class WasmHost {
 	 * @returns {ImportTable} 関数の一覧
 	 */
 	createDrawImports() {
-		const { renderer, fonts, images } = this;
+		const { fonts, images } = this;
 		/** @type {(pointer: number, count?: number) => Float32Array} */
 		const floats = (pointer, count = SHAPE_LENGTH) => this.memory.readFloats(pointer, count);
 		/** @type {ImportTable} */
 		const table = {
-			draw_resize: (width, height) => renderer.resize(width, height),
-			draw_trim: () => renderer.trim(),
+			draw_resize: (width, height) => this.drawing.resize(width, height),
+			draw_trim: () => this.drawing.trim(),
 			draw_begin: (scale, background) => {
-				renderer.begin(scale, background);
+				this.drawing.begin(scale, background);
 			},
 			draw_fill: (shape, color) => {
-				renderer.fill(floats(shape), color);
+				this.drawing.fill(floats(shape), color);
 			},
-			draw_brush_color: (color) => renderer.useColor(color),
+			draw_brush_color: (color) => this.drawing.useColor(color),
 			draw_brush_gradient: (isRadial, place, offsets, colors, count) => {
 				const values = this.memory.readInts(colors, count);
 
-				renderer.useGradient(isRadial !== 0, floats(place, 4), floats(offsets, count), values);
+				this.drawing.useGradient(isRadial !== 0, floats(place, 4), floats(offsets, count), values);
 			},
 			draw_brush_conic: (x, y, angle, offsets, colors, count) => {
-				renderer.useConic(x, y, angle, floats(offsets, count), this.memory.readInts(colors, count));
+				this.drawing.useConic(x, y, angle, floats(offsets, count), this.memory.readInts(colors, count));
 			},
-			draw_shape: (shape) => renderer.fillShape(floats(shape)),
+			draw_shape: (shape) => this.drawing.fillShape(floats(shape)),
 			draw_path: (path, length, isEvenOdd) => {
-				renderer.fillPath(floats(path, length), isEvenOdd ? "evenodd" : "nonzero");
+				this.drawing.fillPath(floats(path, length), isEvenOdd ? "evenodd" : "nonzero");
 			},
 			draw_stroke: (path, length, options, dash, dashLength) => {
-				renderer.strokePath(floats(path, length), floats(options, 5), floats(dash, dashLength));
+				this.drawing.strokePath(floats(path, length), floats(options, 5), floats(dash, dashLength));
 			},
 			draw_ring: (outer, inner, color) => {
-				renderer.ring(floats(outer), floats(inner), color);
+				this.drawing.ring(floats(outer), floats(inner), color);
 			},
 			draw_quad: (points, color) => {
-				renderer.quad(floats(points), color);
+				this.drawing.quad(floats(points), color);
 			},
-			draw_shadow: (shape, blur, color, cutout) => renderer.shadow(floats(shape), blur, color, cutout ? floats(cutout) : null),
+			draw_shadow: (shape, blur, color, cutout) => this.drawing.shadow(floats(shape), blur, color, cutout ? floats(cutout) : null),
 			draw_text: (font, text, length, x, y, color, letterSpacing) => {
 				const value = this.memory.readString(text, length);
 
-				renderer.text(value, fonts.list[font], x, y, color, letterSpacing);
+				this.drawing.text(value, fonts.list[font], x, y, color, letterSpacing);
 			},
 			draw_image: (id, rect, clip) => {
 				const image = images.get(id);
 
 				if (image) {
-					renderer.image(image, floats(rect, 4), floats(clip));
+					this.drawing.image(image, floats(rect, 4), floats(clip));
 				}
 			},
-			draw_push_clip: (shape) => renderer.pushClip(floats(shape)),
-			draw_push_clip_path: (path, length) => renderer.pushClipPath(floats(path, length)),
+			draw_push_clip: (shape) => this.drawing.pushClip(floats(shape)),
+			draw_push_clip_path: (path, length) => this.drawing.pushClipPath(floats(path, length)),
 			draw_push_clip_shape: (path, length, isEvenOdd) => {
-				renderer.pushClipPath(floats(path, length), isEvenOdd ? "evenodd" : "nonzero");
+				this.drawing.pushClipPath(floats(path, length), isEvenOdd ? "evenodd" : "nonzero");
 			},
-			draw_begin_mask: () => renderer.beginMask(),
-			draw_push_transform: (matrix) => renderer.pushTransform(floats(matrix, 6)),
+			draw_begin_mask: () => this.drawing.beginMask(),
+			draw_push_transform: (matrix) => this.drawing.pushTransform(floats(matrix, 6)),
 			draw_push_projection: (matrix, place, width, height) => {
-				renderer.pushProjection(floats(matrix, 9).slice(), floats(place, 6), width, height);
+				this.drawing.pushProjection(floats(matrix, 9).slice(), floats(place, 6), width, height);
 			},
-			draw_pop_projection: () => renderer.popProjection(),
-			draw_pop: () => renderer.pop(),
-			draw_push_opacity: (opacity) => renderer.pushOpacity(opacity),
-			draw_pop_opacity: () => renderer.popOpacity(),
-			draw_push_filter: (filters, length) => renderer.pushFilter(floats(filters, length).slice()),
-			draw_pop_filter: () => renderer.popFilter(),
-			draw_backdrop: (filters, length) => renderer.backdrop(floats(filters, length).slice()),
+			draw_pop_projection: () => this.drawing.popProjection(),
+			draw_pop: () => this.drawing.pop(),
+			draw_push_opacity: (opacity) => this.drawing.pushOpacity(opacity),
+			draw_pop_opacity: () => this.drawing.popOpacity(),
+			draw_push_filter: (filters, length) => this.drawing.pushFilter(floats(filters, length).slice()),
+			draw_pop_filter: () => this.drawing.popFilter(),
+			draw_backdrop: (filters, length) => this.drawing.backdrop(floats(filters, length).slice()),
 		};
 
 		return table;

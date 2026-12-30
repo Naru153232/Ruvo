@@ -5,6 +5,7 @@
 //! - 縦か横だけに動かす固定
 
 mod bars;
+mod native;
 mod options;
 mod overscroll;
 mod settle;
@@ -20,6 +21,7 @@ use crate::engine::Engine;
 use crate::hit::{ScrollRange, hit, scroll_range};
 
 pub use bars::Bar;
+pub use native::NativePage;
 pub(crate) use options::dismisses_keyboard;
 use overscroll::Pull;
 pub(crate) use settle::paged;
@@ -303,6 +305,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		// 縦の一覧の上で横に動かしたときのように、この向きに動かない内側の要素は選ばない。
 		let is_scrollable = |id: &NodeId| axis.mask(self.pull_range(*id)) != Point::default();
 		let target = scrollers(&self.tree, target).find(is_scrollable)?;
+
+		// ホストに任せた要素は、指ではホストが動かす。
+		if Some(target) == self.native {
+			return None;
+		}
 
 		Some(Drag { target, axis })
 	}
