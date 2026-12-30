@@ -225,7 +225,7 @@ ruvo build ios --release --submit   # 署名は自動。ストアへ送る (andr
 
 権限は import した SDK から `ruvo build` が自動で書く。Info.plist や AndroidManifest は編集しない。説明文だけ `ruvo.config.ts` の `permissions.messages` で変えられる。
 
-- 公開してよい設定は `.env` に `RUVO_PUBLIC_名前=値` を書き、ruvo.config.ts の `publicEnv: ["RUVO_PUBLIC_名前"]` に登録して、`import.meta.env.RUVO_PUBLIC_名前` と直接読む。秘密の値はアプリに入れない。
+- 公開してよい設定は `.env` に `RUVO_PUBLIC_名前=値` を書き、ruvo.config.ts の `publicEnv: ["RUVO_PUBLIC_名前"]` に登録して、`import.meta.env.RUVO_PUBLIC_名前` と直接読む。サーバーなしで API キーを使う場合は、`.env` に値を書き、設定を足さずに `import { OPENAI_API_KEY } from "ruvo/env"` か `import.meta.env.OPENAI_API_KEY` で読める（配布物から取り出せるので、利用者にそう伝え、DB のパスワードや管理用の鍵は入れない）。
 
 ## 確認
 

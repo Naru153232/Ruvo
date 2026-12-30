@@ -92,6 +92,7 @@ export default function App(): JSXElement {
 
 export default defineConfig({
 	publicEnv: ["${name}"],
+	secretEnv: [],
 });
 `);
 	writeFileSync(source, screen);

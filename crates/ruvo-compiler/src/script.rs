@@ -14,6 +14,7 @@ use oxc::transformer::{TransformOptions, Transformer};
 
 use crate::assets::is_asset;
 use crate::css_modules::is_css_module;
+use crate::expressions::env_value;
 use crate::json::is_json;
 use crate::resolve::{self, is_css, resolve};
 use crate::{Diagnostic, PublicEnv, barrel, diagnostics, keys, module};
@@ -152,6 +153,15 @@ pub(crate) fn compile_as(
 	crate::barrel::split_imports(&allocator, sources, id, &mut program);
 	// 公開値はアプリ自身のコードだけに入れる。SDK と依存パッケージには渡さない。
 	let env = (!barrel::is_package(id) && !root.as_os_str().is_empty()).then_some(env);
+	// 値の宣言は行を増やさず先頭に置き、ソースマップの行を保つ。
+	let env_constants = match env {
+		Some(env) => take_env_imports(&mut program, env).map_err(|errors| {
+			(errors.into_iter())
+				.map(|(offset, message)| at(offset, message))
+				.collect::<Vec<_>>()
+		})?,
+		None => String::new(),
+	};
 	let (mut imports, expressions) = rewrite_imports(
 		&allocator,
 		sources,
@@ -176,11 +186,14 @@ pub(crate) fn compile_as(
 		body
 	};
 
+	let uses_env_import = !env_constants.is_empty();
 	let mut prelude = globals.prelude;
 
 	if embedded.is_some() {
 		prelude.push_str(&crate::commonjs::helpers());
 	}
+
+	prelude.push_str(&env_constants);
 
 	imports.extend(globals.imports);
 
@@ -199,8 +212,53 @@ pub(crate) fn compile_as(
 		code: prelude + &code,
 		map: generated.map.map(|map| map.to_json_string()),
 		imports,
-		uses_public_env: expressions.uses_public_env,
+		uses_public_env: expressions.uses_public_env || uses_env_import,
 	})
+}
+
+/// `import { 名前 } from "ruvo/env"` を取り除き、代わりに先頭へ置く定数の宣言を返す。
+fn take_env_imports(
+	program: &mut Program<'_>,
+	env: &PublicEnv,
+) -> Result<String, Vec<(usize, String)>> {
+	let mut constants = String::new();
+	let mut errors = Vec::new();
+
+	program.body.retain(|statement| {
+		let Statement::ImportDeclaration(import) = statement else {
+			return true;
+		};
+
+		if import.source.value.as_str() != Some("ruvo/env") {
+			return true;
+		}
+
+		let offset = import.span.start as usize;
+
+		for specifier in import.specifiers.iter().flatten() {
+			let ImportDeclarationSpecifier::ImportSpecifier(item) = specifier else {
+				errors.push((offset, "Import names from ruvo/env with { }".to_owned()));
+				continue;
+			};
+
+			match env_value(env, item.imported.name().as_str()) {
+				Ok(value) => constants.push_str(&format!(
+					"const {} = {};",
+					item.local.name.as_str(),
+					module::quote(value)
+				)),
+				Err(message) => errors.push((offset, message)),
+			}
+		}
+
+		false
+	});
+
+	if errors.is_empty() {
+		Ok(constants)
+	} else {
+		Err(errors)
+	}
 }
 
 /// import の指定子を解決先の id に置き換え、別に送る CSS の import は取り除く。

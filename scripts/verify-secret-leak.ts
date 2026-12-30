@@ -168,6 +168,7 @@ try {
 
 export default defineConfig({
 	publicEnv: ["RUVO_PUBLIC_API_URL", "RUVO_PUBLIC_UNUSED"],
+	secretEnv: [],
 });
 `);
 	writeFileSync(join(app, ".env"), [
