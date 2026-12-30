@@ -79,7 +79,7 @@ export default function App(): JSXElement {
 | `GlassPanel` | 非推奨（次の版で削除）。`GlassView` の中に `Text` で見出しを置く |
 | `KeyboardAvoidingView` | `View` と同じ。`type KeyboardAvoidingViewProps` |
 | `SafeAreaView` | `edges` |
-| `SplashView` | `visible`。子がなければアプリのアイコンを中央に表示（起動画面） |
+| `SplashView` | `visible` `animation` `exit` `duration` `onDismiss` (動きは `Animated` と同じ名前)。子がなければアプリのアイコンを中央に表示（起動画面） |
 | `RefreshView` | `refreshing` `onRefresh` `tintColor` `title` `enabled` |
 | `List` | `data` `renderItem` `keyExtractor` `ListHeaderComponent` `ItemSeparatorComponent` `numColumns` |
 | `VirtualList` | `List` の props と `itemSize` `height` `onEndReached` `onRefresh` `refreshing` `inverted` `initialScrollIndex`、`ref` の `scrollToIndex`（件数が多い一覧） |
