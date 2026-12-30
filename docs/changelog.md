@@ -2,6 +2,7 @@
 
 ## 未公開
 
+- [MapView](use/map.md) をすべての OS で使えるようにしました。MapKit のない OS は OpenStreetMap のタイルが既定で、`provider` で Google やほかのタイルの提供元も選べます (Apple も同じ)。ビルドとテストはしていません。
 <<<<<<< HEAD
 - [部品の中まで CSS で変えられる](use/parts.md)ようにしました。`::placeholder`、`::selection`、`scrollbar-color`、`canvas` の色の `var()` に対応し、`Tab.View`、`Pager`、`Markdown`、ネイティブスタックに部分の指定を足しました。`BottomSheet` の指定が OS のシートで効かない問題、`Avatar` と `Skeleton` の既定の大きさと色が CSS より優先される問題も直しました。ビルドと画面では確認していません。
 =======

@@ -403,6 +403,11 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 		include_str!("../../../packages/ruvo/src/components/map.ts"),
 	),
 	(
+		"ruvo/map-tiles",
+		"map-tiles.ts",
+		include_str!("../../../packages/ruvo/src/components/map-tiles.ts"),
+	),
+	(
 		"ruvo/pdf-view",
 		"pdf-view.ts",
 		include_str!("../../../packages/ruvo/src/components/pdf-view.ts"),

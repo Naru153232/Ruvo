@@ -172,6 +172,7 @@
 		"./web-view": "./src/components/web-view.ts",
 		"./web-view-web": "./src/components/web-view-web.ts",
 		"./map": "./src/components/map.ts",
+		"./map-tiles": "./src/components/map-tiles.ts",
 		"./pdf-view": "./src/components/pdf-view.ts",
 		"./pdf-view-web": "./src/components/pdf-view-web.ts",
 		"./document-data": "./src/data/document-data.ts",

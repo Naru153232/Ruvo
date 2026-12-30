@@ -20,6 +20,7 @@ cargo test --locked -p ruvo-cli --test project format_is_idempotent -- --ignored
 node --experimental-strip-types scripts/dependencies.ts --check
 node --experimental-strip-types scripts/verify-packaged-dependencies.ts
 node --experimental-strip-types scripts/verify-docs.ts
+node --experimental-strip-types scripts/verify-map.ts
 node --experimental-strip-types scripts/verify-create-ruvo.ts
 npm --prefix packages/ruvo run typecheck
 npm --prefix packages/ruvo test
