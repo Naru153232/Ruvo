@@ -102,3 +102,36 @@ fn embedded_modules_match_the_sdk_manifest() {
 
 	assert!(embedded.is_empty(), "{:?}", embedded.keys());
 }
+
+/// Markdown の解析は文書内の処理だけで完結し、表示のモジュールや循環に依存しない。
+#[test]
+fn markdown_parser_is_self_contained() {
+	/// 型の消去後に残る import だけを順にたどる。
+	fn visit(id: &str, path: &mut BTreeSet<String>, done: &mut BTreeSet<String>) {
+		if done.contains(id) {
+			return;
+		}
+
+		assert!(path.insert(id.into()), "循環した参照: {id} {path:?}");
+		assert!(id.starts_with("ruvo/markdown-"), "表示への依存: {id}");
+
+		let module = lookup(id).unwrap_or_else(|| panic!("{id}")).unwrap();
+
+		for import in &module.imports {
+			visit(&import.id, path, done);
+		}
+
+		path.remove(id);
+		done.insert(id.into());
+	}
+
+	let entry = "ruvo/markdown-parser";
+	let expected = ["decodeEntities", "parseMarkdown", "plainText"].map(String::from);
+	let mut modules = BTreeSet::new();
+
+	visit(entry, &mut BTreeSet::new(), &mut modules);
+	assert_eq!(runtime_names(entry), expected.into());
+	assert!(modules.contains("ruvo/markdown-entities"));
+	assert!(!modules.contains("ruvo/markdown-html"));
+	assert!(!modules.contains("ruvo/markdown-highlight"));
+}

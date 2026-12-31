@@ -146,6 +146,30 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 	source!("ruvo/jsx-runtime", "", "jsx-runtime.ts"),
 	source!("ruvo/markdown", "markdown/", "markdown.ts"),
 	source!("ruvo/markdown-parser", "markdown/", "markdown-parser.ts"),
+	source!("ruvo/markdown-syntax", "markdown/", "markdown-syntax.ts"),
+	source!(
+		"ruvo/markdown-block-state",
+		"markdown/",
+		"markdown-block-state.ts"
+	),
+	source!(
+		"ruvo/markdown-block-start",
+		"markdown/",
+		"markdown-block-start.ts"
+	),
+	source!("ruvo/markdown-blocks", "markdown/", "markdown-blocks.ts"),
+	source!(
+		"ruvo/markdown-inline-state",
+		"markdown/",
+		"markdown-inline-state.ts"
+	),
+	source!(
+		"ruvo/markdown-brackets",
+		"markdown/",
+		"markdown-brackets.ts"
+	),
+	source!("ruvo/markdown-inlines", "markdown/", "markdown-inlines.ts"),
+	source!("ruvo/markdown-text", "markdown/", "markdown-text.ts"),
 	source!(
 		"ruvo/markdown-entities",
 		"markdown/",
