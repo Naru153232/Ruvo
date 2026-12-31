@@ -119,6 +119,31 @@ function explain() {
 /** 実行の前に新しい版を調べるコマンド。 */
 const UPDATING = ["dev", "build", "check", "lint", "test", "setup", "update"];
 
+/** 本体のグローバル引数に合わせてコマンドを読む。ヘルプと版の表示は更新しない。 */
+function updateCommand(args) {
+	if (args.some((arg) => arg === "--help" || arg === "--version" || /^-[y]*[hV]/.test(arg))) {
+		return undefined;
+	}
+
+	for (let index = 0; index < args.length; index++) {
+		const arg = args[index];
+
+		if (arg === "--source" || arg === "--package-manager") {
+			index++;
+			continue;
+		}
+
+		if (arg === "-y" || arg === "--yes" || /^--(source|package-manager)=/.test(arg)) {
+			continue;
+		}
+
+		// 未知のオプションや構文エラーは、更新前に本体の引数検査へ任せる。
+		return arg.startsWith("-") ? undefined : arg;
+	}
+
+	return undefined;
+}
+
 /** CLI の表示言語が日本語かを調べる。指定、保存した選択、端末の言語の順。 */
 function japanese() {
 	let language = process.env.RUVO_LANG;
@@ -282,9 +307,9 @@ async function upgrade() {
  * npm に新しい CLI があれば入れる。入れたら true。
  * 本体を起動する前に行うので、実行中のファイルは置き換えない。
  */
-async function update(args) {
+async function update(args, command) {
 	const skip =
-		!UPDATING.includes(args.find((argument) => !argument.startsWith("-"))) ||
+		!UPDATING.includes(command) ||
 		args.includes("--json") ||
 		args.includes("--frozen") ||
 		["CI", "RUVO_NO_UPDATE", "RUVO_NO_INSTALL", "RUVO_BIN", "RUVO_SOURCE"].some((name) => process.env[name]) ||
@@ -313,7 +338,7 @@ async function update(args) {
 	}
 
 	// `ruvo update` は、版が変わったものだけを表示する。
-	const quiet = args.find((argument) => !argument.startsWith("-")) === "update";
+	const quiet = command === "update";
 	const installed = install(tool, latest, quiet);
 
 	if (installed && quiet) {
@@ -324,13 +349,14 @@ async function update(args) {
 }
 
 const args = process.argv.slice(2);
+const command = updateCommand(args);
 
 // npm などで入れた本体の更新は、本体を起動せずにここで行う。
-if (args.find((argument) => !argument.startsWith("-")) === "upgrade" && !args.some((a) => a === "--help" || a === "-h") && packagedBinary()) {
+if (command === "upgrade" && packagedBinary()) {
 	process.exit(await upgrade());
 }
 
-const updated = await update(args);
+const updated = await update(args, command);
 const binary = updated ? undefined : findBinary();
 
 if (!updated && !binary) {
