@@ -138,7 +138,7 @@ try {
 	expect(installed(app) === version, "クローンの SDK が入っていません");
 	const manifest = readFileSync(join(app, "package.json"), "utf8");
 
-	expect(manifest.includes(`"npm:@ruvodev/core@${version}"`), "依存の版が CLI と違います");
+	expect(manifest.includes(`"npm:@ruvodev/core@<=${version}"`), "依存の指定が CLI の版以下になっていません");
 	expect(!manifest.includes(repository) && !manifest.includes("file:"), "開発機の場所が残っています");
 
 	for (const args of [["check"], ["test", "--expect", "Hello Ruvo"]]) {
@@ -147,18 +147,13 @@ try {
 		expect(result.ok, `${args[0]} が失敗しました\n${result.output}`);
 	}
 
-	// CLI が新しくなった形にして、依存の指定とロックファイルがそろうことを確かめる。
-	const lockPath = join(app, "package-lock.json");
+	// 以前の版の指定が残っていても直し、npm にある古い版ではなく手元の SDK を使う。
+	const appManifest = join(app, "package.json");
 
-	for (const file of [join(app, "package.json"), lockPath]) {
-		writeFileSync(file, readFileSync(file, "utf8").replaceAll(version, "0.0.1"));
-	}
-
+	writeFileSync(appManifest, readFileSync(appManifest, "utf8").replace(`<=${version}`, "0.0.1"));
 	expect((await run(app, ["check"], env)).ok, "更新後の check が失敗しました");
-	const lock = JSON.parse(readFileSync(lockPath, "utf8"));
-
-	expect(lock.packages[""].dependencies.ruvo === `npm:@ruvodev/core@${version}`, "ロックファイルの指定が古いままです");
-	expect(lock.packages["node_modules/ruvo"].version === version, "ロックファイルの版が古いままです");
+	expect(readFileSync(appManifest, "utf8").includes(`@<=${version}"`), "依存の指定が直っていません");
+	expect(installed(app) === version, "手元の SDK が残っていません");
 
 	// 2. npm の配布版でも、同じ版が公開される前は、付属のソースから入れる。
 	env = environment(server.url, "early", published);
