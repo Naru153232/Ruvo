@@ -10,37 +10,12 @@ final class SystemModule: NativeModule {
 	private var monitor: NWPathMonitor?
 	private var volume: NSKeyValueObservation?
 
-	func call(_ method: String, _ args: Args, _ reply: Reply) {
-		// UIKit の値はメインスレッドで読む。
-		DispatchQueue.main.async {
-			self.run(method, args, reply)
-		}
-	}
-
-	private func run(_ method: String, _ args: Args, _ reply: Reply) {
+	/// この OS に固有の操作と、未対応の手続きへの応答を処理する。
+	func runPlatform(_ method: String, _ args: Args, _ reply: Reply) {
 		switch method {
-		case "device":
-			reply.ok(device())
-		case "app":
-			let info = Bundle.main.infoDictionary ?? [:]
-
-			reply.ok([
-				"identifier": Bundle.main.bundleIdentifier ?? "",
-				"version": info["CFBundleShortVersionString"] as? String ?? "",
-				"build": info["CFBundleVersion"] as? String ?? "",
-			])
 		case "battery":
 			UIDevice.current.isBatteryMonitoringEnabled = true
 			reply.ok(battery())
-		case "power":
-			reply.ok(power())
-		case "watch":
-			watch(args.string("topic") ?? "", reply)
-		case "unwatch":
-			unwatch(args.string("topic") ?? "")
-			reply.ok(nil)
-		case "connectivity":
-			connectivity(reply)
 		case "brightness":
 			reply.ok(Double(Bridge.scene()?.screen.brightness ?? UIScreen.main.brightness))
 		case "setBrightness":
@@ -52,16 +27,6 @@ final class SystemModule: NativeModule {
 			reply.ok(nil)
 		case "openSettings":
 			open(UIApplication.openSettingsURLString, reply)
-		case "openURL":
-			let text = args.string("url") ?? ""
-			let scheme = URL(string: text)?.scheme?.lowercased() ?? ""
-
-			// ほかのアプリを開く経路だけを許し、このアプリ内の経路は Router に任せる。
-			guard ["https", "http", "mailto", "tel", "sms", "facetime", "maps", "itms-apps"].contains(scheme) else {
-				return reply.fail(.invalid)
-			}
-
-			open(text, reply)
 		case "appIcon":
 			reply.ok([
 				"supported": UIApplication.shared.supportsAlternateIcons,
@@ -87,7 +52,8 @@ final class SystemModule: NativeModule {
 		}
 	}
 
-	private func open(_ text: String, _ reply: Reply) {
+	/// 検査した URL を OS に渡し、開けたかを返す。
+	func open(_ text: String, _ reply: Reply) {
 		guard let url = URL(string: text) else {
 			return reply.fail(.invalid)
 		}
@@ -101,7 +67,8 @@ final class SystemModule: NativeModule {
 		}
 	}
 
-	private func device() -> [String: Any] {
+	/// 端末の機種、OS、言語と地域を返す。
+	func device() -> [String: Any] {
 		let current = UIDevice.current
 		let idiom: String
 
@@ -140,6 +107,7 @@ final class SystemModule: NativeModule {
 		]
 	}
 
+	/// 電池の残量と充電状態を返す。
 	private func battery() -> [String: Any] {
 		let current = UIDevice.current
 		let state: String
@@ -158,27 +126,8 @@ final class SystemModule: NativeModule {
 		return ["level": current.batteryLevel < 0 ? NSNull() : Double(current.batteryLevel), "state": state]
 	}
 
-	private func power() -> [String: Any] {
-		let thermal: String
-
-		switch ProcessInfo.processInfo.thermalState {
-		case .nominal:
-			thermal = "nominal"
-		case .fair:
-			thermal = "fair"
-		case .serious:
-			thermal = "serious"
-		case .critical:
-			thermal = "critical"
-		@unknown default:
-			thermal = "unknown"
-		}
-
-		return ["lowPowerMode": ProcessInfo.processInfo.isLowPowerModeEnabled, "thermalState": thermal]
-	}
-
-	/// 変化をイベントで知らせ始める。topic は battery、power、connectivity。
-	private func watch(_ topic: String, _ reply: Reply) {
+	/// 指定した状態の変化をイベントで知らせ始める。
+	func watch(_ topic: String, _ reply: Reply) {
 		guard observers[topic] == nil else {
 			return reply.ok(nil)
 		}
@@ -216,13 +165,7 @@ final class SystemModule: NativeModule {
 				center.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main, using: send),
 			]
 		case "connectivity":
-			let monitor = NWPathMonitor()
-
-			monitor.pathUpdateHandler = { path in
-				Bridge.emit("system", "connectivity", Self.describe(path))
-			}
-			monitor.start(queue: DispatchQueue.global(qos: .utility))
-			self.monitor = monitor
+			monitor = Self.watchConnectivity()
 			observers[topic] = []
 		case "brightness":
 			observe(topic, [UIScreen.brightnessDidChangeNotification]) {
@@ -283,13 +226,15 @@ final class SystemModule: NativeModule {
 		}
 	}
 
+	/// 現在の出力先にイヤホンやヘッドホンが含まれるか調べる。
 	private static func headphones() -> Bool {
 		let kinds: [AVAudioSession.Port] = [.headphones, .bluetoothA2DP, .bluetoothHFP, .bluetoothLE]
 
 		return AVAudioSession.sharedInstance().currentRoute.outputs.contains { kinds.contains($0.portType) }
 	}
 
-	private func unwatch(_ topic: String) {
+	/// 指定した状態の通知を止め、監視に使った参照を手放す。
+	func unwatch(_ topic: String) {
 		for observer in observers.removeValue(forKey: topic) ?? [] {
 			NotificationCenter.default.removeObserver(observer)
 		}
@@ -307,31 +252,5 @@ final class SystemModule: NativeModule {
 			monitor?.cancel()
 			monitor = nil
 		}
-	}
-
-	private static func describe(_ path: NWPath) -> [String: Any] {
-		var kinds: [String] = []
-
-		for (type, name) in [(NWInterface.InterfaceType.wifi, "wifi"), (.cellular, "cellular"), (.wiredEthernet, "wired")] where path.usesInterfaceType(type) {
-			kinds.append(name)
-		}
-
-		return [
-			"connected": path.status == .satisfied,
-			"expensive": path.isExpensive,
-			"constrained": path.isConstrained,
-			"interfaces": kinds,
-		]
-	}
-
-	/// 今の通信状態を一度だけ調べる。
-	private func connectivity(_ reply: Reply) {
-		let probe = NWPathMonitor()
-
-		probe.pathUpdateHandler = { path in
-			probe.cancel()
-			reply.ok(Self.describe(path))
-		}
-		probe.start(queue: DispatchQueue.global(qos: .utility))
 	}
 }
