@@ -38,8 +38,8 @@ export default defineConfig({
 | `icon` | 各 OS の標準 | 配布版のアイコン。プロジェクト内の正方形の PNG（192 画素以上、1024 を推奨）。macOS、iOS、Android に使う |
 | `splash` | 空の起動画面 | iOS と Android の起動画面。`image` はプロジェクト内の PNG で 3 倍の解像度として中央に置く。`backgroundColor` は `#RRGGBB`（省略時は白）。Android 12 以降は画像が OS の起動画面の丸い枠に収まるので、余白を持たせる |
 | `widgets` | なし | Android、iOS、macOS の同梱版の[ウィジェット](../use/widgets.md)。`Widgets.update()` で中身を送るものの `name`、`title`、`size` の一覧。`<WidgetElement>` で定義したものは書かない |
-| `publicEnv` | なし | アプリに入れてよい[公開設定](../use/public-env.md)の名前。値は `.env` と環境変数から読む |
-| `secretEnv` | なし | 省略可。書くと、[`.env` から読める名前](../use/public-env.md#使える名前を限る任意)を `publicEnv` とここに書いたものに限る |
+| `publicEnv` | `[]` | アプリに入れてよい[公開設定](../use/public-env.md)の名前。値は `.env` と環境変数から読む |
+| `secretEnv` | `[]` | [既存アプリの移行](../use/public-env.md#以前のアプリの移行)で従来の公開用の名前を使う場合に登録する。値は配布物に入る |
 | `allowHttp` | false | true で、暗号化しない [`http://` と `ws://` の通信](../use/network.md#http-で通信する)を許す |
 | `remoteImages` | 自動 | 配布版に外部[画像](../use/image.md)の取得と展開を含めるかを指定。通信 API や同梱の画像形式は独立して選択 |
 | `appId` | dev.ruvo.app.local、macOS は末尾に .macos | Apple と Android の識別子。英字で始まる英数字の区間を 2 個以上、ピリオドでつなぐ。開発ホストの ID は予約済み |
@@ -57,4 +57,4 @@ export default defineConfig({
 
 `defineConfig` の例のほかに `export default { ... }` も使えます。CLI は構文木から文字列、真偽値、配列、オブジェクトを取り出します。ファイル内の関数、別モジュールの読み込み、環境変数、スプレッド、計算式は実行しません。重複キー、未知の項目、64 KiB を超える設定や外部へのリンクはエラーになります。
 
-秘密鍵、トークン、署名パスワード、API キーの値をこのファイルに書かないでください。アプリで使う API キーは `.env` に置きます。`publicEnv` に書くのは名前だけです。値はアプリを持つ人なら読めるので、接続先の URL のような[公開できる設定](../use/public-env.md)に限ります。
+設定には名前だけを登録します。値はアプリを持つ人なら読めるので、接続先の URL のような[公開できる設定](../use/public-env.md)に限ります。秘密鍵、トークン、署名パスワードなどは登録しないでください。
