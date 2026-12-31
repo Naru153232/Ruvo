@@ -31,6 +31,12 @@ check_sdk_and_web() {
 	check web-tests node --test crates/ruvo-shell-web/tests/web/*.mjs
 }
 
+# 公開名による機能の選択と、npm の共有状態がキャッシュの有無に左右されないことを調べる。
+check_compiler() {
+	check compiler cargo test --locked --no-fail-fast -p ruvo-compiler \
+		--test remote_images --test features --test packages --test package_splitting
+}
+
 # 配布テストもコンパイルする。ビルド失敗時は前回の本体を誤って使わない。
 check_cli() {
 	check cli-tests cargo test --locked --no-fail-fast -p ruvo-cli --bin ruvo --test distribution

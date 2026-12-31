@@ -6,5 +6,6 @@ cd "$(dirname "$0")/.."
 
 check_scripts
 check_sdk_and_web
+check_compiler
 check_cli
 finish_checks
