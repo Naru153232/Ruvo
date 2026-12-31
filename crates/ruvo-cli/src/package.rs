@@ -344,6 +344,43 @@ pub fn check_release_format(platform: Platform, format: &str) -> Result<()> {
 	Ok(())
 }
 
+/// テストで共通の配布データを渡す。借りている設定は検査が終わるまでここで保持する。
+#[cfg(test)]
+pub(crate) fn with_test_app<T>(name: &str, inspect: impl FnOnce(CompiledApp<'_>) -> T) -> T {
+	let app = CompiledApp {
+		js: String::new(),
+		minify: true,
+		debug: false,
+		notifications: false,
+		location: false,
+		camera: false,
+		network: false,
+		clipboard: false,
+		biometrics: false,
+		audio: false,
+		video: false,
+		native: Default::default(),
+		code: None,
+		info_plist: &Default::default(),
+		allow_http: false,
+		messages: &Default::default(),
+		widgets: &[],
+		uses_permissions: &[],
+		web: &Default::default(),
+		build_number: 1,
+		orientation: None,
+		meta_data: &Default::default(),
+		resources: Vec::new(),
+		name,
+		version: "1.0.0",
+		identifier: "com.example.app",
+		links: &[],
+		branding: Default::default(),
+	};
+
+	inspect(app)
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -360,38 +397,9 @@ mod tests {
 	/// タイトルや属性の途中に記号があっても別の要素を作らない。
 	#[test]
 	fn name_is_plain_text() {
-		let app = CompiledApp {
-			js: String::new(),
-			minify: true,
-			debug: false,
-			notifications: false,
-			location: false,
-			camera: false,
-			network: false,
-			clipboard: false,
-			biometrics: false,
-			audio: false,
-			video: false,
-			native: Default::default(),
-			code: None,
-			info_plist: &Default::default(),
-			allow_http: false,
-			messages: &Default::default(),
-			widgets: &[],
-			uses_permissions: &[],
-			web: &Default::default(),
-			build_number: 1,
-			orientation: None,
-			meta_data: &Default::default(),
-			resources: Vec::new(),
-			name: "A & B <名前> \"' ",
-			version: "1.0.0",
-			identifier: "com.example.app",
-			links: &[],
-			branding: Default::default(),
-		};
-
-		assert_eq!(app.escaped_name(), "A &amp; B &lt;名前&gt; &quot;&apos; ");
+		with_test_app("A & B <名前> \"' ", |app| {
+			assert_eq!(app.escaped_name(), "A &amp; B &lt;名前&gt; &quot;&apos; ");
+		});
 	}
 
 	/// 一つでもユーザーによる編集があれば、他の出力も残す。対象を絞ることもできる。
