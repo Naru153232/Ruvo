@@ -11,7 +11,7 @@ const work = mkdtempSync(join(tmpdir(), "ruvo-release-"));
 const app = join(work, "app");
 const secret = "dummy-password-for-check";
 
-/** 署名の環境変数を引き継がずに CLI を実行し、失敗の出力を返す。 */
+/** 自動で鍵を作成しないよう、存在しないキーストアを指定して入力エラーを調べる。 */
 function failure(config: string, ...args: string[]): string {
 	const env = Object.fromEntries(
 		Object.entries(process.env).filter(([name]) => !/^RUVO_(ANDROID|IOS)_/.test(name)),
@@ -19,11 +19,17 @@ function failure(config: string, ...args: string[]): string {
 
 	writeFileSync(join(app, "ruvo.config.ts"), `export default { ${config} };\n`);
 	const result = spawnSync(cli, ["build", ...args, "--root", app], {
-		encoding: "utf8", timeout: 600000, env: { ...env, RUVO_ANDROID_KEYSTORE_PASSWORD: secret },
+		encoding: "utf8",
+		timeout: 600000,
+		env: {
+			...env, RUVO_NO_UPDATE: "1", RUVO_ANDROID_KEYSTORE: join(work, "missing.jks"),
+			RUVO_ANDROID_KEYSTORE_PASSWORD: secret,
+		},
 	});
 	const output = result.stdout + result.stderr;
 
-	assert.notEqual(result.status, 0, output);
+	assert.ifError(result.error);
+	assert.equal(result.status, 1, output);
 	assert.ok(!output.includes(secret), "合言葉が出力されました");
 	return output;
 }
@@ -33,12 +39,15 @@ try {
 	const id = 'appId: "dev.ruvo.verify.release"';
 
 	assert.match(failure("", "android", "--release"), /appId/);
-	assert.match(failure(id, "android", "--release"), /RUVO_ANDROID_KEYSTORE/);
+	assert.match(failure(id, "android", "--release"), /RUVO_ANDROID_KEY_ALIAS/);
+	const android = 'signing: { android: { keyAlias: "dummy" } }';
+
+	assert.match(failure(`${id}, ${android}`, "android", "--release"), /missing\.jks/);
 	assert.match(failure(id, "android", "--release", "--format", "apk"), /aab/);
 	// iOS は Mac でしかビルドできないため、他の OS では Mac が必要という案内になる。
 	assert.match(
 		failure(id, "ios", "--release"),
-		process.platform === "darwin" ? /RUVO_IOS_IDENTITY/ : /Xcode/,
+		process.platform === "darwin" ? /icon/ : /Xcode/,
 	);
 	assert.match(failure(id, "web", "--release"), /--release/);
 	assert.match(failure(`${id}, buildNumber: 0`, "android", "--release"), /buildNumber/);
@@ -58,6 +67,12 @@ export default function App() {
 `);
 
 	if (process.platform === "darwin") {
+		const incomplete = 'signing: { ios: { identity: "dummy" } }';
+
+		assert.match(
+			failure(`${id}, icon: "icon.png", ${incomplete}`, "ios", "--release"),
+			/signing\.ios\.provisioningProfile/,
+		);
 		const signing = 'signing: { ios: { identity: "dummy", provisioningProfile: "profile.mobileprovision" } }';
 		const widgets = 'widgets: [{ name: "today", title: "今日" }]';
 
