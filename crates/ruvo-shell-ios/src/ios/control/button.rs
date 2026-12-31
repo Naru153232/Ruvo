@@ -1,22 +1,21 @@
 //! OS のボタンと、押すと候補のメニューを開くボタン。
 
 use std::cell::Cell;
-use std::ptr::NonNull;
 use std::rc::Rc;
 
-use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
 use objc2::{ClassType, MainThreadMarker, MainThreadOnly, Message, sel};
 use objc2_core_foundation::CGSize;
 use objc2_foundation::{NSArray, NSString};
 use objc2_ui_kit::{
-	NSLineBreakMode, UIAction, UIButton, UIButtonConfiguration, UIButtonConfigurationIndicator,
+	NSLineBreakMode, UIButton, UIButtonConfiguration, UIButtonConfigurationIndicator,
 	UIControlEvents, UIMenu, UIMenuElement, UIMenuElementState, UIView,
 };
 use ruvo_platform::{Control, ControlEvent, ControlKind, ControlSupport};
 
 use super::{Change, Moment, Part, listen, measured};
 use crate::ios::controller::RootController;
+use crate::ios::menu;
 
 /// 高さを測るときと、大きさが分からないときの高さ。
 const HEIGHT: f64 = 35.0;
@@ -150,23 +149,13 @@ impl Select {
 	fn item(&self, index: usize, label: &str, mtm: MainThreadMarker) -> Retained<UIMenuElement> {
 		let (controller, marked) = (self.controller.clone(), Rc::clone(&self.marked));
 		let view = Weak::from_retained(&self.view);
-		let chosen = RcBlock::new(move |_: NonNull<UIAction>| {
+		let action = menu::action(mtm, label, move || {
 			marked.set(Some(index));
 
 			if let Some((controller, view)) = controller.load().zip(view.load()) {
 				controller.control_moved(&view, Moment::Changed);
 			}
 		});
-		// SAFETY: block は UIKit がコピーして持ち、メインスレッドで呼ぶ。引数の型は宣言に合わせた。
-		let action = unsafe {
-			UIAction::actionWithTitle_image_identifier_handler(
-				&NSString::from_str(label),
-				None,
-				None,
-				RcBlock::as_ptr(&chosen),
-				mtm,
-			)
-		};
 
 		if self.marked.get() == Some(index) {
 			action.setState(UIMenuElementState::On);

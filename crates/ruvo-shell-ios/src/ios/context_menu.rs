@@ -13,16 +13,17 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::{NSObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSArray, NSObjectProtocol, NSString};
+use objc2_foundation::{NSArray, NSObjectProtocol};
 use objc2_ui_kit::{
-	UIAction, UIBezierPath, UIColor, UIContextMenuConfiguration, UIContextMenuInteraction,
+	UIBezierPath, UIColor, UIContextMenuConfiguration, UIContextMenuInteraction,
 	UIContextMenuInteractionAnimating, UIContextMenuInteractionDelegate, UIEdgeInsets, UIImage,
-	UIImageOrientation, UIImageView, UIMenu, UIMenuElement, UIMenuElementAttributes,
-	UIMenuElementState, UIPreviewParameters, UIPreviewTarget, UITargetedPreview, UIViewController,
+	UIImageOrientation, UIImageView, UIMenuElement, UIPreviewParameters, UIPreviewTarget,
+	UITargetedPreview, UIViewController,
 };
-use ruvo_platform::{DialogRole, NodeId, Point};
+use ruvo_platform::{NodeId, Point};
 
 use super::controller::RootController;
+use super::menu;
 use super::text_view::TextView;
 
 /// プレビューの角の丸み。
@@ -141,46 +142,9 @@ impl MenuDelegate {
 			CGPoint::new(f64::from(menu.rect.x), f64::from(menu.rect.y)),
 			CGSize::new(f64::from(menu.rect.width), f64::from(menu.rect.height)),
 		);
-		let mut items: Vec<Retained<UIMenuElement>> = Vec::new();
-
-		for (index, button) in menu.items.iter().enumerate() {
-			let delegate = Weak::from_retained(&self.retain());
-			let chosen = RcBlock::new(move |_: NonNull<UIAction>| {
-				if let Some(delegate) = delegate.load() {
-					delegate.ivars().chosen.set(Some(index));
-				}
-			});
-			// SAFETY: block は UIKit がコピーして持ち、メインスレッドで呼ぶ。引数の型は宣言に合わせた。
-			let action = unsafe {
-				UIAction::actionWithTitle_image_identifier_handler(
-					&NSString::from_str(&button.label),
-					None,
-					None,
-					RcBlock::as_ptr(&chosen),
-					mtm,
-				)
-			};
-			let mut attributes = UIMenuElementAttributes::empty();
-
-			attributes.set(UIMenuElementAttributes::Disabled, button.disabled);
-			attributes.set(
-				UIMenuElementAttributes::Destructive,
-				button.role == DialogRole::Destructive,
-			);
-			action.setAttributes(attributes);
-
-			if button.checked {
-				action.setState(UIMenuElementState::On);
-			}
-
-			items.push(action.into_super());
-		}
-
-		let built = UIMenu::menuWithTitle_children(
-			&NSString::from_str(&menu.title),
-			&NSArray::from_retained_slice(&items),
-			mtm,
-		);
+		let built = menu::build(self, &menu.title, &menu.items, |delegate, index| {
+			delegate.ivars().chosen.set(Some(index));
+		});
 		let provider = RcBlock::new(move |_: NonNull<NSArray<UIMenuElement>>| {
 			Retained::autorelease_return(built.clone())
 		});
