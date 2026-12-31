@@ -7,7 +7,7 @@ function moduleScopes(guard) {
 	let current = null;
 	let evaluating = null;
 
-	/** 今回初めて実行したモジュールだけを記録し、評価に失敗したときに呼び出し側へ返す。 */
+	/** 今回初めて実行したモジュールだけを記録し、評価に失敗したら解除して返す。 */
 	function evaluate(work) {
 		const parent = evaluating;
 		const started = new Set();
@@ -15,7 +15,16 @@ function moduleScopes(guard) {
 		evaluating = started;
 
 		try {
-			return guard(work) ? null : started;
+			if (guard(work)) {
+				return null;
+			}
+
+			// 後処理の require で初めて実行したモジュールも同じ Set に加わり、このループで解除する。
+			for (const scope of started) {
+				scope.dispose();
+			}
+
+			return started;
 		} finally {
 			evaluating = parent;
 		}

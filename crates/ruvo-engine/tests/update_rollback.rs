@@ -95,6 +95,50 @@ fn first_evaluation_in_a_failed_update_is_disposed() {
 	assert_eq!(record.logs.iter().filter(|s| *s == "frame").count(), 1);
 }
 
+/// 失敗時の後処理が初めて読んだモジュールも、予約を止めて次の読み込みに備える。
+#[test]
+fn modules_loaded_by_cleanup_are_also_rolled_back() {
+	let mut app = App::new();
+	let initial = "globalThis.__ruvo.onEvent((id, type) => {
+		if (type === 'keydown') {
+			__importAsync('page.ts').then(page => console.log(page.value));
+		}
+	});";
+	let page = "
+		const value = __import('data.ts').value;
+		setInterval(() => console.log('timer ' + value), 50);
+		globalThis.__ruvo.onDispose(() => console.log('disposed ' + value));
+		__export({value: () => value});";
+
+	app.update(
+		vec![
+			module(ENTRY, initial),
+			module("page.ts", page),
+			module("data.ts", "__export({value: () => 'old'});"),
+		],
+		"",
+	);
+	app.update(
+		vec![
+			module(ENTRY, "__import('setup.ts'); throw new Error('broken');"),
+			module(
+				"setup.ts",
+				"globalThis.__ruvo.onDispose(() => __import('page.ts'));",
+			),
+			module("data.ts", "__export({value: () => 'new'});"),
+		],
+		"",
+	);
+	assert_eq!(app.errors().len(), 1);
+	app.advance(1000.0);
+	let logs = std::mem::take(&mut app.record.borrow_mut().logs);
+
+	assert_eq!(logs.iter().filter(|s| *s == "disposed new").count(), 1);
+	assert!(!logs.iter().any(|s| s == "timer new"));
+	app.key("x");
+	assert_eq!(app.record.borrow().logs, ["old"]);
+}
+
 /// モジュール自身の評価が途中で失敗しても、以前の世代にはその失敗を残さない。
 #[test]
 fn failed_first_evaluation_can_run_again() {
