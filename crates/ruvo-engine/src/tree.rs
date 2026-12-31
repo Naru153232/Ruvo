@@ -9,7 +9,7 @@ use std::rc::Rc;
 use ruvo_platform::{ImageId, NodeId, Point, Rect, Size, VectorImage};
 use serde_json::Value;
 
-use crate::css::selector::{Element, OuterNames, State};
+use crate::css::selector::{Element, OuterNames, Selector, State};
 use crate::css::sheet::{Declaration, parse_inline};
 use crate::css::style::{ContainerType, Display, Outer, RecentStyles, Style};
 use crate::css::token::has_container_unit;
@@ -23,6 +23,9 @@ use crate::sticky::Stuck;
 use crate::svg::{self, SvgState};
 use crate::text::Run;
 use crate::touch::Touch;
+
+mod siblings;
+pub(crate) use siblings::SiblingIndex;
 
 /// 1つの要素、または文字列。
 pub struct Node {
@@ -299,6 +302,7 @@ impl Hasher for IdHasher {
 /// 照合に使う要素への参照。
 #[derive(Clone, Copy)]
 pub struct ElementRef<'a> {
+	pub index: &'a SiblingIndex,
 	pub tree: &'a Tree,
 	pub id: NodeId,
 }
@@ -881,18 +885,6 @@ impl<'a> ElementRef<'a> {
 		&self.tree.nodes[&self.id]
 	}
 
-	/// 要素だけを数えた、兄弟の番号を返す。
-	fn family(self) -> impl DoubleEndedIterator<Item = NodeId> + 'a {
-		let parent = self.node().parent.and_then(|id| self.tree.get(id));
-		let children: &[NodeId] = parent.map_or(&[], |parent| &parent.children);
-		// 擬似要素は、兄弟の数え方に入れない。
-		let is_element = move |id: &NodeId| {
-			!pseudo::is_generated(*id) && self.tree.nodes[id].element().is_some()
-		};
-
-		children.iter().copied().filter(is_element)
-	}
-
 	/// `target` が自分か子孫かを返す。
 	fn contains(self, target: Option<NodeId>) -> bool {
 		target.is_some_and(|target| self.tree.path(target).any(|id| id == self.id))
@@ -987,16 +979,26 @@ impl Element for ElementRef<'_> {
 
 	/// 1つ前の要素を返す。
 	fn previous(self) -> Option<Self> {
-		let id = self.family().take_while(|id| *id != self.id).last()?;
+		let id = self.position()?.previous()?;
 
 		Some(Self { id, ..self })
 	}
 
 	/// 前後の要素の数を返す。
 	fn siblings(self) -> (usize, usize) {
-		let before = self.family().take_while(|id| *id != self.id).count();
+		self.position().map_or((0, 0), |position| position.counts())
+	}
 
-		(before, self.family().count().saturating_sub(before + 1))
+	/// 左側の条件をすべて満たす兄弟が前にあるかを調べる。
+	fn any_previous(
+		self,
+		selector: &Selector,
+		part: usize,
+		matches: impl Fn(Self) -> bool,
+	) -> bool {
+		self.position().is_some_and(|position| {
+			position.any_before(selector, part, |id| matches(Self { id, ..self }))
+		})
 	}
 }
 
