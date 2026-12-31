@@ -600,7 +600,7 @@ The value of {} must be one line of at most 8 KiB	Nilai {} harus satu baris maks
 Restart ruvo dev to reload .env	Jalankan ulang ruvo dev untuk membaca ulang .env
 Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	Tidak dapat memasang ruvo {}, SDK yang cocok dengan CLI ini. Periksa jaringan lalu coba lagi, atau pasang CLI yang sudah terbit dengan npm install -g @ruvodev/cli@latest
 The SDK in the Ruvo source is not version {}	SDK di sumber Ruvo bukan versi {}
-Updated ruvo to SDK {}	ruvo diperbarui ke SDK {}
+No packages were updated	Tidak ada paket yang diperbarui
 {} is not valid JSON	{} bukan JSON yang valid
 Could not update the lock file: {}	Tidak dapat memperbarui berkas lock: {}
 Cannot read package.json	Tidak dapat membaca package.json
