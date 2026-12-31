@@ -139,19 +139,24 @@ impl HostView {
 
 		// 画面を開くと、この関数を入れ子で呼ぶことがある。先の依頼を反映し終えてから始める。
 		#[cfg(feature = "services")]
-		ruvo_services_apple::apply_services!(self, requests.services);
+		ruvo_services_apple::apply_services!(self, requests);
 	}
 
 	/// アプリの Swift のコードなどに渡す。ビューは弱参照で借り、閉じたウィンドウを生かさない。
 	#[cfg(feature = "native")]
-	fn start_native(&self, token: u64, call: ruvo_platform::NativeCall) {
+	fn start_native(
+		&self,
+		native: std::rc::Rc<ruvo_native_apple::NativeCalls>,
+		token: u64,
+		call: ruvo_platform::NativeCall,
+	) {
 		#[cfg(feature = "mac")]
 		if call.module == super::features::MODULE {
 			return self.queue_feature(token, call);
 		}
 
 		let view = Weak::from_retained(&self.retain());
-		let started = ruvo_native_apple::start(token, call, move |reply| {
+		let started = native.start(token, call, move |reply| {
 			if let Some(view) = view.load() {
 				view.service_result(token, reply);
 			}

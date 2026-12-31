@@ -61,7 +61,7 @@ impl HostView {
 			Ok(host) => {
 				let ivars = self.ivars();
 
-				*ivars.host.borrow_mut() = Some(host);
+				ivars.host.replace(Some(host));
 				#[cfg(feature = "development")]
 				{
 					*ivars.link.borrow_mut() = link;

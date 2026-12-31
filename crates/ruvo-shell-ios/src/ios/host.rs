@@ -30,6 +30,9 @@ pub type IosEngine = AppleEngine<IosPlatform, ParleyText>;
 
 /// 動いている Engine と描画先。
 pub struct Host {
+	/// バックグラウンド移行や画面更新では残し、ホストを捨てるときだけ未完の依頼を止める。
+	#[cfg(feature = "native")]
+	native: Rc<ruvo_native_apple::NativeCalls>,
 	pub engine: IosEngine,
 	requests: Rc<RefCell<Requests>>,
 	renderer: CpuRenderer,
@@ -66,6 +69,8 @@ impl Host {
 		let engine = super::build_mode::engine(platform, text, viewport)?;
 
 		Ok(Self {
+			#[cfg(feature = "native")]
+			native: Default::default(),
 			engine,
 			requests,
 			renderer: CpuRenderer::new(),
@@ -108,8 +113,12 @@ impl Host {
 		let _ = active;
 
 		#[cfg(feature = "native")]
-		for (overlay, _) in ready.overlays.iter_mut().flatten() {
-			attach_icons(&mut self.renderer, &mut overlay.content);
+		{
+			ready.native = Rc::downgrade(&self.native);
+
+			for (overlay, _) in ready.overlays.iter_mut().flatten() {
+				attach_icons(&mut self.renderer, &mut overlay.content);
+			}
 		}
 
 		ready

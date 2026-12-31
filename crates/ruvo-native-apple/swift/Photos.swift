@@ -151,11 +151,48 @@ private func isImage(_ data: Data) -> Bool {
 	#endif
 }
 
+/// 古い選択画面の完了や中止が次の依頼に届かないよう、画面と返事を対で管理する。
+struct PhotoSelection {
+	typealias Request = (reply: Reply, limit: CGFloat, quality: CGFloat)
+
+	private weak var picker: AnyObject?
+	private var request: Request?
+
+	/// 選択中に別の依頼を始めない。
+	var busy: Bool { request != nil }
+
+	/// OS が所有する選択画面の寿命は延ばさない。
+	mutating func begin(_ picker: AnyObject, _ request: Request) {
+		self.picker = picker
+		self.request = request
+	}
+
+	/// 呼び出し元のホストが破棄された場合など、依頼を指定して止める。
+	mutating func cancel(_ reply: Reply) -> Bool {
+		guard request?.reply === reply else {
+			return false
+		}
+
+		self = Self()
+		return true
+	}
+
+	/// 表示した選択画面自身からの結果だけを一度受け取る。
+	mutating func finish(_ picker: AnyObject) -> Request? {
+		guard self.picker === picker else {
+			return nil
+		}
+
+		defer { self = Self() }
+		return request
+	}
+}
+
 final class PhotosModule: NSObject, NativeModule {
 	let name = "photos"
-	/// 選択画面の返事と指定。同時に一つだけ。
-	fileprivate var picking: (reply: Reply, limit: CGFloat, quality: CGFloat)?
+	private var picking = PhotoSelection()
 
+	/// 写真ライブラリの機能を開始する。
 	func call(_ method: String, _ args: Args, _ reply: Reply) {
 		let level: PHAccessLevel = args.string("access") == "addOnly" ? .addOnly : .readWrite
 
@@ -237,7 +274,7 @@ final class PhotosModule: NSObject, NativeModule {
 				return
 			}
 
-			guard self.picking == nil, let presenter = Bridge.presenter() else {
+			guard !self.picking.busy, let presenter = Bridge.presenter() else {
 				return reply.fail(.busy)
 			}
 
@@ -248,16 +285,15 @@ final class PhotosModule: NSObject, NativeModule {
 			let picker = PHPickerViewController(configuration: configuration)
 
 			picker.delegate = self
-			self.picking = (reply, limit, quality)
+			self.picking.begin(picker, (reply, limit, quality))
 			reply.onCancel = { [weak self, weak picker, weak reply] in
 				DispatchQueue.main.async {
-					guard let reply = reply, self?.picking?.reply === reply else {
+					guard let reply = reply, self?.picking.cancel(reply) == true else {
 						return
 					}
 
 					picker?.delegate = nil
 					picker?.dismiss(animated: true)
-					self?.picking = nil
 				}
 			}
 			presenter.present(picker, animated: true)
@@ -275,7 +311,7 @@ final class PhotosModule: NSObject, NativeModule {
 				return
 			}
 
-			guard self.picking == nil else {
+			guard !self.picking.busy else {
 				return reply.fail(.busy)
 			}
 
@@ -284,23 +320,20 @@ final class PhotosModule: NSObject, NativeModule {
 			panel.allowedContentTypes = [.image]
 			panel.allowsMultipleSelection = count != 1
 			panel.canChooseDirectories = false
-			self.picking = (reply, limit, quality)
+			self.picking.begin(panel, (reply, limit, quality))
 			reply.onCancel = { [weak self, weak panel, weak reply] in
 				DispatchQueue.main.async {
-					guard let reply = reply, self?.picking?.reply === reply else {
+					guard let reply = reply, self?.picking.cancel(reply) == true else {
 						return
 					}
 
-					self?.picking = nil
 					panel?.cancel(nil)
 				}
 			}
 			panel.begin { response in
-				guard self.picking?.reply === reply else {
+				guard self.picking.finish(panel) != nil else {
 					return
 				}
-
-				self.picking = nil
 
 				guard response == .OK else {
 					return reply.fail(.cancelled)
@@ -325,13 +358,12 @@ final class PhotosModule: NSObject, NativeModule {
 extension PhotosModule: PHPickerViewControllerDelegate {
 	/// 元の画像を同時に複数開かず、受け取った順に縮小して返す。
 	func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-		picker.dismiss(animated: true)
-
-		guard let (reply, limit, quality) = picking else {
+		guard let (reply, limit, quality) = picking.finish(picker) else {
 			return
 		}
 
-		picking = nil
+		picker.delegate = nil
+		picker.dismiss(animated: true)
 
 		if results.isEmpty {
 			return reply.fail(.cancelled)
