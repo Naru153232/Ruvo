@@ -3,12 +3,15 @@
 //! npm、bun、pnpm、yarn で入れたものは、起動役 (`ruvo.mjs`) が本体を起動する前に更新する。
 //! ここでは、クローンから `cargo install` した本体を扱う。
 
+use std::env;
+use std::fs;
 use std::path::Path;
 use std::process::Command;
 
 use anyhow::{Context, Result, ensure};
+use serde_json::Value;
 
-use crate::consolidate;
+use crate::{consolidate, deps};
 
 /// コマンドを実行し、失敗したら中止する。
 fn run_in(folder: &Path, program: &str, args: &[&str]) -> Result<()> {
@@ -58,4 +61,100 @@ pub fn run() -> Result<()> {
 	consolidate::run(true);
 
 	Ok(())
+}
+
+/// クローンのコミット。分からなければ `None`。
+fn head(source: &Path) -> Option<String> {
+	let output = Command::new("git")
+		.args(["rev-parse", "--short", "HEAD"])
+		.current_dir(source)
+		.output()
+		.ok()
+		.filter(|output| output.status.success())?;
+
+	Some(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+/// クローンの SDK の版。
+fn source_version(source: &Path) -> Option<String> {
+	let text = fs::read_to_string(source.join("packages/ruvo/package.json")).ok()?;
+	let package: Value = serde_json::from_str(&text).ok()?;
+
+	package["version"].as_str().map(str::to_owned)
+}
+
+/// `ruvo update` の前に、クローンから入れた本体も新しくする。
+///
+/// 取り込みで何か変わったか、クローンの版が本体より新しいときだけ入れ直し、新しい本体で
+/// 同じコマンドを実行し直して終了する。失敗しても、今の本体で続ける。
+/// npm などで入れた本体は、起動役が更新する。
+pub fn before_update(source: &Path) {
+	let skip = ["CI", "RUVO_NO_UPDATE", "RUVO_NO_INSTALL", "RUVO_SOURCE"]
+		.iter()
+		.any(|name| env::var_os(name).is_some());
+
+	// Windows は実行中のファイルを置き換えられない。
+	if skip || cfg!(windows) || option_env!("RUVO_DISTRIBUTION").is_some() {
+		return;
+	}
+
+	if !source.join(".git").exists() {
+		return;
+	}
+
+	let before = head(source);
+
+	match Command::new("git")
+		.args(["pull", "--ff-only", "--quiet"])
+		.current_dir(source)
+		.output()
+	{
+		Ok(output) if output.status.success() => {}
+		Ok(output) => eprint!("{}", String::from_utf8_lossy(&output.stderr)),
+		Err(error) => eprintln!("Cannot start git: {error}"),
+	}
+
+	let after = head(source);
+	let old = env!("CARGO_PKG_VERSION");
+	let new = source_version(source);
+	let newer = new
+		.as_deref()
+		.and_then(deps::number)
+		.zip(deps::number(old))
+		.is_some_and(|(new, old)| new > old);
+
+	if before == after && !newer {
+		return;
+	}
+
+	// ビルドは時間がかかるので、変わる版を先に表示する。版が同じならコミットで表す。
+	match new {
+		Some(new) if new != old => println!("ruvo CLI {old} → {new}"),
+		_ => println!(
+			"ruvo CLI {} → {}",
+			before.unwrap_or_default(),
+			after.unwrap_or_default()
+		),
+	}
+
+	if let Err(error) = run_in(
+		source,
+		"cargo",
+		&["install", "--quiet", "--locked", "--path", "crates/ruvo-cli"],
+	) {
+		eprintln!("Error: {error:#}");
+		return;
+	}
+
+	let Ok(binary) = env::current_exe() else {
+		return;
+	};
+
+	if let Ok(status) = Command::new(binary)
+		.args(env::args_os().skip(1))
+		.env("RUVO_NO_UPDATE", "1")
+		.status()
+	{
+		std::process::exit(status.code().unwrap_or(1));
+	}
 }

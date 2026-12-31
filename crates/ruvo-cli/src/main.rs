@@ -148,7 +148,10 @@ fn run(cli: Cli) -> Result<()> {
 		Command::Format { root, check } => return project::format(&root, &source, check),
 		Command::Upgrade => return upgrade::run(),
 		Command::Consolidate => consolidate::run(true),
-		Command::Update { root } => return project::update(&root, &source),
+		Command::Update { root } => {
+			upgrade::before_update(&source);
+			return project::update(&root, &source);
+		}
 		Command::Lint { project, json } => {
 			if !json {
 				doctor::ensure_tools(&project.root, &source, &[], false, yes);
