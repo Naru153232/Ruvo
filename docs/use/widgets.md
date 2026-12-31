@@ -14,6 +14,22 @@ export const cups = state(0);
 ```
 
 ```tsx
+/** src/App.tsx: アプリのボタンで、ウィジェットと共有する杯数を増やす。 */
+import { Button, Text, View } from "ruvo";
+import { cups } from "./cups";
+
+/** アプリでも現在の杯数を表示する。 */
+export default function App() {
+	return (
+		<View>
+			<Text>{cups.value} 杯</Text>
+			<Button onPress={() => { cups.value += 1; }}>飲んだ</Button>
+		</View>
+	);
+}
+```
+
+```tsx
 /** src/HomeWidgets.tsx: ホーム画面に置けるウィジェットの一覧。 */
 import { Text, View } from "ruvo";
 import { WidgetElement } from "ruvo/widgets";

@@ -8,7 +8,7 @@
  */
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { snippet, withApp } from "./lib/app-test.ts";
+import { guideFiles, snippet, withApp } from "./lib/app-test.ts";
 
 const folder = "docs/use";
 const checked: string[] = [];
@@ -16,6 +16,21 @@ const checked: string[] = [];
 withApp((app) => {
 	for (const name of readdirSync(folder).sort()) {
 		if (!name.endsWith(".md")) {
+			continue;
+		}
+
+		const files = guideFiles(join(folder, name));
+
+		if (files.has("index.ts")) {
+			// 別の例へ起動用のファイルや共有状態を残さない。
+			withApp((example) => {
+				for (const [path, source] of files) {
+					example.writeFile(path, source);
+				}
+
+				example.check();
+			});
+			checked.push(name);
 			continue;
 		}
 

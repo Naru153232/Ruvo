@@ -1,9 +1,6 @@
 /**
  * 下タブのアイコンに、画像、SVG のファイル、`<svg>` の部品、状態から作る関数を使えることを確かめる。
  */
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { withApp } from "./lib/app-test.ts";
 
 const source = `import { BottomTab, Text } from "ruvo";
@@ -33,8 +30,8 @@ export default function App() {
 
 withApp((app) => {
 	app.write(source);
-	writeFileSync(
-		join(app.dir, "src", "logo.svg"),
+	app.writeFile(
+		"logo.svg",
 		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#dc2626"/></svg>`,
 	);
 	app.check();
