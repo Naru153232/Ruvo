@@ -130,6 +130,8 @@ export type EffectCell = {
 	ran: boolean;
 	deps: unknown[] | undefined;
 	cleanup: Cleanup;
+	/** 最後に確定した開始処理の印。入れ子の描画で別の処理が始まるか、外れたら無効にする。 */
+	owner?: symbol;
 	/** 依存配列のない useEffect が、次の再実行で呼ぶ最新の関数。 */
 	latest?: () => Cleanup;
 	/** useLayoutEffect の入れ物か。後片付けも、ほかの effect より先に行う。 */
