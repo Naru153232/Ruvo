@@ -652,3 +652,4 @@ Cannot run java. Install a JDK	Tidak dapat menjalankan java. Pasang JDK
 Upload failed. The app must first be created in Play Console, and the service account needs release permission	Unggahan gagal. Buat dulu aplikasinya di Play Console dan beri akun layanan izin rilis
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Atur signing.ios.identity dan signing.ios.provisioningProfile keduanya, atau kosongkan keduanya untuk tanda tangan otomatis
 No answer was entered	Tidak ada jawaban yang dimasukkan
+Checking packages	Memeriksa paket
