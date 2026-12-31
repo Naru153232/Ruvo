@@ -23,9 +23,8 @@ fn run(command: &mut Command) {
 	);
 }
 
-/// 実際の依頼管理部分を使い、OS の表示、JSON の読み取りとイベントループを代役にする。
-#[test]
-fn interruptions_complete_each_request_once() {
+/// 本体と代役をまとめてコンパイルし、指定されたテストを画面なしで動かす。
+fn check_java(folder: &Path, inputs: &[&Path], tests: &[&str]) {
 	let javac = java_tool("javac");
 
 	if Command::new(&javac).arg("-version").output().is_err() {
@@ -33,15 +32,6 @@ fn interruptions_complete_each_request_once() {
 		return;
 	}
 
-	let classes = tempfile::tempdir().unwrap();
-	let source = include_str!("../java/dev/ruvo/shell/SystemDialogs.java");
-	let begin = source.find("private final RuvoView view;").unwrap();
-	let end = source.find("private boolean isDark()").unwrap();
-	let test = include_str!("requests/SystemDialogs.java.in")
-		.replace("/* 依頼管理 */", &source[begin..end]);
-	let file = classes.path().join("SystemDialogs.java");
-
-	std::fs::write(&file, test).unwrap();
 	run(Command::new(javac)
 		.args([
 			"-J-Djava.awt.headless=true",
@@ -51,15 +41,51 @@ fn interruptions_complete_each_request_once() {
 			"11",
 			"-d",
 		])
-		.arg(classes.path())
-		.arg(file)
-		.arg("services/PendingActivity.java")
-		.arg("tests/requests/PendingActivityTest.java"));
+		.arg(folder)
+		.args(inputs));
 
-	for class in ["SystemDialogs", "PendingActivityTest"] {
+	for class in tests {
 		run(Command::new(java_tool("java"))
 			.args(["-Djava.awt.headless=true", "-ea", "-cp"])
-			.arg(classes.path())
+			.arg(folder)
 			.arg(format!("dev.ruvo.shell.{class}")));
 	}
+}
+
+/// 実際の依頼管理部分を使い、OS の表示、JSON の読み取りとイベントループを代役にする。
+#[test]
+fn interruptions_complete_each_request_once() {
+	let classes = tempfile::tempdir().unwrap();
+	let source = include_str!("../java/dev/ruvo/shell/SystemDialogs.java");
+	let begin = source.find("private final RuvoView view;").unwrap();
+	let end = source.find("private boolean isDark()").unwrap();
+	let test = include_str!("requests/SystemDialogs.java.in")
+		.replace("/* 依頼管理 */", &source[begin..end]);
+	let file = classes.path().join("SystemDialogs.java");
+
+	std::fs::write(&file, test).unwrap();
+	check_java(
+		classes.path(),
+		&[
+			&file,
+			Path::new("services/PendingActivity.java"),
+			Path::new("tests/requests/PendingActivityTest.java"),
+		],
+		&["SystemDialogs", "PendingActivityTest"],
+	);
+}
+
+/// PDF の切り替えと行の再利用で、古い通信と描画を取り消す。OS の表示や接続は使わない。
+#[test]
+fn discards_obsolete_pdf_downloads_and_rows() {
+	let classes = tempfile::tempdir().unwrap();
+
+	check_java(
+		classes.path(),
+		&[
+			Path::new("pages/PdfJobs.java"),
+			Path::new("tests/requests/PdfJobsTest.java"),
+		],
+		&["PdfJobsTest"],
+	);
 }

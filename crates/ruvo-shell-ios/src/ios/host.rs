@@ -107,26 +107,24 @@ impl Host {
 		let update = self.engine.present_diagnostic(update);
 		self.requests.borrow_mut().update = update;
 
+		let ready = self.requests.take();
+
+		#[cfg(any(feature = "notifications", feature = "native"))]
+		let mut ready = ready;
+
 		#[cfg(feature = "notifications")]
 		if !active {
-			let mut ready = self.requests.take();
-
 			self.requests.borrow_mut().notification = ready.notification.take_if(|item| {
 				use ruvo_platform::NotificationAction::*;
 
-				// 照会、取り消し、バッジは許可画面を出さないので、前面に出る前でも始める。
+				// 照会、取り消し、バッジだけを保留し、画面の更新はそのまま届ける。
 				matches!(item.action, Query | Cancel(_) | Badge(_))
 			});
-			return ready;
 		}
 
 		#[cfg(not(feature = "notifications"))]
 		let _ = active;
 
-		let ready = self.requests.take();
-
-		#[cfg(feature = "native")]
-		let mut ready = ready;
 		#[cfg(feature = "native")]
 		for (overlay, _) in ready.overlays.iter_mut().flatten() {
 			attach_icons(&mut self.renderer, &mut overlay.content);

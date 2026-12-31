@@ -23,6 +23,27 @@ fn includes_pending_activity_only_when_used() {
 	}
 }
 
+/// PDF を選んだときだけ、通信と描画の待ち行列も一緒に組み込む。
+#[test]
+fn includes_jobs_only_for_pdf() {
+	for (pdf, web_view) in [(false, false), (true, false), (false, true), (true, true)] {
+		let features = AppFeatures {
+			pdf,
+			web_view,
+			..AppFeatures::default()
+		};
+		let mut files = Vec::new();
+
+		service_factories(Path::new("shell/java"), features, &mut files);
+
+		for name in ["PdfPages.java", "PdfJobs.java"] {
+			let count = files.iter().filter(|path| path.ends_with(name)).count();
+
+			assert_eq!(count, usize::from(pdf));
+		}
+	}
+}
+
 /// OS を起動せず、一時ディレクトリに Java クラスと dex だけを生成する。
 fn compile_host(sdk: &AndroidSdk, entry: &str, mode: &str, features: AppFeatures) {
 	let shell = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ruvo-shell-android");
@@ -56,6 +77,7 @@ fn compile_host(sdk: &AndroidSdk, entry: &str, mode: &str, features: AppFeatures
 	}
 
 	assert_eq!(has("PdfPages"), features.pdf);
+	assert_eq!(has("PdfJobs"), features.pdf);
 	assert_eq!(has("WebPages"), features.web_view);
 	assert_eq!(has("VideoOverlays"), features.video);
 	assert_eq!(has("CameraCapture"), features.camera);
@@ -94,4 +116,21 @@ fn compiles_view_for_development_and_packaged_apps() {
 	compile_host(&sdk, "packaged", "--release", AppFeatures::default());
 	compile_host(&sdk, "packaged", "--release", all);
 	compile_host(&sdk, "development", "--debug", DEVELOPMENT_FEATURES);
+}
+
+/// PDF 単独と Web ページを併用する場合の両方で、必要なファイルを確かめる。
+#[test]
+#[ignore = "Android SDK、NDK と JDK が必要"]
+fn compiles_pdf() {
+	let sdk = AndroidSdk::find().unwrap();
+
+	for web_view in [false, true] {
+		let features = AppFeatures {
+			pdf: true,
+			web_view,
+			..AppFeatures::default()
+		};
+
+		compile_host(&sdk, "packaged", "--release", features);
+	}
 }

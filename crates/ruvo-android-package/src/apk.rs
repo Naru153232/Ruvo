@@ -85,6 +85,10 @@ fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<Path
 		files.push(pages.join("PageOverlays.java"));
 	}
 
+	if features.pdf {
+		files.push(pages.join("PdfJobs.java"));
+	}
+
 	if features.share || features.picker {
 		files.push(services.join("PendingActivity.java"));
 	}
