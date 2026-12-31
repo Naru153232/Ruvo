@@ -4,7 +4,7 @@
  * 実際の通信、端末の保存先、共有先は使わない。
  */
 import assert from "node:assert/strict";
-import { snippet, withApp } from "./lib/app-test.ts";
+import { guideFiles, snippet, withApp } from "./lib/app-test.ts";
 
 /** ガイドの名前、操作、操作後の表示、代役のモジュール。 */
 const guides: [string, string, string, string][] = [
@@ -21,10 +21,23 @@ withApp((app) => {
 		assert(app.modules().includes(mock), mock);
 	}
 
-	app.write(snippet("docs/use/widgets.md"));
-	app.test("--press", "飲んだ", "--expect", "1 杯");
-
 	app.write(snippet("docs/use/menu-bar.md"));
 	app.test("--expect", "0");
+});
+
+// ウィジェットの例は起動用の index.ts も差し替えるので、専用のアプリで検証する。
+withApp((app) => {
+	const files = guideFiles("docs/use/widgets.md");
+
+	for (const name of ["cups.ts", "App.tsx", "HomeWidgets.tsx", "index.ts"]) {
+		assert(files.has(name), name);
+	}
+
+	for (const [name, source] of files) {
+		app.writeFile(name, source);
+	}
+
+	app.test("--expect", "0 杯", "--press", "飲んだ", "--expect", "1 杯");
+	assert(app.modules().includes("ruvo/widgets"));
 });
 console.log("端末のサービスの検証が通りました");

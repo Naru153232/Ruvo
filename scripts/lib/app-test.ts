@@ -10,6 +10,8 @@ import { join, resolve } from "node:path";
 
 /** 一つのアプリに対する操作。 */
 export type App = {
+	/** src 直下にガイドのファイルやテスト用の素材を置く。 */
+	writeFile(name: string, data: string | Uint8Array): void;
 	/** `src/App.tsx` を差し替える。`css` を渡すと `src/test.css` に置いて取り込む。 */
 	write(source: string, css?: string): void;
 	/** 型、TSX、CSS、依存を検査する。 */
@@ -20,16 +22,38 @@ export type App = {
 	modules(): string[];
 };
 
+/** ガイドの TypeScript と TSX のブロック。改行コードは揃える。 */
+function blocksOf(file: string): string[] {
+	const text = readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+
+	return Array.from(text.matchAll(/```tsx?\n([\s\S]*?)\n```/g), (block) => block[1]);
+}
+
+/** ファイル名付きのコードブロックを一式取り出す。単一ファイルの例では空になる。 */
+export function guideFiles(file: string): Map<string, string> {
+	const files = new Map<string, string>();
+
+	for (const source of blocksOf(file)) {
+		const name = source.match(/^\/\*\* src\/([\w-]+\.tsx?):/)?.[1];
+
+		if (name) {
+			assert(!files.has(name), file + " に同じファイルが複数あります " + name);
+			files.set(name, source + "\n");
+		}
+	}
+
+	return files;
+}
+
 /** ガイドの最初の TypeScript または TSX のコードブロックを取り出す。 */
 export function snippet(file: string): string {
 	// ruvo.config.ts の例は画面のコードではないので飛ばす。
-	const blocks = readFileSync(file, "utf8").matchAll(/```tsx?\n([\s\S]*?)\n```/g);
-	const screens = [...blocks].filter((block) => !block[1].includes("defineConfig("));
+	const screens = blocksOf(file).filter((block) => !block.includes("defineConfig("));
 	// 説明の断片より先に、アプリ一式の例を使う。
-	const match = screens.find((block) => block[1].includes("export default function")) ?? screens[0];
+	const match = screens.find((block) => block.includes("export default function")) ?? screens[0];
 
 	assert(match, file);
-	return match[1] + "\n";
+	return match + "\n";
 }
 
 /**
@@ -79,6 +103,11 @@ export function withApp(work: (app: App) => void): void {
 		execFileSync(cli, ["init", project]);
 
 		work({
+			/** 名前だけを受け取り、一時アプリの src の下に書く。 */
+			writeFile(name, data) {
+				assert.match(name, /^[\w-]+\.[\w-]+$/);
+				writeFileSync(join(project, "src", name), data);
+			},
 			write(source, css) {
 				if (css !== undefined) {
 					writeFileSync(join(project, "src/test.css"), css);
