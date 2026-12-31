@@ -24,34 +24,20 @@ import android.widget.ListView;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.SocketTimeoutException;
+import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.RejectedExecutionException;
 import org.json.JSONObject;
 
 /** 表示中の PDF と、TS から預かった中身。 */
 final class PdfPages extends PageOverlays {
-	/** 通信で読む PDF の上限。 */
-	private static final long MAX_BYTES = 100L * 1024 * 1024;
-	private static final int TIMEOUT_MS = 30_000;
-	private static final int MAX_REDIRECTS = 10;
 	/** 一ページの画像の画素数の上限。大きく見せるときは、これより粗く描いて引き伸ばす。 */
 	private static final int MAX_PIXELS = 8 * 1024 * 1024;
 	/** 画像を覚えておく量。 */
 	private static final int CACHE_BYTES = 64 * 1024 * 1024;
-
-	/** TS の DeviceError.code と同じ名前を持つ失敗。 */
-	private static final class Failure extends Exception {
-		final String code;
-
-		Failure(String code) {
-			this.code = code;
-		}
-	}
 
 	/** 開いた PDF。開く、描く、閉じる処理は同じ作業スレッドで行う。 */
 	private static final class Document {
@@ -96,6 +82,7 @@ final class PdfPages extends PageOverlays {
 	/** 預かった中身のファイル。 */
 	private final Map<Integer, File> documents = new HashMap<>();
 	private final File folder;
+	private final CountDownLatch prepared = new CountDownLatch(1);
 
 	/** 作業場所を準備し、前の起動で残った文書を消す。 */
 	PdfPages(RuvoView view, Activity activity, Handler handler) {
@@ -103,13 +90,17 @@ final class PdfPages extends PageOverlays {
 		folder = new File(activity.getCacheDir(), "ruvo-pdf");
 		// 前の起動が途中で終わったときの残りを消す。
 		jobs.worker.execute(() -> {
-			File[] left = folder.listFiles();
+			try {
+				File[] left = folder.listFiles();
 
-			for (File file : left == null ? new File[0] : left) {
-				file.delete();
+				for (File file : left == null ? new File[0] : left) {
+					PdfJobs.discard(file);
+				}
+
+				folder.mkdirs();
+			} finally {
+				prepared.countDown();
 			}
-
-			folder.mkdirs();
 		});
 	}
 
@@ -140,13 +131,13 @@ final class PdfPages extends PageOverlays {
 					File file = store(text);
 
 					if (!handler.post(() -> stored(token, id, file))) {
-						discard(file);
+						PdfJobs.discard(file);
 					}
 				});
 				break;
 			case "release":
 				// 先に頼まれた保存が終わってから消す。
-				jobs.worker.execute(() -> handler.post(() -> discard(documents.remove(id))));
+				jobs.worker.execute(() -> handler.post(() -> PdfJobs.discard(documents.remove(id))));
 				reply(token, OK, "null");
 				break;
 			default:
@@ -157,12 +148,12 @@ final class PdfPages extends PageOverlays {
 	/** 保存中に画面が閉じていたら、新しいファイルもこの場で消す。 */
 	private void stored(long token, int id, File file) {
 		if (jobs.worker.isShutdown()) {
-			discard(file);
+			PdfJobs.discard(file);
 			return;
 		}
 
 		if (file != null) {
-			discard(documents.put(id, file));
+			PdfJobs.discard(documents.put(id, file));
 		}
 
 		reply(token, file == null ? CORRUPT : OK, "null");
@@ -182,103 +173,8 @@ final class PdfPages extends PageOverlays {
 			new Document(file, null).renderer.close();
 			return file;
 		} catch (IOException | RuntimeException broken) {
-			discard(file);
+			PdfJobs.discard(file);
 			return null;
-		}
-	}
-
-	/** 利用しなくなった一時ファイルを消す。 */
-	private static void discard(File file) {
-		if (file != null) {
-			file.delete();
-		}
-	}
-
-	/** 転送先も確かめながら、ファイルに受け取る。 */
-	private File fetch(String address, boolean allowHttp, PdfJobs.Load load) throws Failure {
-		File file = null;
-
-		try {
-			URL url = new URL(address);
-
-			for (int at = 0; at <= MAX_REDIRECTS; at++) {
-				load.check();
-
-				if (!isOpenable(Uri.parse(url.toString()), allowHttp)) {
-					throw new Failure("denied");
-				}
-
-				HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-
-				try {
-					load.attach(connection);
-					connection.setInstanceFollowRedirects(false);
-					connection.setConnectTimeout(TIMEOUT_MS);
-					connection.setReadTimeout(TIMEOUT_MS);
-
-					load.check();
-
-					int status = connection.getResponseCode();
-
-					load.check();
-
-					String next = connection.getHeaderField("Location");
-
-					if (status >= 300 && status < 400 && next != null) {
-						url = new URL(url, next);
-						continue;
-					}
-
-					if (status < 200 || status >= 300) {
-						throw new Failure("io");
-					}
-
-					load.check();
-					file = File.createTempFile("remote", ".pdf", folder);
-					receive(connection.getInputStream(), file, load);
-					return file;
-				} finally {
-					load.detach();
-				}
-			}
-
-			throw new Failure("io");
-		} catch (Failure failure) {
-			discard(file);
-			throw failure;
-		} catch (SocketTimeoutException late) {
-			discard(file);
-			throw new Failure("timeout");
-		} catch (IOException | RuntimeException broken) {
-			discard(file);
-			throw new Failure("io");
-		}
-	}
-
-	/** 読み取り中の取り消しでも、ストリームと出力先の両方を閉じる。 */
-	private static void receive(InputStream from, File file, PdfJobs.Load load)
-			throws IOException, Failure {
-		byte[] part = new byte[64 * 1024];
-		long total = 0;
-
-		try (InputStream in = from; FileOutputStream out = new FileOutputStream(file)) {
-			while (true) {
-				load.check();
-
-				int size = in.read(part);
-
-				if (size < 0) {
-					return;
-				}
-
-				total += size;
-
-				if (total > MAX_BYTES) {
-					throw new Failure("too_large");
-				}
-
-				out.write(part, 0, size);
-			}
 		}
 	}
 
@@ -288,7 +184,7 @@ final class PdfPages extends PageOverlays {
 		super.close();
 
 		for (File file : documents.values()) {
-			discard(file);
+			PdfJobs.discard(file);
 		}
 
 		documents.clear();
@@ -438,7 +334,7 @@ final class PdfPages extends PageOverlays {
 			load = current;
 
 			if (url != null) {
-				current.fetch(() -> download(url, allowHttp, current));
+				current.start(() -> download(url, allowHttp, current));
 			} else if (stored != null) {
 				jobs.worker.execute(() -> read(stored, current));
 			}
@@ -449,14 +345,23 @@ final class PdfPages extends PageOverlays {
 			File file;
 
 			try {
-				file = fetch(url, allowHttp, current);
-			} catch (Failure failure) {
+				// 前の起動の掃除で、今受け取ったファイルを消さないようにする。
+				prepared.await();
+				file = current.fetch(new URL(url), folder,
+						next -> isOpenable(Uri.parse(next.toString()), allowHttp));
+			} catch (InterruptedException stopped) {
+				Thread.currentThread().interrupt();
+				return;
+			} catch (MalformedURLException broken) {
+				fail(current, "io");
+				return;
+			} catch (PdfJobs.Failure failure) {
 				fail(current, failure.code);
 				return;
 			}
 
 			if (current.cancelled()) {
-				discard(file);
+				PdfJobs.discard(file);
 				return;
 			}
 
@@ -466,11 +371,11 @@ final class PdfPages extends PageOverlays {
 						read(file, current);
 					} finally {
 						// 開いた後は名前を消しても読み続けられる。
-						discard(file);
+						PdfJobs.discard(file);
 					}
 				});
 			} catch (RejectedExecutionException closed) {
-				discard(file);
+				PdfJobs.discard(file);
 			}
 		}
 

@@ -44,7 +44,7 @@ Apple と Windows では、部品を作る関数が空のポインターを返�
 | 作成と破棄の繰り返し、未完了の処理を残した終了 | [js-quickjs の engine.rs](../../crates/ruvo-js-quickjs/tests/engine.rs) | QuickJS の C のコード |
 | 作成失敗時の解放 0 回、成功時の解放 1 回 | [Apple](../../crates/ruvo-native-apple/src/bridge.rs)・[Windows](../../crates/ruvo-desktop/src/native.rs) | Rust の代役 |
 | Swift の部品を親から外す順序と、写真の合計サイズ、変換失敗、中止 | [Resources.swift](../../crates/ruvo-native-apple/tests/Resources.swift) | macOS の Swift と部品の代役 |
-| PDF の取り消し、切断、行の再利用 | [PdfJobsTest.java](../../crates/ruvo-shell-android/tests/requests/PdfJobsTest.java) | JVM と接続の代役 |
+| PDF の取り消し、切断、一時ファイルの削除、行の再利用 | [PdfJobsTest.java](../../crates/ruvo-shell-android/tests/requests/PdfJobsTest.java) | JVM と接続の代役 |
 | Android のホスト破棄と受信待ち | [websocket.rs](../../crates/ruvo-shell-android/tests/websocket.rs) | ローカルの接続と Java への強参照の代役 |
 | Web の初期状態と停止後の入力 | [lifecycle.test.mjs](../../crates/ruvo-shell-web/tests/web/lifecycle.test.mjs) | Node.js、DOM と Wasm の代役 |
 | 別スレッドからの結果、null と不正な文字列、起こし方の差し替え、同時の結果 | [desktop の native.rs](../../crates/ruvo-desktop/src/native.rs) | Rust だけ。Miri でも動く |
