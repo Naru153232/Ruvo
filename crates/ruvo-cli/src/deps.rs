@@ -206,14 +206,16 @@ fn pin_clone(root: &Path, source: &Path) -> Result<bool> {
 	Ok(provided)
 }
 
-/// 依存を更新してから SDK を置く。クローンでは npm にない版を先に範囲へ変える。
+/// 古い版が公開先にない場合も更新できるよう、依存を解決する前に SDK の指定を合わせる。
 pub fn update_packages(root: &Path, source: &Path) -> Result<()> {
 	let cloned = is_clone(source);
 	let available = !cloned
 		|| manifest(&source.join("packages/ruvo"))
 			.is_some_and(|package| package["version"] == VERSION);
-	let change = if cloned && available {
-		manifest_edit::stage(root, &clone_spec())?
+	let change = if available {
+		let wanted = if cloned { clone_spec() } else { sdk_spec() };
+
+		manifest_edit::stage(root, &wanted)?
 	} else {
 		None
 	};

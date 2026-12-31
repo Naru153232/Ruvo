@@ -48,12 +48,17 @@ function pack(folder: string): Buffer {
 	return readFileSync(join(work, result.stdout.trim().split("\n").at(-1) as string));
 }
 
-/** 名前と版だけを持つ、架空の SDK。 */
+/** 型検査もする版にだけ、本物の SDK を入れる。 */
 function fake(folder: string, sdkVersion: string): Buffer {
 	const directory = join(work, folder);
+	const sdk = join(repository, "packages/ruvo");
+	const base = sdkVersion === version ? JSON.parse(readFileSync(join(sdk, "package.json"), "utf8")) : {};
 
 	mkdirSync(join(directory, "src"), { recursive: true });
-	writeFileSync(join(directory, "package.json"), JSON.stringify({ name: "@ruvodev/core", version: sdkVersion }));
+	if (sdkVersion === version) {
+		cpSync(join(sdk, "src"), join(directory, "src"), { recursive: true });
+	}
+	writeFileSync(join(directory, "package.json"), JSON.stringify({ ...base, name: "@ruvodev/core", version: sdkVersion }));
 	return pack(directory);
 }
 
@@ -183,7 +188,9 @@ try {
 		// 古い SDK は npm の代わりにないので、置いたことにする。
 		mkdirSync(join(app, "node_modules/ruvo"), { recursive: true });
 		writeFileSync(join(app, "node_modules/ruvo/package.json"), '{"name":"@ruvodev/core","version":"0.0.1"}');
-		await run(app, args, { ...env, RUVO_NO_UPDATE: undefined });
+		const result = await run(app, args, { ...env, RUVO_NO_UPDATE: undefined });
+
+		expect(result.ok, `${args[0]} が失敗しました\n${result.output}`);
 		expect(installed(app) === version, `${args[0]} で SDK が CLI の版になりません`);
 		expect(readFileSync(manifestPath, "utf8").includes(`@${version}"`), "依存の版が更新されていません");
 	}
