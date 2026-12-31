@@ -135,14 +135,19 @@ impl RootController {
 		}
 
 		#[cfg(feature = "services")]
-		ruvo_services_apple::apply_services!(self, requests.services);
+		ruvo_services_apple::apply_services!(self, requests);
 	}
 
 	/// OS 固有の機能を Swift のライブラリに渡す。画面は弱参照で借り、閉じた画面を生かさない。
 	#[cfg(feature = "native")]
-	fn start_native(&self, token: u64, call: ruvo_platform::NativeCall) {
+	fn start_native(
+		&self,
+		native: std::rc::Rc<ruvo_native_apple::NativeCalls>,
+		token: u64,
+		call: ruvo_platform::NativeCall,
+	) {
 		let screen = Weak::from_retained(&self.retain());
-		let started = ruvo_native_apple::start(token, call, move |reply| {
+		let started = native.start(token, call, move |reply| {
 			if let Some(screen) = screen.load() {
 				screen.service_result(token, reply);
 			}

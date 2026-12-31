@@ -27,6 +27,9 @@ pub type MacEngine = AppleEngine<MacPlatform, ParleyText>;
 
 /// 動いている Engine と描画先。
 pub struct Host {
+	/// バックグラウンド移行や画面更新では残し、ホストを捨てるときだけ未完の依頼を止める。
+	#[cfg(feature = "native")]
+	native: Rc<ruvo_native_apple::NativeCalls>,
 	pub engine: MacEngine,
 	requests: Rc<RefCell<Requests>>,
 	renderer: CpuRenderer,
@@ -51,6 +54,8 @@ impl Host {
 		let engine = super::build_mode::engine(platform, text, viewport)?;
 
 		Ok(Self {
+			#[cfg(feature = "native")]
+			native: Default::default(),
 			engine,
 			requests,
 			renderer: CpuRenderer::default(),
@@ -62,9 +67,16 @@ impl Host {
 		// エラーは OS の警告で出す。借用は Engine を呼ぶ前に終える。
 		let update = self.requests.borrow_mut().update.take();
 		let update = self.engine.present_diagnostic(update);
-		self.requests.borrow_mut().update = update;
+		let mut requests = self.requests.borrow_mut();
 
-		self.requests.take()
+		requests.update = update;
+
+		#[cfg(feature = "native")]
+		{
+			requests.native = Rc::downgrade(&self.native);
+		}
+
+		std::mem::take(&mut *requests)
 	}
 
 	/// 開発サーバーから届いた更新を適用する。

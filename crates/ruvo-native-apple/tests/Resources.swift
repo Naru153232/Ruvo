@@ -91,14 +91,42 @@ private enum ResourceTests {
 		precondition(read == [10, 20])
 		precondition(replies.count == 3 && replies[2] == (NativeError.corrupt.rawValue, []))
 
-		let cancelled = reply(4)
+		await cancelSelection()
+	}
 
-		read.removeAll()
-		await sendPhotos([1, 2, 3], to: cancelled) { size in
+	/// 画面の代役で、取り消し時に始まった次の依頼が古い返答や二重の中止で消えないことを確かめる。
+	private static func cancelSelection() async {
+		let first = reply(4)
+		let next = reply(5)
+		let oldPicker = NSObject()
+		let newPicker = NSObject()
+		var selection = PhotoSelection()
+		var read: [Int] = []
+		var stops = 0
+
+		selection.begin(oldPicker, (first, 100, 1))
+		Bridge.remember(first)
+		first.onCancel = {
+			stops += 1
+			precondition(selection.cancel(first))
+			Bridge.remember(next)
+			selection.begin(newPicker, (next, 200, 1))
+			ruvoNativeCancel(first.id)
+		}
+
+		await sendPhotos([1, 2, 3], to: first) { size in
 			read.append(size)
-			cancelled.cancel()
+			ruvoNativeCancel(first.id)
 			return photo(size)
 		}
-		precondition(read == [1] && replies.count == 3)
+		ruvoNativeCancel(first.id)
+		first.fail(.cancelled)
+		precondition(read == [1] && stops == 1 && replies.count == 3)
+		precondition(!selection.cancel(first) && selection.finish(oldPicker) == nil)
+		precondition(selection.busy && next.isPending)
+		precondition(selection.finish(newPicker)?.reply === next && !selection.busy)
+		precondition(selection.finish(newPicker) == nil)
+		await sendPhotos([6], to: next) { photo($0) }
+		precondition(replies.count == 4 && replies[3] == (0, ["6"]))
 	}
 }

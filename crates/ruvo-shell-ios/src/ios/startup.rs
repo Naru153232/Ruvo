@@ -58,7 +58,7 @@ impl RootController {
 			link.clone(),
 		) {
 			Ok(host) => {
-				*self.ivars().host.borrow_mut() = Some(host);
+				self.ivars().host.replace(Some(host));
 				#[cfg(feature = "development")]
 				{
 					*self.ivars().link.borrow_mut() = link;

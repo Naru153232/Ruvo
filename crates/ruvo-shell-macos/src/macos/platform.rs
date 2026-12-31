@@ -55,6 +55,9 @@ pub struct Requests {
 	/// 通信、機密情報、生体認証、共有の依頼。続けて届くので、すべて残す。
 	#[cfg(feature = "services")]
 	pub services: ruvo_services_apple::Queue,
+	/// 表示中にホストが入れ替わっても、古い依頼を次の画面で始めない。
+	#[cfg(feature = "native")]
+	pub native: std::rc::Weak<ruvo_native_apple::NativeCalls>,
 	/// 描画面の上に重ねる表示。
 	pub overlays: Option<OverlayList>,
 	/// 撮影の依頼を、Engine が返るまで保留する。
