@@ -18,6 +18,7 @@ check_scripts() {
 		scripts/verify-cli-mirror.ts scripts/verify-dev-build.ts
 	check launcher node --experimental-strip-types scripts/verify-update-launcher.ts
 	check dev-priority node --experimental-strip-types scripts/verify-dev-priority.ts
+	check update-dev-label node --experimental-strip-types scripts/verify-update-dev-label.ts
 }
 
 # SDK と Web は型エラーがあっても、実行できるテストをすべて試す。
