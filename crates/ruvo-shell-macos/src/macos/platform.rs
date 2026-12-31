@@ -24,10 +24,7 @@ use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
 use objc2_foundation::NSString;
 #[cfg(feature = "development")]
 use ruvo_dev_client::DevLink;
-use ruvo_platform::{
-	Cursor, ImageId, LogLevel, OverscrollStyle, Platform, ScrollStyle, TextInput, Time,
-};
-use ruvo_protocol::EngineMessage;
+use ruvo_platform::{Cursor, ImageId, OverscrollStyle, Platform, ScrollStyle, TextInput, Time};
 #[cfg(feature = "camera")]
 use ruvo_render_cpu::DecodedImage as Picture;
 use ruvo_render_cpu::ImageBatch;
@@ -142,6 +139,9 @@ impl MacPlatform {
 }
 
 impl Platform for MacPlatform {
+	ruvo_platform::impl_queued_requests!(requests, link);
+	ruvo_platform::impl_stderr_log!(link);
+
 	/// このアプリ用のストレージを返す。実際のファイルは初回の操作時に作る。
 	#[cfg(any(feature = "storage", feature = "files"))]
 	fn storage(&mut self) -> Option<&mut dyn ruvo_platform::StorageBackend> {
@@ -205,49 +205,9 @@ impl Platform for MacPlatform {
 		self.requests.borrow_mut().menu = Some(menus);
 	}
 
-	/// 次の画面更新で描くよう記録する。
-	fn request_frame(&mut self) {
-		self.requests.borrow_mut().frame = true;
-	}
-
-	/// 起こす時刻を記録する。
-	fn wake_at(&mut self, time: Option<Time>) {
-		self.requests.borrow_mut().wake = Some(time);
-	}
-
-	/// 開発サーバーへ送る。例外は、次の更新が成功するまで画面にも重ねる。
-	#[cfg(feature = "development")]
-	fn send(&mut self, message: EngineMessage) {
-		message.update_diagnostic(&mut self.requests.borrow_mut().update);
-
-		if let Some(link) = &self.link {
-			link.send(&message);
-		}
-	}
-
-	/// 同梱版は送る相手を持たず、利用者の画面に開発者向けの説明も出さない。
-	#[cfg(not(feature = "development"))]
-	fn send(&mut self, _: EngineMessage) {}
-
-	/// 標準エラー出力に書く。`ruvo dev` につないでいる間は、同じ内容を CLI が端末の名前を
-	/// 付けて表示するので書かない。
-	fn log(&mut self, level: LogLevel, message: &str) {
-		#[cfg(feature = "development")]
-		if self.link.as_ref().is_some_and(|link| link.is_connected()) {
-			return;
-		}
-
-		eprintln!("[{}] {message}", level.name());
-	}
-
 	/// カーソルの形を記録する。
 	fn set_cursor(&mut self, cursor: Cursor) {
 		self.requests.borrow_mut().cursor = Some(cursor);
-	}
-
-	/// 編集中の欄の変化を記録する。
-	fn set_text_input(&mut self, input: Option<TextInput>) {
-		self.requests.borrow_mut().text_input = Some(input);
 	}
 
 	/// クリップボードを読む。

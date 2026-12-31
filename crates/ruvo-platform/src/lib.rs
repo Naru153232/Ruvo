@@ -31,6 +31,7 @@ mod menu;
 mod notifications;
 mod overlay;
 mod projection;
+mod queued;
 mod scene;
 mod screen;
 mod semantics;
