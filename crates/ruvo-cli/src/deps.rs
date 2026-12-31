@@ -187,23 +187,37 @@ fn sync_sources(from: &Path, to: &Path) -> Result<()> {
 	Ok(())
 }
 
+/// 明示した更新ではロックの同期まで必要。自動準備ではオフラインでも手元の SDK を使える。
+enum CloneMode {
+	ExplicitUpdate,
+	Automatic,
+}
+
 /// アプリの依存の指定をクローン向けにし、手元の SDK を node_modules に置く。
 ///
 /// ソースの SDK がこの CLI の版でなければ false。
-fn pin_clone(root: &Path, source: &Path) -> Result<bool> {
+fn pin_clone(root: &Path, source: &Path, mode: CloneMode) -> Result<bool> {
 	pin_sdk(root, &clone_spec())?;
 	let provided = provide_sdk(root, source)?;
 
-	// ロックファイルは道具に合わせてもらう。公開済みの版に決まるので、手元の SDK を置き直す。
-	if provided && has_lock(root) {
-		if let Err(error) = run(root, manager::select(root), &["install"]) {
-			eprintln!("Could not update the lock file: {error:#}");
-		}
-
-		provide_sdk(root, source)?;
+	if !provided || !has_lock(root) {
+		return Ok(provided);
 	}
 
-	Ok(provided)
+	// install は途中で失敗したときも公開済みの版を置くことがある。結果を返す前に手元の版へ戻す。
+	let install = run(root, manager::select(root), &["install"]);
+	let restored = provide_sdk(root, source)?;
+
+	if let Err(error) = install {
+		match mode {
+			CloneMode::ExplicitUpdate => {
+				return Err(error).context("Could not update the lock file");
+			}
+			CloneMode::Automatic => eprintln!("Could not update the lock file: {error:#}"),
+		}
+	}
+
+	Ok(restored)
 }
 
 /// 古い版が公開先にない場合も更新できるよう、依存を解決する前に SDK の指定を合わせる。
@@ -265,7 +279,7 @@ fn install_missing(root: &Path, source: &Path) -> Result<()> {
 			.is_some_and(|spec| spec.starts_with("npm:@ruvodev/core@") && spec != clone_spec());
 
 		if outdated {
-			pin_clone(root, source)?;
+			pin_clone(root, source, CloneMode::Automatic)?;
 		} else {
 			provide_sdk(root, source)?;
 		}
@@ -333,7 +347,7 @@ fn install_sdk(root: &Path, limits: &[&str]) -> Result<()> {
 fn upgrade_sdk(root: &Path, source: &Path) -> Result<()> {
 	if is_clone(source) {
 		ensure!(
-			pin_clone(root, source)?,
+			pin_clone(root, source, CloneMode::ExplicitUpdate)?,
 			"The SDK in the Ruvo source is not version {VERSION}"
 		);
 		return Ok(());
