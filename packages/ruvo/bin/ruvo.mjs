@@ -3,7 +3,7 @@
 // 公開した package は node_modules に入り型を除去できないため、ここだけ JavaScript で書く。
 
 import { spawn, spawnSync } from "node:child_process";
-import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { delimiter, dirname, join, sep } from "node:path";
@@ -84,10 +84,37 @@ function environment(binary) {
 	}
 }
 
-/** `RUVO_BIN`、npm で入れた本体、PATH の順で探す。 */
+/**
+ * クローンから入れた開発版の本体。`scripts/install.ts` などが残す番号があり、版に `(dev` が
+ * 付くものに限る。
+ */
+function developmentBinary() {
+	const home = process.env.RUVO_HOME || join(homedir(), ".ruvo");
+
+	if (!existsSync(join(home, "dev-build"))) {
+		return undefined;
+	}
+
+	const name = process.platform === "win32" ? "ruvo.exe" : "ruvo";
+	const path = join(process.env.CARGO_HOME || join(homedir(), ".cargo"), "bin", name);
+
+	if (!isNative(path)) {
+		return undefined;
+	}
+
+	const result = spawnSync(path, ["version"], { encoding: "utf8", env: { ...process.env, RUVO_NO_UPDATE: "1", RUVO_NO_CONSOLIDATE: "1" } });
+
+	return result.status === 0 && result.stdout.includes("(dev") ? path : undefined;
+}
+
+/** `RUVO_BIN`、開発版、npm で入れた本体、PATH の順で探す。 */
 function findBinary() {
 	if (process.env.RUVO_BIN) {
 		return process.env.RUVO_BIN;
+	}
+
+	if (development) {
+		return development;
 	}
 
 	const packaged = packagedBinary();
@@ -324,13 +351,15 @@ async function update(args) {
 }
 
 const args = process.argv.slice(2);
+// 開発版があれば、npm の版より常に優先し、npm の版への更新もしない。
+const development = process.env.RUVO_BIN ? undefined : developmentBinary();
 
 // npm などで入れた本体の更新は、本体を起動せずにここで行う。
-if (args.find((argument) => !argument.startsWith("-")) === "upgrade" && !args.some((a) => a === "--help" || a === "-h") && packagedBinary()) {
+if (args.find((argument) => !argument.startsWith("-")) === "upgrade" && !args.some((a) => a === "--help" || a === "-h") && !development && packagedBinary()) {
 	process.exit(await upgrade());
 }
 
-const updated = await update(args);
+const updated = development ? false : await update(args);
 const binary = updated ? undefined : findBinary();
 
 if (!updated && !binary) {
