@@ -142,7 +142,8 @@ impl Screen {
 		self.show_size(width, height);
 
 		// スクロール中は読み上げ情報を作り直さない。
-		if !self.host.as_mut().is_some_and(|host| host.engine.defer_semantics()) {
+		// 依頼が反映されるように、`drive` の中で呼ぶ。
+		if self.drive(|host| host.engine.defer_semantics()) != Some(true) {
 			self.sync_accessibility();
 		}
 	}

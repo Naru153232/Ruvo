@@ -123,8 +123,8 @@ impl Window {
 		self.painted.set(size.unwrap_or_default());
 
 		// スクロール中は読み上げ情報を作り直さない。
-		let defer = (self.host.borrow_mut().as_mut())
-			.is_some_and(|host| host.engine.defer_semantics());
+		// 依頼が反映されるように、`drive` の中で呼ぶ。
+		let defer = self.drive(|host| host.engine.defer_semantics()) == Some(true);
 
 		if size.is_none() {
 			return;

@@ -236,9 +236,12 @@ impl HostView {
 		}
 
 		let mut top = None;
+		let mut defer = false;
 		let image = self.drive(|host| {
 			let image = host.draw()?;
 
+			// 依頼が反映されるように、`drive` の中で呼ぶ。
+			defer = host.engine.defer_semantics();
 			top = host.glass_top();
 			Some(image)
 		});
@@ -258,9 +261,6 @@ impl HostView {
 			*ivars.image.borrow_mut() = Some(image);
 
 			// スクロール中は読み上げ情報を作り直さない。
-			let defer = (ivars.host.borrow_mut().as_mut())
-				.is_some_and(|host| host.engine.defer_semantics());
-
 			if !defer {
 				self.sync_accessibility();
 			}
