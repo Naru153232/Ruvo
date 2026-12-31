@@ -1,16 +1,16 @@
 //! 共通Engineの入口。ホストから更新とイベントを受け取り、画面を返す。
 
 mod host_events;
+mod layer;
 mod requests;
 mod updates;
-mod layer;
 
 use std::collections::HashMap;
 use std::rc::Rc;
 
 use ruvo_platform::{
-	Event, JsEngine, Lifecycle, LogLevel, NodeId, Platform, Scene, ScriptError, TextSystem, Time,
-	Viewport,
+	Event, JsEngine, Lifecycle, LogLevel, NodeId, Platform, Rect, Scene, ScriptError, TextSystem,
+	Time, Viewport,
 };
 use ruvo_protocol::{EngineError, EngineMessage};
 use serde_json::{Value, json};
@@ -676,7 +676,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.storage_wake = crate::storage::next_wake(&mut self.platform, self.storage_wake);
 		let storage_wake = self.storage_wake.filter(|_| !self.background);
 		let semantics_wake = self.semantics_at.filter(|_| !self.background);
-		let wakes = [js_wake, self.input.next_wake(), storage_wake, semantics_wake];
+		let wakes = [
+			js_wake,
+			self.input.next_wake(),
+			storage_wake,
+			semantics_wake,
+		];
 		let wake = wakes.into_iter().flatten().reduce(f64::min);
 
 		if wake != self.requested_wake {
@@ -838,6 +843,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			tree: &self.tree,
 			text: &mut self.text,
 			viewport: &self.viewport,
+			bounds: Rect::new(0.0, 0.0, self.viewport.width, self.viewport.height),
 			caret_visible: self.input.caret_visible(now),
 			bars: &self.input.scrolling.bars,
 			selected: selected_ranges(&self.tree),

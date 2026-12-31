@@ -4,15 +4,15 @@
 //! 置く。余分の中を動く間は描き直さない。見た目が変わらないと言える画面だけを対象にし、
 //! それ以外は Engine がスクロールする。
 
-use ruvo_platform::{
-	Color, JsEngine, NodeId, Platform, Point, Rect, Scene, TextSystem, Transform,
-};
+use ruvo_platform::{Color, JsEngine, NodeId, Platform, Point, Rect, Scene, TextSystem, Transform};
 use serde_json::json;
 
 use super::options;
+use crate::css::length::Length;
 use crate::css::style::{Display, Overflow};
 use crate::engine::Engine;
 use crate::hit::{hit, scroll_range};
+use crate::paint::boxes::clip_shape;
 use crate::paint::stacking::is_fixed_to_screen;
 use crate::paint::{fixed_origin, paint_subtree};
 use crate::tree::{Node, Tree};
@@ -38,24 +38,25 @@ pub struct NativePage {
 }
 
 /// 要素と、その子孫を返す。`display: none` の中は含めない。
-fn subtree(tree: &Tree, id: NodeId) -> Vec<NodeId> {
-	let mut found = Vec::new();
+fn subtree(tree: &Tree, id: NodeId) -> impl Iterator<Item = NodeId> + '_ {
 	let mut stack = vec![id];
 
-	while let Some(id) = stack.pop() {
-		let Some(node) = tree.get(id) else {
-			continue;
-		};
+	std::iter::from_fn(move || {
+		while let Some(id) = stack.pop() {
+			let Some(node) = tree.get(id) else {
+				continue;
+			};
 
-		if node.element().is_none() || node.style.layout.display == Display::None {
-			continue;
+			if node.element().is_none() || node.style.layout.display == Display::None {
+				continue;
+			}
+
+			stack.extend(node.children.iter().copied());
+			return Some(id);
 		}
 
-		found.push(id);
-		stack.extend(node.children.iter().copied());
-	}
-
-	found
+		None
+	})
 }
 
 /// OS の表示を重ねる要素かを返す。位置が描くときに決まる。
@@ -79,7 +80,11 @@ fn shown_rect(tree: &Tree, id: NodeId) -> Option<Rect> {
 	let at = fixed_origin(tree, id);
 	let (width, height) = (node.layout.rect.width, node.layout.rect.height);
 	let own = match node.style.paint.has_transform() {
-		true => node.style.paint.flat_matrix(width, height).unwrap_or_default(),
+		true => node
+			.style
+			.paint
+			.flat_matrix(width, height)
+			.unwrap_or_default(),
 		false => Transform::default(),
 	};
 	let start = own.apply(Point::default());
@@ -141,11 +146,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let smallest = self.viewport.width * self.viewport.height * MAIN_AREA;
 
 		subtree(&self.tree, self.tree.root?)
-			.into_iter()
 			.filter(|id| {
-				let style = &self.tree.nodes[id].style.layout;
+				let style = &self.tree.nodes[id].style;
 
-				style.overflow_y == Overflow::Scroll && area(id) >= smallest
+				style.layout.overflow_y == Overflow::Scroll
+					&& !style.text.hidden
+					&& area(id) >= smallest
+					&& scroll_range(&self.tree, *id, &self.viewport).max.y > 0.0
 			})
 			.max_by(|a, b| area(a).total_cmp(&area(b)))
 			.and_then(|id| self.page_of(id))
@@ -176,11 +183,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return None;
 		}
 
+		let rect = shown_rect(tree, id)?;
+
 		// 祖先の変形、半透明、切り抜き、スクロールは、別の面に再現できない。
 		for ancestor in tree.path(id) {
 			let node = &tree.nodes[&ancestor];
 			let paint = &node.style.paint;
-			let changes = paint.holds_fixed()
+			let changes = node.style.text.hidden
+				|| paint.radius != [[Length::ZERO; 2]; 4]
+				|| paint.holds_fixed()
 				|| paint.opacity < 1.0
 				|| paint.clip_path.is_some()
 				|| paint.mask.is_some();
@@ -188,10 +199,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			if changes || (ancestor != id && node.layout.scroll != Point::default()) {
 				return None;
 			}
-		}
 
-		let at = fixed_origin(tree, id);
-		let rect = Rect::new(at.x, at.y, node.layout.rect.width, node.layout.rect.height);
+			if ancestor != id && node.style.clips() {
+				let clip = clip_shape(&node.style, shown_rect(tree, ancestor)?)?;
+
+				if clip.rect.intersect(&rect) != rect {
+					return None;
+				}
+			}
+		}
 
 		if rect.x < -SLACK
 			|| rect.y < -SLACK
@@ -201,9 +217,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return None;
 		}
 
-		let inside = subtree(tree, id);
-
-		for child in inside.iter().copied().filter(|child| *child != id) {
+		for child in subtree(tree, id).skip(1) {
 			let node = &tree.nodes[&child];
 
 			if tree.sticky.contains(&child) || is_fixed_to_screen(tree, child) {
@@ -221,7 +235,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		// 手前に重なる要素は、ホストのスクロールの下に隠れてしまう。
 		let covered = tree.out_of_flow.iter().copied().any(|other| {
-			!inside.contains(&other)
+			!tree.path(other).any(|ancestor| ancestor == id)
 				&& !tree.path(id).any(|ancestor| ancestor == other)
 				&& shown_rect(tree, other).is_some_and(|other| overlaps(other, rect))
 		});
@@ -241,7 +255,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 中に、OS の表示を重ねる要素があるかを返す。
 	pub(crate) fn holds_surface(&self, id: NodeId) -> bool {
-		(subtree(&self.tree, id).into_iter()).any(|child| has_surface(&self.tree.nodes[&child]))
+		subtree(&self.tree, id).any(|child| has_surface(&self.tree.nodes[&child]))
 	}
 
 	/// ホストに任せた要素を覚える。Engine は、その要素を指で動かさず、スクロールバーも描かない。
@@ -256,7 +270,6 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let (rect, scroll) = (node.layout.rect, node.layout.scroll);
 
 		// 枠を上下に広げ、同じだけ戻してスクロールすると、中身の位置は変わらずに余分が描ける。
-		node.layout.rect.y -= margin;
 		node.layout.rect.height += margin * 2.0;
 		node.layout.scroll.y -= margin;
 
@@ -278,13 +291,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// ホストのスクロールが動いたので、位置を合わせる。描き直しは頼まない。
 	pub fn native_scroll_to(&mut self, top: f32) {
-		let Some(id) = self.native else {
+		let Some(id) = self.native.filter(|id| self.tree.get(*id).is_some()) else {
 			return;
 		};
+		// 末尾でブラウザが返す端数や、更新の直前の古いスクロール位置を範囲に収める。
+		let max = scroll_range(&self.tree, id, &self.viewport).max.y;
+		let top = top.max(0.0).min(max);
 		let Some(node) = self.tree.get_mut(id) else {
 			return;
 		};
-		let top = top.max(0.0);
 
 		if node.layout.scroll.y == top {
 			return;
@@ -325,7 +340,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return false;
 		};
 
-		subtree(&self.tree, id).into_iter().any(|child| {
+		subtree(&self.tree, id).any(|child| {
 			let node = &self.tree.nodes[&child];
 
 			if !has_surface(node) {

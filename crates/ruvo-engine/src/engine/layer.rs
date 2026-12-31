@@ -8,7 +8,6 @@ use std::sync::Arc;
 use ruvo_platform::{JsEngine, NodeId, Platform, ScrollLayer, TextSystem};
 
 use super::Engine;
-use crate::css::length::Length;
 use crate::scroll::{NativePage, persistent_bar};
 
 /// 使い回しの状態。
@@ -70,11 +69,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 使い回せる主なスクロールを返す。
 	fn layer_page(&self) -> Option<NativePage> {
 		let page = self.native_page()?;
-		let square = [[Length::ZERO; 2]; 4];
-		let rounded = (self.tree.path(page.id))
-			.any(|id| self.tree.nodes[&id].style.paint.radius != square);
-		let usable = !rounded
-			&& self.top.commands.is_empty()
+		let usable = self.top.commands.is_empty()
 			&& self.front.is_none()
 			&& !persistent_bar(&self.tree, page.id)
 			&& !self.holds_surface(page.id);
@@ -136,6 +131,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return false;
 		};
 		let top = node.layout.scroll.y;
+
+		// 行ごとの丸め方が変わる位置では、整数行のコピーだけで同じ画素にできない。
+		if (top * self.viewport.scale).fract() != 0.0 {
+			return false;
+		}
+
 		let margin = (page.rect.height * 0.5).ceil();
 		let kept = (self.layers.current.as_ref())
 			.filter(|_| (top - self.layers.built_top).abs() <= margin)

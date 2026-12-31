@@ -141,14 +141,13 @@ impl Painter<'_> {
 		let may_show = |clip, keeps_surfaces| {
 			visible::may_show(self.tree, &self.stacking, id, at, clip, keeps_surfaces)
 		};
-		let screen = Rect::new(0.0, 0.0, self.viewport.width, self.viewport.height);
 
 		if clip.is_some_and(|clip| !may_show(clip, false)) {
 			return;
 		}
 
 		// 親が切り抜かない要素にも、画面の外は描かない。外側のスクロールの中の子孫がこれに当たる。
-		if self.displaced == 0 && !may_show(screen, true) {
+		if self.displaced == 0 && !may_show(self.bounds, true) {
 			return;
 		}
 

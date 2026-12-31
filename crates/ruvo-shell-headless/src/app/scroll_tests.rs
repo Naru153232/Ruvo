@@ -1,0 +1,150 @@
+//! 通常の画面、Web のスクロール面、CPU の再利用した画素を、ウィンドウを作らずに比べる。
+
+use ruvo_platform::{Event, Viewport, WheelEvent};
+use ruvo_protocol::{Module, Style, Update};
+
+use super::App;
+
+/// 緑と青の行を交互に並べる。枠の赤は行が描かれなかったときだけ見える。
+fn list(scale: f32, extra: &str) -> App {
+	let mut app = App::new(Viewport::new(400.0, 300.0, scale), Some(0.0)).unwrap();
+	let code = "const ops = [
+		['create',1,'view'], ['root',1], ['create',2,'view'],
+		['prop',2,'class','list'], ['insert',1,2,null]
+	];
+	for (let i=0; i<100; i++) {
+		ops.push(['create',i+3,'view'], ['prop',i+3,'class',i%2?'blue':'green'],
+			['insert',2,i+3,null]);
+	}
+	globalThis.__ruvo.commit(ops);";
+	let css = format!(
+		".list{{height:300px;overflow:auto;background:red;{extra}}}
+		.list>view{{height:50px;flex-shrink:0}}
+		.green{{background:#00ff00}} .blue{{background:#0000ff}}"
+	);
+
+	app.output = None;
+	app.engine.apply_update(Update {
+		allow_http: false,
+		reset_state: false,
+		full_assets: false,
+		rev: 1,
+		entry: "src/App.tsx".into(),
+		modules: vec![Module {
+			id: "src/App.tsx".into(),
+			code: code.into(),
+			map: None,
+		}],
+		styles: vec![Style {
+			id: "src/App.css".into(),
+			css,
+		}],
+		assets: Vec::new(),
+		removed: Vec::new(),
+	});
+	app.engine.frame();
+	app
+}
+
+/// 全体を描く場合と、別面にしてから余白を除いた場合を、枠内の各行の全画素で比べる。
+fn check_native(app: &mut App, margin: f32) {
+	let page = app.engine.native_page().unwrap();
+	let scale = app.engine.last_frame().scale;
+	let pixels = |value: f32| (value * scale).round() as usize;
+	let expected = app.renderer.draw(app.engine.last_frame());
+	let stride = expected.width as usize * 4;
+	let expected = expected.pixels.to_owned();
+
+	app.engine.set_native_scroll(Some(page.id));
+	let scene = app.engine.native_scene(page, margin).unwrap();
+	let actual = app.renderer.draw(&scene);
+	let row = actual.width as usize * 4;
+
+	for y in 0..pixels(page.rect.height) {
+		let source = (pixels(page.rect.y) + y) * stride + pixels(page.rect.x) * 4;
+		let target = (pixels(margin) + y) * row;
+
+		assert!(
+			actual.pixels[target..target + row] == expected[source..source + row],
+			"スクロール面の {y} 行目が異なる。枠 {page:?}、余白 {margin}"
+		);
+	}
+}
+
+/// 画面一杯の初期表示、左上から離れた枠、倍率、末尾を確かめる。
+#[test]
+fn native_page_matches_the_visible_part_of_the_screen() {
+	for (scale, style) in [
+		(1.0, ""),
+		(1.5, ""),
+		(2.0, "width:350px;height:240px;margin:20px"),
+	] {
+		let mut app = list(scale, style);
+
+		check_native(&mut app, 150.0);
+		app.engine.native_scroll_to(5000.0);
+		app.engine.invalidate();
+		app.engine.frame();
+		let page = app.engine.native_page().unwrap();
+
+		assert_eq!(page.top, page.height - page.rect.height);
+		check_native(&mut app, 150.0);
+	}
+}
+
+/// 別面に置くと、見えない背景が現れたり、切り抜いた角を塗りつぶしたりする。
+#[test]
+fn hidden_and_rounded_pages_stay_in_the_regular_scene() {
+	for style in ["visibility:hidden", "border-radius:30px"] {
+		assert!(list(1.0, style).engine.native_page().is_none(), "{style}");
+	}
+}
+
+/// 同じ位置へ移動する処理を2つの Engine に送る。
+fn wheel(app: &mut App, delta_y: f32) {
+	assert!(app.engine.handle(Event::Wheel(WheelEvent {
+		x: 100.0,
+		y: 100.0,
+		delta_x: 0.0,
+		delta_y,
+	})));
+}
+
+/// 初回、描いた画素の再利用、余白を越えた再構築、末尾と逆方向の全画素を比較する。
+#[test]
+fn scroll_layer_matches_a_full_redraw() {
+	for (scale, style) in [
+		(1.0, ""),
+		(1.5, ""),
+		(2.0, "width:350px;height:240px;margin:20px"),
+	] {
+		let mut full = list(scale, style);
+		let mut cached = list(scale, style);
+
+		cached.draw().unwrap();
+
+		for (step, delta) in [15.0, 15.0, 60.0, 250.0, 5000.0, -55.0]
+			.into_iter()
+			.enumerate()
+		{
+			wheel(&mut full, delta);
+			wheel(&mut cached, delta);
+			let expected = full.renderer.draw(full.engine.frame());
+
+			let actual = cached.draw().unwrap();
+
+			assert!(
+				expected.pixels == actual.pixels,
+				"段階 {step}、倍率 {scale} の画素が異なる"
+			);
+			// 倍率 1.5 の最後の移動は 82.5 画素なので、全体描画に戻す。
+			let aligned = !(scale == 1.5 && step == 5);
+
+			assert_eq!(
+				cached.engine.scroll_layer().is_some(),
+				step > 0 && aligned,
+				"段階 {step}"
+			);
+		}
+	}
+}
