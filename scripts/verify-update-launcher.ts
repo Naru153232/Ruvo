@@ -25,9 +25,10 @@ function unexpected(): never {
 }
 
 /** npm でグローバルに導入され、新しい版が公開済みの環境を用意する。 */
-async function invoke(args: string[], env: Record<string, string> = {}) {
+async function invoke(args: string[], env: Record<string, string> = {}, development = false) {
 	const root = "/example/lib/node_modules";
 	const script = root + "/@ruvodev/cli/bin/ruvo.mjs";
+	const devBinary = "/example/.cargo/bin/ruvo";
 	const calls = { requests: 0, installs: 0, launches: 0, restarted: false };
 	const require = Object.assign(() => ({ version: "1.0.0" }), {
 		resolve: (name: string) => root + "/" + name,
@@ -35,7 +36,14 @@ async function invoke(args: string[], env: Record<string, string> = {}) {
 	const modules: Record<string, Record<string, unknown>> = {
 		"node:child_process": {
 			/** npm のグローバルディレクトリ照会と更新を記録する。 */
-			spawnSync(program: string, argv: string[]) {
+			spawnSync(program: string, argv: string[], opts: { env?: NodeJS.ProcessEnv }) {
+				if (development && program === devBinary) {
+					assert.deepEqual([...argv], ["version"]);
+					assert.equal(opts.env?.RUVO_NO_UPDATE, "1");
+					assert.equal(opts.env?.RUVO_NO_CONSOLIDATE, "1");
+					return { status: 0, stdout: "ruvo 1.0.0 (dev.42)" };
+				}
+
 				assert.equal(program, "npm");
 
 				if (argv[0] === "root") {
@@ -54,14 +62,20 @@ async function invoke(args: string[], env: Record<string, string> = {}) {
 
 				if (calls.restarted) {
 					assert.equal(opts.env.RUVO_NO_UPDATE, "1");
+				} else if (development) {
+					assert.equal(program, env.RUVO_BIN || devBinary);
+					assert.equal(opts.env.RUVO_SOURCE, undefined);
 				}
 
 				return { on() {} };
 			},
 		},
 		"node:fs": {
-			closeSync: unexpected, openSync: unexpected, readFileSync: unexpected,
-			readSync: unexpected, realpathSync: (name: string) => name, statSync: unexpected,
+			existsSync: (path: string) => development && path === "/example/.ruvo/dev-build",
+			statSync: (path: string) => ({ isFile: () => development && path === devBinary }),
+			openSync: (path: string) => path === devBinary ? 3 : unexpected(),
+			readSync: () => 2, closeSync: () => {}, readFileSync: unexpected,
+			realpathSync: (name: string) => name,
 		},
 		"node:module": { createRequire: () => require },
 		"node:os": { homedir: () => "/example" },
@@ -69,6 +83,7 @@ async function invoke(args: string[], env: Record<string, string> = {}) {
 		"node:url": { fileURLToPath: (url: string) => new URL(url).pathname },
 	};
 	const context = createContext({
+		Buffer,
 		process: {
 			platform: "linux", arch: "x64", execPath: "/example/node", argv: ["node", script, ...args],
 			env: { RUVO_LANG: "en", ...env }, on() {}, exit: unexpected, stderr: { write() {} },
@@ -119,6 +134,10 @@ for (const args of [
 }
 
 assert.deepEqual(await invoke(["update"], { RUVO_NO_UPDATE: "1" }), skipped);
+for (const args of [["update"], ["upgrade"], ["--package-manager", "npm", "update"], ["update", "--help"]]) {
+	assert.deepEqual(await invoke(args, {}, true), skipped, args.join(" "));
+}
+assert.deepEqual(await invoke(["update"], { RUVO_BIN: "/custom/ruvo" }, true), skipped);
 const main = readFileSync(new URL("../crates/ruvo-cli/src/main.rs", import.meta.url), "utf8");
 
 assert(main.includes("upgrade::before_update(&source)"), "本体が update の前に自分を更新しません");
