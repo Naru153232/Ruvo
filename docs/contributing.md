@@ -25,7 +25,7 @@ packages/ruvo/node_modules/.bin/tsc -p scripts/tsconfig.json
 
 ### 変更直後の簡易検査
 
-`sh scripts/verify-quick.sh` は整形、Clippy、ガラスの描画とグループ化、タイマー、保存、ダイアログ、再接続、CPU 描画の単体試験、配布機能の選択とパッケージの解決、SDK の型とテスト、Web の Node.js テストを実行します。途中で失敗しても次へ進み、最後に失敗した検査を列挙して終了コード 1 を返します。端末やブラウザを起動しません。提出前の全体確認には引き続き `scripts/verify.sh` を使います。
+`sh scripts/verify-quick.sh` は整形、Clippy、ガラスの描画とグループ化、タイマー、保存、ダイアログ、再接続、CPU 描画の単体試験、スクロール中の画素比較、配布機能の選択とパッケージの解決、SDK の型とテスト、Web の Node.js テストを実行します。途中で失敗しても次へ進み、最後に失敗した検査を列挙して終了コード 1 を返します。端末やブラウザを起動しません。提出前の全体確認には引き続き `scripts/verify.sh` を使います。
 
 ## ホストと成果物
 
@@ -67,7 +67,8 @@ cargo test --locked -p ruvo-cli --bin ruvo connect_to_avd -- --ignored
 ## 自動テスト (GitHub Actions)
 
 PR では `.github/workflows/pull-request.yml` が Linux で `sh scripts/verify-pr.sh` を実行します。
-検証スクリプト、SDK と Web の型とテスト、CLI の単体試験、配布テストのコンパイル、
+検証スクリプト、SDK と Web の型とテスト、コンパイラの配布機能選択と npm のモジュール分割、
+CLI の単体試験、配布テストのコンパイル、
 更新時の引数と `package.json` の編集を確認します。新しいコミットが届くと同じ PR の古い実行を取り消します。
 `main` の更新だけでは起動しません。
 

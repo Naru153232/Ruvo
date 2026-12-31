@@ -12,6 +12,7 @@ check rustfmt cargo fmt --all --check
 check clippy cargo clippy --workspace --all-targets --locked -- -D warnings
 check workspace cargo test --locked --workspace --no-fail-fast
 check typed-updates cargo test --locked -p ruvo-cli --bin ruvo typed_updates -- --ignored
+check css-warnings cargo test --locked -p ruvo-cli --test css_warnings -- --ignored
 check format-project cargo test --locked -p ruvo-cli --test project format_is_idempotent -- --ignored
 check dependencies node --experimental-strip-types scripts/dependencies.ts --check
 for feature in packaged-dependencies docs map create-ruvo; do
