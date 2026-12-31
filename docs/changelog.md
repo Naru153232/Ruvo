@@ -2,6 +2,12 @@
 
 ## 未公開
 
+- [公開設定](use/public-env.md#以前のアプリの移行)は既存アプリでも名前の登録が必要です。`publicEnv` または互換用の `secretEnv` に登録した名前を `ruvo/env` と `import.meta.env` から読めます。どちらも参照した値は配布物から取り出せます。
+- [`ruvo update`](cli.md#自動更新とオフライン) で、SDK と同じ版を使う別の依存やアプリ自身の版を書き換える問題を直しました。ヘルプを開いても本体は更新しません。依存の更新に失敗したときは、再試行する前に確認するファイルを表示します。
+- スクロール中に行が消えたり、端数のある行の間に隙間ができたりする問題を直しました。描画面のメモリを抑え、長くスクロールしても読み上げ用の位置を定期的に更新します。
+- npm のモジュールにある共有データが、ファイルの大きさやキャッシュの有無で別々になる問題を直しました。開発中のコード更新が失敗しても、直前の画像と遅延読み込みの状態を保ちます。
+- 画面から外れた部品のイベント購読と動画、PDF の後処理を修正しました。`VirtualList` の重複した末尾通知と、高さが変わった後に先頭へ戻っても通知されない問題を直しました。
+- iOS と macOS の [`Photos.pick`](use/photos.md) は、選んだ写真を順番に変換して合計サイズを確認します。1 枚でも読み込みや変換に失敗すると、選択全体が `corrupt` で失敗します。
 - [MapView](use/map.md) をすべての OS で使えるようにしました。MapKit のない OS は OpenStreetMap のタイルが既定で、`provider` で Google やほかのタイルの提供元も選べます (Apple も同じ)。ビルドとテストはしていません。
 - [部品の中まで CSS で変えられる](use/parts.md)ようにしました。`::placeholder`、`::selection`、`scrollbar-color`、`canvas` の色の `var()` に対応し、`Tab.View`、`Pager`、`Markdown`、ネイティブスタックに部分の指定を足しました。`BottomSheet` の指定が OS のシートで効かない問題、`Avatar` と `Skeleton` の既定の大きさと色が CSS より優先される問題も直しました。ビルドと画面では確認していません。
 - [Tabs](use/tabs.md)、`NativeBottomTab`、`NativeBottomTabs` を非推奨にしました。次の版で削除します。`Tabs` は [Tab.View](use/tab.md) に、ほかの 2 つは [BottomTab か BottomTabs](use/bottom-tabs.md) の `appearance="glass"` に置き換えてください。ビルドとテストはしていません。
@@ -14,7 +20,6 @@
 - メニューや警告で表示時の操作を使い、表示に失敗したあとも直前の画面の処理を保つようにしました。
 - 画面移動時のガラス描画を直し、背景のぼかし、同じ画像の表示、ファイルの保存、計測の待ち処理で使うメモリを減らしました。
 - `WheelPicker` や `TimePicker` の回す一覧、候補の一覧の中で動かしても、後ろのページや `BottomSheet` が動かないようにしました。CSS の `overscroll-behavior` に対応しました。`TimePicker`、`DatePicker`、`DateTimePicker` の[部分の指定](use/parts.md)は、開いた面の中まで届きます。ビルドとテストはしていません。
-- [公開設定](use/public-env.md)は既存アプリでも名前の登録が必要になりました。`publicEnv` または互換用の `secretEnv` に登録した名前を `ruvo/env` と `import.meta.env` から読めます。どちらも参照した値は配布物から取り出せます。
 
 ## 0.1.0 初期開発版
 
