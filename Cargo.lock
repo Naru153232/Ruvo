@@ -4354,6 +4354,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "ruvo-platform",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

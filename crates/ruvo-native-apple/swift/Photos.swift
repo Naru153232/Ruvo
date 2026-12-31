@@ -15,12 +15,66 @@ import ImageIO
 /// 一度に返す画像の合計の上限。結果は 4 MiB の JSON に収める。
 private let photoBytes = 2_800_000
 
+/// 選択順に処理する 1 枚分。残りの枠に収まると分かってから base64 に変える。
+struct SelectedPhoto {
+	let name: String
+	let width: Int
+	let height: Int
+	let jpeg: Data
+}
+
+/// 1 枚ずつ読み、上限超過、変換失敗、中止のどれかが起きたら次の写真は開かない。
+func sendPhotos<Source>(
+	_ sources: [Source], to reply: Reply, load: (Source) async -> SelectedPhoto?
+) async {
+	var remaining = photoBytes * 4 / 3
+	var photos: [[String: Any]] = []
+
+	for source in sources {
+		guard reply.isPending else {
+			return
+		}
+
+		guard let photo = await load(source) else {
+			return reply.fail(.corrupt)
+		}
+
+		guard reply.isPending else {
+			return
+		}
+
+		// 端数を含む 3 バイトごとに 4 文字使う。上限を超える文字列は作らない。
+		guard photo.jpeg.count <= remaining / 4 * 3 else {
+			return reply.fail(.tooLarge)
+		}
+
+		let encoded = photo.jpeg.base64EncodedString()
+
+		remaining -= encoded.utf8.count
+		photos.append([
+			"name": photo.name, "type": "image/jpeg",
+			"originalWidth": photo.width, "originalHeight": photo.height,
+			"data": encoded,
+		])
+	}
+
+	reply.ok(photos)
+}
+
 #if os(iOS)
 /// 画像を長辺 limit 以下に縮め、JPEG にする。
 private func shrink(_ image: UIImage, limit: CGFloat, quality: CGFloat) -> Data? {
 	let longest = max(image.size.width, image.size.height)
+
+	guard longest.isFinite, image.size.width > 0, image.size.height > 0 else {
+		return nil
+	}
+
 	let scale = longest > limit ? limit / longest : 1
-	let size = CGSize(width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded())
+	let size = CGSize(
+		width: max((image.size.width * scale).rounded(), 1),
+		height: max((image.size.height * scale).rounded(), 1)
+	)
 	let format = UIGraphicsImageRendererFormat.default()
 
 	format.scale = 1
@@ -32,7 +86,7 @@ private func shrink(_ image: UIImage, limit: CGFloat, quality: CGFloat) -> Data?
 }
 #else
 /// 画像ファイルを読み、向きを直して長辺 limit 以下の JPEG にする。
-private func convert(_ url: URL, limit: CGFloat, quality: CGFloat) -> [String: Any]? {
+private func convert(_ url: URL, limit: CGFloat, quality: CGFloat) -> SelectedPhoto? {
 	guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
 		let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
 		let width = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
@@ -79,25 +133,14 @@ private func convert(_ url: URL, limit: CGFloat, quality: CGFloat) -> [String: A
 	// 向きが 5 から 8 の写真は、幅と高さが入れ替わる。
 	let turned = ((properties[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1) >= 5
 
-	return [
-		"name": url.deletingPathExtension().lastPathComponent,
-		"type": "image/jpeg",
-		"originalWidth": turned ? height : width, "originalHeight": turned ? width : height,
-		"data": (data as Data).base64EncodedString(),
-	]
+	return SelectedPhoto(
+		name: url.deletingPathExtension().lastPathComponent,
+		width: turned ? height : width,
+		height: turned ? width : height,
+		jpeg: data as Data
+	)
 }
 #endif
-
-/// base64 の合計が上限を超えなければ返す。
-private func send(_ photos: [[String: Any]], _ reply: Reply) {
-	let total = photos.reduce(0) { $0 + (($1["data"] as? String)?.utf8.count ?? 0) }
-
-	if total > photoBytes * 4 / 3 {
-		return reply.fail(.tooLarge)
-	}
-
-	reply.ok(photos)
-}
 
 /// 画像として読める中身か。
 private func isImage(_ data: Data) -> Bool {
@@ -189,7 +232,11 @@ final class PhotosModule: NSObject, NativeModule {
 		let quality = CGFloat(min(max(args.double("quality") ?? 0.85, 0.1), 1))
 		let count = min(max(args.int("limit") ?? 1, 0), 10)
 
-		DispatchQueue.main.async {
+		DispatchQueue.main.async { [self, reply] in
+			guard reply.isPending else {
+				return
+			}
+
 			guard self.picking == nil, let presenter = Bridge.presenter() else {
 				return reply.fail(.busy)
 			}
@@ -202,8 +249,13 @@ final class PhotosModule: NSObject, NativeModule {
 
 			picker.delegate = self
 			self.picking = (reply, limit, quality)
-			reply.onCancel = { [weak self, weak picker] in
+			reply.onCancel = { [weak self, weak picker, weak reply] in
 				DispatchQueue.main.async {
+					guard let reply = reply, self?.picking?.reply === reply else {
+						return
+					}
+
+					picker?.delegate = nil
 					picker?.dismiss(animated: true)
 					self?.picking = nil
 				}
@@ -218,7 +270,11 @@ final class PhotosModule: NSObject, NativeModule {
 		let quality = CGFloat(min(max(args.double("quality") ?? 0.85, 0.1), 1))
 		let count = min(max(args.int("limit") ?? 1, 0), 10)
 
-		DispatchQueue.main.async {
+		DispatchQueue.main.async { [self, reply] in
+			guard reply.isPending else {
+				return
+			}
+
 			guard self.picking == nil else {
 				return reply.fail(.busy)
 			}
@@ -229,13 +285,21 @@ final class PhotosModule: NSObject, NativeModule {
 			panel.allowsMultipleSelection = count != 1
 			panel.canChooseDirectories = false
 			self.picking = (reply, limit, quality)
-			reply.onCancel = { [weak self, weak panel] in
+			reply.onCancel = { [weak self, weak panel, weak reply] in
 				DispatchQueue.main.async {
-					panel?.cancel(nil)
+					guard let reply = reply, self?.picking?.reply === reply else {
+						return
+					}
+
 					self?.picking = nil
+					panel?.cancel(nil)
 				}
 			}
 			panel.begin { response in
+				guard self.picking?.reply === reply else {
+					return
+				}
+
 				self.picking = nil
 
 				guard response == .OK else {
@@ -244,14 +308,12 @@ final class PhotosModule: NSObject, NativeModule {
 
 				let urls = count > 0 ? Array(panel.urls.prefix(count)) : panel.urls
 
-				DispatchQueue.global(qos: .userInitiated).async {
-					let photos = urls.compactMap { convert($0, limit: limit, quality: quality) }
-
-					if photos.count != urls.count {
-						return reply.fail(.corrupt)
+				Task.detached(priority: .userInitiated) {
+					await sendPhotos(urls, to: reply) { url in
+						autoreleasepool {
+							convert(url, limit: limit, quality: quality)
+						}
 					}
-
-					send(photos, reply)
 				}
 			}
 		}
@@ -261,6 +323,7 @@ final class PhotosModule: NSObject, NativeModule {
 
 #if os(iOS)
 extension PhotosModule: PHPickerViewControllerDelegate {
+	/// 元の画像を同時に複数開かず、受け取った順に縮小して返す。
 	func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
 		picker.dismiss(animated: true)
 
@@ -274,34 +337,30 @@ extension PhotosModule: PHPickerViewControllerDelegate {
 			return reply.fail(.cancelled)
 		}
 
-		let group = DispatchGroup()
-		let lock = NSLock()
-		var images: [Int: [String: Any]] = [:]
+		Task.detached(priority: .userInitiated) {
+			await sendPhotos(results, to: reply) { result in
+				let provider = result.itemProvider
 
-		for (index, result) in results.enumerated() {
-			group.enter()
-			result.itemProvider.loadObject(ofClass: UIImage.self) { object, _ in
-				defer { group.leave() }
-
-				guard let image = object as? UIImage, let data = shrink(image, limit: limit, quality: quality) else {
-					return
+				let selected: UIImage? = await withCheckedContinuation { continuation in
+					provider.loadObject(ofClass: UIImage.self) { object, _ in
+						continuation.resume(returning: object as? UIImage)
+					}
 				}
 
-				let item: [String: Any] = [
-					"name": result.itemProvider.suggestedName ?? "image",
-					"type": "image/jpeg",
-					"originalWidth": Int(image.size.width), "originalHeight": Int(image.size.height),
-					"data": data.base64EncodedString(),
-				]
+				return autoreleasepool {
+					guard reply.isPending, let image = selected,
+						let data = shrink(image, limit: limit, quality: quality)
+					else {
+						return nil
+					}
 
-				lock.lock()
-				images[index] = item
-				lock.unlock()
+					return SelectedPhoto(
+						name: provider.suggestedName ?? "image",
+						width: Int(image.size.width), height: Int(image.size.height),
+						jpeg: data
+					)
+				}
 			}
-		}
-
-		group.notify(queue: .global(qos: .userInitiated)) {
-			send(images.keys.sorted().compactMap { images[$0] }, reply)
 		}
 	}
 }

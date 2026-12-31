@@ -371,12 +371,25 @@ private final class TabHostView: UIView {
 			next = responder.next
 		}
 
-		if window != nil, host.parent == nil, let parent = next as? UIViewController {
+		if window != nil, host.view.superview === self, host.parent == nil,
+			let parent = next as? UIViewController
+		{
 			parent.addChild(host)
 			host.didMove(toParent: parent)
 		}
 
 		setNeedsLayout()
+	}
+
+	/// ウィンドウを一時的に離れただけでは取り外さず、部品の破棄時に呼ぶ。
+	func detach() {
+		guard host.parent != nil else {
+			return
+		}
+
+		host.willMove(toParent: nil)
+		host.view.removeFromSuperview()
+		host.removeFromParent()
 	}
 
 	override func layoutSubviews() {
@@ -407,6 +420,13 @@ private final class TabHostView: UIView {
 	private var model: TabModel?
 
 	nonisolated init() {}
+
+	/// 親が保持する子コントローラーを外し、選択内容とアイコンも手放す。
+	func dispose() {
+		view?.detach()
+		view = nil
+		model = nil
+	}
 
 	func update(_ data: Data) -> AnyObject? {
 		guard let message = try? JSONDecoder().decode(TabMessage.self, from: data) else {
