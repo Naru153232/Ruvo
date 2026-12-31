@@ -248,7 +248,8 @@ fn from_features(data: &CompiledApp, account: &Account, work: &Path) -> Result<P
 	let mut extra = String::new();
 
 	if data.native.apple_sign_in {
-		extra += "<key>com.apple.developer.applesignin</key><array><string>Default</string></array>";
+		extra +=
+			"<key>com.apple.developer.applesignin</key><array><string>Default</string></array>";
 	}
 
 	if data.native.push {
