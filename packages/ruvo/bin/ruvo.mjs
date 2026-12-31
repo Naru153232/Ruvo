@@ -117,7 +117,7 @@ function explain() {
 }
 
 /** 実行の前に新しい版を調べるコマンド。 */
-const UPDATING = ["dev", "build", "check", "lint", "test", "setup"];
+const UPDATING = ["dev", "build", "check", "lint", "test", "setup", "update"];
 
 /** CLI の表示言語が日本語かを調べる。指定、保存した選択、端末の言語の順。 */
 function japanese() {
@@ -208,16 +208,23 @@ function installer() {
 	return undefined;
 }
 
-/** 道具を使って CLI を指定の版にする。成功したら true。 */
-function install(tool, version) {
-	console.error(japanese() ? `ruvo を ${version} に更新しています (${tool.command})` : `Updating ruvo to ${version} with ${tool.command}`);
+/** 道具を使って CLI を指定の版にする。成功したら true。`quiet` は道具の表示を失敗したときだけ出す。 */
+function install(tool, version, quiet = false) {
+	if (!quiet) {
+		console.error(japanese() ? `ruvo を ${version} に更新しています (${tool.command})` : `Updating ruvo to ${version} with ${tool.command}`);
+	}
 
 	// bun は .exe、ほかは Windows では .cmd。
 	const command = shell && tool.command !== "bun" ? `${tool.command}.cmd` : tool.command;
-	const result = spawnSync(command, [...tool.add, `@ruvodev/cli@${version}`], { stdio: ["ignore", 2, 2], shell });
+	const stdio = quiet ? ["ignore", "pipe", "pipe"] : ["ignore", 2, 2];
+	const result = spawnSync(command, [...tool.add, `@ruvodev/cli@${version}`], { stdio, shell });
 
 	if (result.status === 0) {
 		return true;
+	}
+
+	if (quiet) {
+		process.stderr.write(`${result.stdout ?? ""}${result.stderr ?? ""}`);
 	}
 
 	const manual = `${tool.command} ${tool.add.join(" ")} @ruvodev/cli@${version}`;
@@ -305,7 +312,15 @@ async function update(args) {
 		return false;
 	}
 
-	return install(tool, latest);
+	// `ruvo update` は、版が変わったものだけを表示する。
+	const quiet = args.find((argument) => !argument.startsWith("-")) === "update";
+	const installed = install(tool, latest, quiet);
+
+	if (installed && quiet) {
+		console.log(`ruvo CLI ${current} → ${latest}`);
+	}
+
+	return installed;
 }
 
 const args = process.argv.slice(2);

@@ -77,7 +77,7 @@ fn managed(package: &Value) -> bool {
 }
 
 /// git のクローンにあるソースか。その SDK は、公開されていない変更も含めて CLI と組になる。
-fn is_clone(source: &Path) -> bool {
+pub fn is_clone(source: &Path) -> bool {
 	!source.as_os_str().is_empty() && source.join(".git").exists()
 }
 
@@ -339,7 +339,7 @@ pub fn upgrade_sdk(root: &Path, source: &Path) -> Result<()> {
 }
 
 /// `x.y.z` の版を数の組にする。
-fn number(version: &str) -> Option<[u32; 3]> {
+pub fn number(version: &str) -> Option<[u32; 3]> {
 	let mut parts = version.split('.').map(str::parse);
 	let number = [
 		parts.next()?.ok()?,
