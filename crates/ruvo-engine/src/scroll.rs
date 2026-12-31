@@ -22,7 +22,7 @@ use crate::hit::{ScrollRange, hit, scroll_range};
 
 pub use bars::Bar;
 pub use native::NativePage;
-pub(crate) use options::dismisses_keyboard;
+pub(crate) use options::{dismisses_keyboard, persistent_bar};
 use overscroll::Pull;
 pub(crate) use settle::paged;
 
@@ -456,10 +456,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// スクロールの位置を変え、アプリに伝える。
 	fn set_scroll(&mut self, id: NodeId, scroll: Point) {
+		// 描いた画素を使い回せるときは、全体を描き直す印を付けない。
+		let layered = self.moves_layer(id);
+
 		if let Some(node) = self.tree.get_mut(id) {
 			self.scrolled |= !node.is_text_field();
 			node.layout.scroll = scroll;
-			self.dirty = true;
+			self.dirty |= !layered;
 			self.show_bar(id);
 			self.emit(id, "scroll", json!({ "left": scroll.x, "top": scroll.y }));
 		}

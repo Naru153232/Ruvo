@@ -3,6 +3,7 @@
 mod host_events;
 mod requests;
 mod updates;
+mod layer;
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -96,6 +97,8 @@ pub struct Engine<P, J, T> {
 	pub(crate) scrolled: bool,
 	/// スクロール中で後回しにした読み上げ情報を、作り直す時刻。
 	semantics_at: Option<Time>,
+	/// スクロール中に描いた画素を使い回す状態。
+	layers: layer::Layers,
 	/// ホストの標準のスクロールに任せている要素。
 	pub(crate) native: Option<NodeId>,
 	background: bool,
@@ -234,6 +237,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			dirty: true,
 			scrolled: false,
 			semantics_at: None,
+			layers: Default::default(),
 			native: None,
 			background: false,
 			js_wake: None,
@@ -634,6 +638,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	fn needs_frame(&self) -> bool {
 		!self.background
 			&& (self.dirty
+				|| self.has_layer_move()
 				|| self.js_frame
 				|| self.tree.needs_layout
 				|| !self.tree.restyle.is_empty()
@@ -746,6 +751,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 			self.advance_scroll(now);
 			self.auto_scroll(now);
+		}
+
+		// スクロール位置だけが変わったなら、命令は前のままにして、描いた中身をずらす。
+		if self.move_layer() {
+			self.settle();
+			return &self.scene;
 		}
 
 		self.update_layout(now);

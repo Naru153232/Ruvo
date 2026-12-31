@@ -92,7 +92,7 @@ pub(super) fn indicators(tree: &Tree, id: NodeId) -> (bool, bool) {
 }
 
 /// 動かしていない間もスクロールバーを出すか。
-pub(super) fn persistent_bar(tree: &Tree, id: NodeId) -> bool {
+pub(crate) fn persistent_bar(tree: &Tree, id: NodeId) -> bool {
 	boolean(tree, id, "persistentScrollbar") == Some(true)
 }
 

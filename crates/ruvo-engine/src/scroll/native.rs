@@ -239,6 +239,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		})
 	}
 
+	/// 中に、OS の表示を重ねる要素があるかを返す。
+	pub(crate) fn holds_surface(&self, id: NodeId) -> bool {
+		(subtree(&self.tree, id).into_iter()).any(|child| has_surface(&self.tree.nodes[&child]))
+	}
+
 	/// ホストに任せた要素を覚える。Engine は、その要素を指で動かさず、スクロールバーも描かない。
 	pub fn set_native_scroll(&mut self, id: Option<NodeId>) {
 		self.native = id;

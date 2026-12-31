@@ -118,7 +118,11 @@ impl Host {
 
 	/// 今の画面を描く。
 	pub fn draw(&mut self) -> Option<CFRetained<CGImage>> {
-		let scene = self.engine.snapshot_frame();
+		self.engine.enable_scroll_layer();
+		self.engine.snapshot_frame();
+		self.renderer.set_scroll_layer(self.engine.scroll_layer());
+
+		let scene = self.engine.last_frame();
 		let image = surface::image(&mut self.renderer, scene);
 
 		if image.is_none() {
