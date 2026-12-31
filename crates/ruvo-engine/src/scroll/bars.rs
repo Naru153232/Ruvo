@@ -87,6 +87,32 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 	}
 
+	/// `page` のスクロールバーを、今の位置の四角形にする。
+	pub(crate) fn layer_bars(&mut self, id: NodeId, inner: Rect) -> Vec<(Rect, Color)> {
+		let now = self.platform.now();
+		let mut painter = self.painter(now, Vec::new());
+		let tree = painter.tree;
+
+		if let Some(node) = tree.get(id) {
+			painter.scrollbars(id, node, inner);
+		}
+
+		(painter.commands.into_iter())
+			.filter_map(|command| match command {
+				Command::Fill {
+					shape,
+					brush: Brush::Solid(color),
+				} => Some((shape.rect, color)),
+				_ => None,
+			})
+			.collect()
+	}
+
+	/// `id` 以外のスクロールバーが出ているかを返す。
+	pub(crate) fn has_other_bars(&self, id: NodeId) -> bool {
+		self.input.scrolling.bars.iter().any(|bar| bar.target != id)
+	}
+
 	/// 時刻になったスクロールバーを消し始める。
 	pub(crate) fn wake_bars(&mut self, now: Time) {
 		for bar in &mut self.input.scrolling.bars {

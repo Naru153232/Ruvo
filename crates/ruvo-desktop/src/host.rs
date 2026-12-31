@@ -183,7 +183,11 @@ impl Host {
 	/// 余白はない。背景まで塗るので、すべて不透明とみなしてよい。描く必要があるかは
 	/// [`Requests::frame`] で分かる。
 	pub fn draw(&mut self, pixels: &mut Vec<u8>) -> Option<(u16, u16)> {
-		let scene = self.engine.snapshot_frame();
+		self.engine.enable_scroll_layer();
+		self.engine.snapshot_frame();
+		self.renderer.set_scroll_layer(self.engine.scroll_layer());
+
+		let scene = self.engine.last_frame();
 		let (width, height) = CpuRenderer::dimensions(scene);
 
 		pixels.resize(usize::from(width) * usize::from(height) * 4, 0);

@@ -8,6 +8,7 @@ mod damage;
 mod effects;
 mod filters;
 mod images;
+mod layer;
 mod project;
 mod shadow;
 mod shapes;
@@ -16,7 +17,7 @@ mod workspace;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use ruvo_platform::{Brush, Color, Command, FillRule, GlyphRun, ImageId, Scene};
+use ruvo_platform::{Brush, Color, Command, FillRule, GlyphRun, ImageId, Scene, ScrollLayer};
 use vello_cpu::kurbo::{Affine, Diagonal2};
 use vello_cpu::peniko::{Blob, Fill, FontData, ImageAlphaType, ImageSampler};
 use vello_cpu::{
@@ -83,6 +84,10 @@ pub struct CpuRenderer {
 	fonts: Fonts,
 	/// 変わった部分だけを描き直すか。
 	partial: bool,
+	/// 次の描画で使う、スクロール中の面。
+	pending: Option<Arc<ScrollLayer>>,
+	/// スクロール中の面のために描いた画素。
+	layers: Option<layer::Cache>,
 	/// 部分再描画が無効なら、常に `None`。
 	shown: Option<Shown>,
 	/// 最後に描いてから、中身が変わった画像。
@@ -130,6 +135,8 @@ impl CpuRenderer {
 			images: HashMap::new(),
 			fonts: Fonts::default(),
 			partial: false,
+			pending: None,
+			layers: None,
 			shown: None,
 			replaced: HashSet::new(),
 			redrawn: Vec::new(),
@@ -206,6 +213,8 @@ impl CpuRenderer {
 		// 表示中の画像はホストが管理する。ここには前の画面の大きな領域を残さない。
 		self.target = Vec::new();
 		self.shown = None;
+		self.pending = None;
+		self.layers = None;
 	}
 
 	/// 論理寸法と倍率を画素数に変換する。面を準備するホストも同じ丸め方を使う。
@@ -223,6 +232,11 @@ impl CpuRenderer {
 
 		if pixels.len() != byte_count(size) {
 			return false;
+		}
+
+		if let Some(layer) = self.pending.take() {
+			self.compose(scene, &layer, size, pixels);
+			return true;
 		}
 
 		let survey = Survey::new(scene, size, &mut self.fonts, self.partial);
@@ -264,6 +278,21 @@ impl CpuRenderer {
 	/// 再利用する内部バッファに描く。部分再描画が有効なら、変わった部分だけを描き直す。
 	pub fn draw(&mut self, scene: &Scene) -> Frame<'_> {
 		let size = Self::dimensions(scene);
+
+		if let Some(layer) = self.pending.take() {
+			let mut pixels = std::mem::take(&mut self.target);
+
+			pixels.resize(byte_count(size), 0);
+			self.compose(scene, &layer, size, &mut pixels);
+			self.target = pixels;
+
+			return Frame {
+				pixels: &self.target,
+				width: size.0.into(),
+				height: size.1.into(),
+			};
+		}
+
 		let survey = Survey::new(scene, size, &mut self.fonts, self.partial);
 		let is_inside = |shown: &Shown| matches!(shown.pixels, Kept::Inside);
 		let areas = match self.shown.as_ref().is_some_and(is_inside) {

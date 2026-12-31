@@ -1,0 +1,180 @@
+//! 主な画面をスクロールしている間、全体を描き直さずに、描いた中身をずらして見せる。
+//!
+//! 位置の計算と操作の受け付けは、今までどおり Engine が行う。変わったのがスクロール位置だけなら、
+//! 命令を作り直さず、ホストの描画に [`ScrollLayer`] を渡す。
+
+use std::sync::Arc;
+
+use ruvo_platform::{JsEngine, NodeId, Platform, ScrollLayer, TextSystem};
+
+use super::Engine;
+use crate::css::length::Length;
+use crate::scroll::{NativePage, persistent_bar};
+
+/// 使い回しの状態。
+#[derive(Default)]
+pub(crate) struct Layers {
+	/// ホストが [`ScrollLayer`] を描けるか。
+	enabled: bool,
+	/// 前の画面の後に、対象の要素がスクロールしたか。
+	moved: bool,
+	/// 直前の画面も、スクロールだけで描いたか。行が次々に変わる画面では、中身を先に描かない。
+	warm: bool,
+	/// 対象の要素。まだ調べていなければ `None`。
+	page: Option<Option<NativePage>>,
+	/// 今の画面に使う面。
+	current: Option<Arc<ScrollLayer>>,
+	/// 中身を描いたときのスクロール位置。
+	built_top: f32,
+	/// 面の番号を作る数。
+	count: u64,
+}
+
+impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
+	/// ホストが [`Self::scroll_layer`] を描くときに呼ぶ。
+	pub fn enable_scroll_layer(&mut self) {
+		self.layers.enabled = true;
+	}
+
+	/// 直前の画面で使う面。`None` なら、画面の命令をそのまま描く。
+	pub fn scroll_layer(&self) -> Option<Arc<ScrollLayer>> {
+		self.layers.current.clone()
+	}
+
+	/// 対象の要素のスクロールがまだ描かれていないかを返す。
+	pub(super) fn has_layer_move(&self) -> bool {
+		self.layers.moved
+	}
+
+	/// 要素のスクロールを、描いた中身をずらして見せられるかを返し、見せられるなら覚える。
+	pub(crate) fn moves_layer(&mut self, id: NodeId) -> bool {
+		if !self.layers.enabled {
+			return false;
+		}
+
+		// 要素の一覧をたどる調べは、全体を描いた後の1回だけにする。
+		if self.layers.page.is_none() {
+			if self.dirty || self.tree.needs_layout {
+				return false;
+			}
+
+			self.layers.page = Some(self.layer_page());
+		}
+
+		let found = (self.layers.page.flatten()).is_some_and(|page| page.id == id);
+
+		self.layers.moved |= found;
+		found
+	}
+
+	/// 使い回せる主なスクロールを返す。
+	fn layer_page(&self) -> Option<NativePage> {
+		let page = self.native_page()?;
+		let square = [[Length::ZERO; 2]; 4];
+		let rounded = (self.tree.path(page.id))
+			.any(|id| self.tree.nodes[&id].style.paint.radius != square);
+		let usable = !rounded
+			&& self.top.commands.is_empty()
+			&& self.front.is_none()
+			&& !persistent_bar(&self.tree, page.id)
+			&& !self.holds_surface(page.id);
+
+		usable.then_some(page)
+	}
+
+	/// スクロール位置のほかに、描き直すものがないかを返す。
+	fn only_scrolled(&self) -> bool {
+		!self.dirty
+			&& !self.background
+			&& !self.js_frame
+			&& !self.tree.needs_layout
+			&& self.tree.restyle.is_empty()
+			&& self.tree.moving.is_empty()
+			&& self.commands.is_empty()
+			&& !self.measures.is_pending()
+			&& self.image_results.is_empty()
+			&& self.focused_input().is_none()
+	}
+
+	/// 全体を描き直さずに今の画面を作れたら、真を返す。偽なら、呼び出し元が全体を描く。
+	pub(super) fn move_layer(&mut self) -> bool {
+		let moved = std::mem::take(&mut self.layers.moved);
+		let page = (self.layers.page.flatten())
+			.filter(|page| moved && self.only_scrolled() && !self.has_other_bars(page.id));
+		let Some(page) = page else {
+			self.forget_layer();
+			return false;
+		};
+
+		// 1回目は全体を描く。続けてスクロールだけが起きたら、使い回しを始める。
+		if !std::mem::replace(&mut self.layers.warm, true) {
+			self.layers.current = None;
+			return false;
+		}
+
+		// 指やマウスの下の要素が変われば、全体を描き直す。
+		self.after_layout();
+
+		if !self.only_scrolled() || !self.build_layer(page) {
+			self.forget_layer();
+			return false;
+		}
+
+		true
+	}
+
+	/// 使い回しをやめる。
+	fn forget_layer(&mut self) {
+		self.layers.warm = false;
+		self.layers.page = None;
+		self.layers.current = None;
+	}
+
+	/// 今の位置の面を作る。余分の中を動く間は、中身を描き直さない。
+	fn build_layer(&mut self, page: NativePage) -> bool {
+		let Some(node) = self.tree.get(page.id) else {
+			return false;
+		};
+		let top = node.layout.scroll.y;
+		let margin = (page.rect.height * 0.5).ceil();
+		let kept = (self.layers.current.as_ref())
+			.filter(|_| (top - self.layers.built_top).abs() <= margin)
+			.map(|layer| (layer.key, layer.content.clone()));
+		let base = match &self.layers.current {
+			Some(layer) => layer.base,
+			None => {
+				self.layers.count += 1;
+				self.layers.count
+			}
+		};
+		let (key, content) = match kept {
+			Some(kept) => kept,
+			None => {
+				// スクロールバーは中身と一緒に動かさないので、外して描く。
+				let bars = std::mem::take(&mut self.input.scrolling.bars);
+				let scene = self.native_scene(NativePage { top, ..page }, margin);
+
+				self.input.scrolling.bars = bars;
+
+				let Some(scene) = scene else {
+					return false;
+				};
+
+				self.layers.built_top = top;
+				self.layers.count += 1;
+				(self.layers.count, Arc::new(scene))
+			}
+		};
+		let bars = self.layer_bars(page.id, page.rect);
+
+		self.layers.current = Some(Arc::new(ScrollLayer {
+			base,
+			key,
+			rect: page.rect,
+			shift: margin + top - self.layers.built_top,
+			content,
+			bars,
+		}));
+		true
+	}
+}

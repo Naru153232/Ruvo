@@ -346,7 +346,11 @@ impl Host {
 
 		// 描いている間に出た次の描画の依頼を残せるよう、先に下ろす。
 		self.dirty = false;
-		let frame = self.renderer.draw(self.engine.frame());
+		self.engine.enable_scroll_layer();
+		self.engine.frame();
+		self.renderer.set_scroll_layer(self.engine.scroll_layer());
+
+		let frame = self.renderer.draw(self.engine.last_frame());
 		let Some(surface) = &mut self.surface else {
 			return;
 		};

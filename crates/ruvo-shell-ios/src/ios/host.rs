@@ -175,6 +175,7 @@ impl Host {
 	///
 	/// OS に任せる移り変わりがあれば、新しい画素を渡す前に `leaving` を呼ぶ。
 	pub fn draw(&mut self, layer: &CALayer, leaving: impl FnOnce(&str)) -> bool {
+		self.engine.enable_scroll_layer();
 		self.engine.frame();
 
 		if let Some(kind) = self.engine.take_transition() {
@@ -187,6 +188,8 @@ impl Host {
 		let _batch = surface::batch();
 
 		if front.is_none() || self.base.as_ref() != Some(scene) {
+			self.renderer.set_scroll_layer(self.engine.scroll_layer());
+
 			let Some(image) = surface::image(&mut self.renderer, scene) else {
 				let (width, height) = CpuRenderer::dimensions(scene);
 
