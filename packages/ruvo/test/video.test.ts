@@ -46,3 +46,24 @@ test("Video sends volume, rate and paused, and reports load and progress", () =>
 	engine.mediaEvent({ id, type: "time", time: 1 });
 	assert.deepEqual(seen, [{ duration: 10, width: 4, height: 2 }, { position: 1, duration: 10 }]);
 });
+
+test("Video は準備完了を通知できなくても、その再生を一度だけ閉じる", () => {
+	render(null);
+	commands.length = 0;
+	let progress = 0;
+
+	assert.throws(() => render(jsx(Video, {
+		src: "ruvo-asset:clip.mp4",
+		autoPlay: true,
+		onReady: () => { throw new Error("通知失敗"); },
+		onProgress: () => { progress++; },
+	})), /通知失敗/);
+
+	const id = commands.find((op) => op[2] === "open")![1];
+
+	engine.mediaEvent({ id, type: "time", time: 1 });
+	render(null);
+	engine.mediaEvent({ id, type: "time", time: 2 });
+	assert.equal(progress, 0);
+	assert.deepEqual(commands.filter((op) => op[2] === "close"), [["media", id, "close"]]);
+});

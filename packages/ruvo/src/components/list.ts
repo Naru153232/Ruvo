@@ -92,6 +92,25 @@ type Measured = { indices: number[]; extra: number[] };
 
 type MeasureEvent = { width: number; height: number; stopPropagation(): void };
 
+/** 行数と距離のどちらで判定しても、同じ件数の末尾は一度だけ知らせる。 */
+function useEndReached(length: number, near: boolean, notify?: () => void): void {
+	const notified = useRef<number | null>(null);
+
+	useEffect(() => {
+		if (notified.current === length) {
+			return;
+		}
+
+		if (near && notify) {
+			notified.current = length;
+			notify();
+		} else {
+			// 途中で空になる、または件数が変わって端から離れた場合も、次の通知を許す。
+			notified.current = null;
+		}
+	}, [near, length, !!notify]);
+}
+
 /**
  * 長い一覧を表示する。画面の外へ出た行は破棄するので、残したい値は行の外の state に持つ。
  * 行の間隔は `gap` ではなく行の中身に含める。
@@ -154,14 +173,21 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	const viewport = useViewport();
 	const initial = Math.max(Math.floor((initialScrollIndex ?? 0) / columns), 0);
 	const [scrolled, setScrolled] = useState(initial);
-	// 位置そのものは、見えている値や端までの距離を知らせるときだけ覚える。
-	// 描き直さずに覚えた位置も、次に描くときは使う。
+	// 端の判定に使う座標は常に更新し、描画が必要なときだけ版を進める。
+	// 高さの変更を挟んで同じ座標に戻ったときも、前回の版とは異なる。
 	const [live] = useState(() => ({ at: initial * estimate }));
-	const [, setOffset] = useState(live.at);
+	const [, redrawPosition] = useState(0);
 	const offset = live.at;
-	const setPosition = (value: number): void => {
-		live.at = value;
-		setOffset(value);
+
+	/** 位置の変化を覚え、表示範囲や端の判定に影響するときに描き直す。 */
+	const setPosition = (value: number, redraw: boolean): void => {
+		if (live.at !== value) {
+			live.at = value;
+
+			if (redraw) {
+				redrawPosition((version) => version + 1);
+			}
+		}
 	};
 	const [headerSize, setHeaderSize] = useState(0);
 	// 確定した大きさは行の key ごとに覚える。変わったら描き直す。
@@ -184,11 +210,18 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		items: null as readonly T[] | null,
 		positions: null as Map<Key, number> | null,
 		estimate: 0,
+		count: 0,
+		columns,
+		keyOf,
 		measured: null as Measured | null,
 	}));
 
-	if (cache.items !== items || cache.estimate !== estimate) {
+	if (cache.items !== items || cache.estimate !== estimate || cache.count !== count ||
+		cache.columns !== columns || cache.keyOf !== keyOf) {
 		cache.items = items;
+		cache.count = count;
+		cache.columns = columns;
+		cache.keyOf = keyOf;
 		cache.estimate = estimate;
 		cache.positions = null;
 		cache.measured = null;
@@ -208,19 +241,24 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 			}
 
 			cache.positions = positions;
-
-			// なくなった行の大きさを残し続けない。絞り込みで一時的に消えた行のために、余裕を持つ。
-			if (sizes.size > count * 2 + 200) {
-				for (const known of sizes.keys()) {
-					if (!positions.has(known)) {
-						sizes.delete(known);
-					}
-				}
-			}
 		}
 
 		return cache.positions.get(key) ?? -1;
 	};
+
+	// 位置をキーにする一覧も同じ条件で整理する。短い絞り込みには余裕を残す。
+	if (sizes.size && (count === 0 || itemSize !== undefined)) {
+		sizes.clear();
+		cache.measured = null;
+	} else if (sizes.size > count * 2 + 200) {
+		for (const known of sizes.keys()) {
+			if (positionOf(known) < 0) {
+				sizes.delete(known);
+			}
+		}
+
+		cache.measured = null;
+	}
 
 	/** 大きさが確定した行を位置の順に並べ、見積もりとの差の累計を持つ。 */
 	const measured = (): Measured => {
@@ -325,23 +363,19 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		}
 
 		if (offset !== position) {
-			setPosition(position);
+			setPosition(position, true);
 		}
 	}, [count, total, extent, position, offset]);
 
 	// 余分に作る行は数えず、見える範囲の末尾で判定する。
 	const visibleEnd = Math.min(first + covering(first, 1), count);
-	const nearEnd = count > 0 && visibleEnd >= count - Math.max(endReachedThreshold, 0);
-	const [reached] = useState(() => ({ count: -1 }));
+	const endLength = extent * Math.max(onEndReachedThreshold ?? 0, 0);
+	const nearEnd = count > 0 && (onEndReachedThreshold === undefined
+		? visibleEnd >= count - Math.max(endReachedThreshold, 0)
+		: total - position - extent <= endLength);
 
-	useEffect(() => {
-		if (!nearEnd) {
-			reached.count = -1;
-		} else if (onEndReached && onEndReachedThreshold === undefined && reached.count !== count) {
-			reached.count = count;
-			onEndReached();
-		}
-	}, [nearEnd, count]);
+	// 複数列では末尾の行数が変わらなくても、件数が増えることがある。
+	useEndReached(items.length, nearEnd, onEndReached);
 
 	/** スクロール位置にある行の番号。 */
 	const indexAt = (offset: number): number => {
@@ -522,7 +556,7 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		if (nearStart) {
 			onStartReached?.();
 		}
-	}, [nearStart]);
+	}, [nearStart, !!onStartReached]);
 
 	/** 指定した行の表示位置を求める。 */
 	const rowOffset = (index: number, viewPosition: number): number => {
@@ -603,22 +637,6 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		sized = typeof sized === "string" ? `${text} ${sized}` : { ...size, ...sized };
 	}
 
-	const endLength = extent * Math.max(onEndReachedThreshold ?? 0, 0);
-	const nearByLength = onEndReachedThreshold !== undefined && count > 0 &&
-		total - position - extent <= endLength;
-	const [far] = useState(() => ({ count: -1 }));
-
-	useEffect(() => {
-		if (!nearByLength) {
-			far.count = -1;
-		} else if (onEndReached && far.count !== count) {
-			far.count = count;
-			onEndReached();
-		}
-	}, [nearByLength, count]);
-
-	const tracks = onViewableItemsChanged || onStartReached || onEndReachedThreshold !== undefined;
-
 	return jsx("view", {
 		// 中身が収まっていても、引いて更新できるようにする。
 		...(onRefresh ? { alwaysBounceVertical: !horizontal } : {}),
@@ -644,19 +662,13 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 			// 行が変わらない間は同じ値になり、描き直さない。
 			setScrolled(indexAt(Math.max(at - headerLength, 0)));
 
-			if (tracks) {
-				live.at = at;
+			// 端までの距離だけを知らせるときは、近いかどうかが変わった場合だけ描き直す。
+			const changed = !!onViewableItemsChanged ||
+				(!!onStartReached && count > 0 && (at <= startLength) !== nearStart) ||
+				(!!onEndReached && onEndReachedThreshold !== undefined && count > 0 &&
+					(total - at - extent <= endLength) !== nearEnd);
 
-				// 端までの距離だけを知らせるときは、近いかどうかが変わった場合だけ描き直す。
-				const changed = onViewableItemsChanged ||
-					(onStartReached && (at <= startLength) !== nearStart) ||
-					(onEndReachedThreshold !== undefined && count > 0 &&
-						(total - at - extent <= endLength) !== nearByLength);
-
-				if (changed) {
-					setOffset(at);
-				}
-			}
+			setPosition(at, changed);
 
 			onScroll?.(event);
 		},

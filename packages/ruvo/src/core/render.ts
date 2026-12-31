@@ -711,6 +711,11 @@ function reconcile(pass: Pass, previous: Instance | null, child: Child): Instanc
 		applyParts(props, parts);
 	}
 
+	// オブジェクトの中の getter を読んだ結果を保持する。前の幅などを読み直さない。
+	if (props.style !== null && typeof props.style === "object") {
+		props.style = styleText(props.style);
+	}
+
 	diffProps(pass, id, before?.props ?? {}, props);
 
 	const children = reconcileList(pass, before?.children ?? [], toList(props.children));

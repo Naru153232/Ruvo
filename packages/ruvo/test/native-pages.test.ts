@@ -1,6 +1,7 @@
 // WebView、PdfView、MapView、プレビュー、Apple でサインインの、ホストとのやり取りを確かめる。
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { DocumentSource } from "ruvo/document-data";
 import type { WebViewHandle } from "ruvo/web-view";
 import { installMockHost } from "./mock-host.ts";
 
@@ -115,7 +116,18 @@ test("WebView は http と https 以外の URL を開かず、使えない環境
 	});
 
 	assert.ok(host.dump().includes("なし"));
-	assert.equal(isMapAvailable() || isPdfAvailable(), false);
+	assert.equal(isWebViewAvailable(), false);
+});
+
+test("OS の重ね表示がなくても地図はタイルを利用でき、PDF は利用できない", () => {
+	start(() => jsx("view", {}));
+	engine.hostInfo.native = [];
+
+	assert.equal(isPdfAvailable(), false);
+	assert.equal(isMapAvailable(), true);
+	assert.equal(isMapAvailable("openstreetmap"), true);
+	assert.equal(isMapAvailable({ google: "" }), false);
+	assert.equal(isMapAvailable({ tiles: "", attribution: "テスト" }), false);
 });
 
 test("PdfView は素材の中身を預けてから表示し、URL はそのまま渡す", async () => {
@@ -138,6 +150,54 @@ test("PdfView は素材の中身を預けてから表示し、URL はそのま�
 
 	assert.equal(shown().props.url, "https://example.com/a.pdf");
 	assert.equal(shown().props.scale, 2);
+});
+
+test("PdfView は URL への切り替えで解放した番号を、同じ配列に戻っても送らない", async () => {
+	const local = { data: new Uint8Array([37, 80, 68, 70]) };
+	let src: DocumentSource = local;
+
+	/** 同じ部品のまま中身だけを切り替える。 */
+	const Screen = () => jsx(PdfView, { src });
+	const calls = start(Screen);
+
+	await settle();
+	const first = shown().props.document;
+
+	src = "https://example.invalid/other.pdf";
+	render(jsx(Screen, {}));
+	await settle();
+	assert.equal(shown().props.document, null);
+	assert.deepEqual(calls.filter((op) => op[4] === "release").map((op) => JSON.parse(op[5])), [
+		{ document: first },
+	]);
+
+	src = local;
+	render(jsx(Screen, {}));
+	assert.ok(!host.dump().includes("<native"));
+	await settle();
+	assert.notEqual(shown().props.document, first);
+	assert.equal(calls.filter((op) => op[4] === "store").length, 2);
+	render(null);
+	await settle();
+	assert.equal(calls.filter((op) => op[4] === "release").length, 2);
+});
+
+test("プレビューを読み取りの完了直後に取り消したら、表示依頼を送らない", async () => {
+	let request!: ReturnType<typeof previewFile>;
+	const calls = start(() => jsx("button", {
+		onPress: () => {
+			request = previewFile({ data: new Uint8Array([65]), name: "a.txt" });
+		},
+	}));
+
+	host.emit(host.root!.id, "click");
+	// 表示操作と配列の読み取りが開始されるまで、一段ずつ進める。
+	await Promise.resolve();
+	await Promise.resolve();
+	request.cancel();
+	await assert.rejects(request, { code: "cancelled" });
+	await settle();
+	assert.deepEqual(calls, []);
 });
 
 test("ファイルの指定を検査する", async () => {
