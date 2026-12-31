@@ -204,6 +204,7 @@ try {
 
 	expect(first.stdout.trim() === "moved 1.0.0 → 1.1.0", `表示が違います: ${first.stdout}`);
 	expect(!first.stderr.includes("npm-noise"), "道具の表示が残っています");
+	expect(!first.stderr.includes("Checking packages"), "端末以外に経過が出ました");
 
 	const second = update();
 
