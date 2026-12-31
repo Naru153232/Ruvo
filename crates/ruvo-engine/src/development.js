@@ -35,10 +35,6 @@ function developmentModules(modules, load, guard, addLog) {
 
 	/** 変更のなかった遅延モジュールも、今回初めて実行したものは未評価の状態へ戻す。 */
 	function restore(before, started) {
-		for (const record of started) {
-			record.dispose();
-		}
-
 		modules.clear();
 
 		for (const [id, record] of before) {
