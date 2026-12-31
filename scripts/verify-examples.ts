@@ -19,7 +19,7 @@ type Inspection = {
 	modules: { id: string }[];
 	lazyModules: string[];
 	styles: unknown[];
-	nativeFeatures: Record<string, boolean>;
+	nativeFeatures: Record<string, boolean | Record<string, boolean>>;
 	ui: Record<string, unknown>;
 };
 
@@ -37,18 +37,24 @@ const unusedServices = {
 	webp: false,
 	native: {
 		app: false,
+		apple_sign_in: false,
 		background: false,
 		calendar: false,
 		contacts: false,
 		live_activities: false,
+		mac: false,
+		map: false,
 		motion: false,
+		pdf: false,
 		photos: false,
 		purchases: false,
 		push: false,
+		quick_look: false,
 		review: false,
 		symbol: false,
 		system: false,
 		tab_bar: false,
+		web_view: false,
 	},
 };
 
