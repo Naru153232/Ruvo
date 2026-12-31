@@ -234,7 +234,8 @@ pub fn update_packages(root: &Path, source: &Path) -> Result<()> {
 		None
 	};
 
-	if let Err(error) = crate::updates::update_all(root) {
+	// 指定を書き換えたときは、ロックファイルを合わせるために必ず道具を動かす。
+	if let Err(error) = crate::updates::update_all(root, change.is_some()) {
 		if let Some(change) = change {
 			change.restore().with_context(|| format!(
 				"{error:#}. Could not restore the SDK entry. Check package.json and the lock file before retrying ruvo update"
@@ -353,7 +354,15 @@ fn upgrade_sdk(root: &Path, source: &Path) -> Result<()> {
 		return Ok(());
 	}
 
-	install_sdk(root, &[])?;
+	// すでに同じ版が入っていれば、通信しない。
+	let current = manifest(root).is_some_and(|package| package["dependencies"]["ruvo"] == sdk_spec())
+		&& manifest(&root.join("node_modules/ruvo"))
+			.is_some_and(|package| package["version"] == VERSION);
+
+	if !current {
+		install_sdk(root, &[])?;
+	}
+
 	pin_sdk(root, &sdk_spec())?;
 	pnp::link(root)
 }

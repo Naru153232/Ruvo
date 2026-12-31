@@ -530,7 +530,7 @@ pub fn update(root: &Path, source: &Path) -> Result<()> {
 	let types_before = fs::read(&marker).ok();
 
 	if legacy {
-		crate::updates::update_all(&root)?;
+		crate::updates::update_all(&root, false)?;
 		write_sdk(&root, LEGACY_DIR)?;
 		crate::pnp::link(&root)?;
 	} else {

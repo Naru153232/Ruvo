@@ -42,6 +42,8 @@ function run(args: string[], source: string, success = true): { stdout: string; 
 			RUVO_NO_UPDATE: "1",
 			RUVO_NO_CONSOLIDATE: "1",
 			RUVO_HOME: join(work, "home"),
+			// 最新版を調べられないようにして、必ず道具の更新を動かす。
+			npm_config_registry: "http://127.0.0.1:9/",
 		},
 	});
 
