@@ -3,13 +3,13 @@
 //! 実際の wasm をビルドするため標準では保留する。次のコマンドで実行する。
 //! `cargo test -p ruvo-cli --test distribution -- --ignored --test-threads=1`
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 /// Web の配布先に置かれるファイル。増減するときは混入がないかを確認して更新する。
-const FILES: [&str; 27] = [
+const FILES: &[&str] = &[
 	"accessibility.js",
 	"application.js",
 	"canvas-filters.js",
@@ -25,8 +25,8 @@ const FILES: [&str; 27] = [
 	"index.html",
 	"keyboard-input.js",
 	"lifecycle.js",
-	"native-scroll.js",
 	"main.js",
+	"native-scroll.js",
 	"pointer-input.js",
 	"projector.js",
 	"resources.json",
@@ -206,11 +206,19 @@ fn assert_absent(files: &BTreeMap<String, Vec<u8>>, texts: &[String]) {
 	}
 }
 
+/// wasm のビルドを省く標準検査でも、配布一覧の重複は見つける。
+#[test]
+fn distribution_files_are_unique() {
+	assert_eq!(FILES.iter().collect::<BTreeSet<_>>().len(), FILES.len());
+}
+
 /// 開発接続、ホットリロード、トークン、アプリとソースの場所、ソースマップがないことを確かめる。
 fn assert_clean(sandbox: &Sandbox) {
 	let files = sandbox.package();
+	let expected: BTreeSet<_> = FILES.iter().copied().collect();
+	let actual: BTreeSet<_> = files.keys().map(String::as_str).collect();
 
-	assert_eq!(files.keys().collect::<Vec<_>>(), FILES);
+	assert_eq!(actual, expected);
 
 	let mut forbidden = vec![
 		"__ruvo/dev.json".to_string(),

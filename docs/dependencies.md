@@ -71,14 +71,14 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | 0 |
 | ureq | 3.6.0 | MIT OR Apache-2.0 | 93 |
 | usvg | 0.51.0 | Apache-2.0 OR MIT | 30 |
-| vello_cpu | 0.5.0 | Apache-2.0 OR MIT | 53 |
+| vello_cpu | 0.5.0 | Apache-2.0 OR MIT | 62 |
 | webpki-roots | 1.0.12 | CDLA-Permissive-2.0 | 2 |
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 | 1 |
 | windows | 0.62.2 | MIT OR Apache-2.0 | 14 |
 | winit | 0.30.13 | Apache-2.0 | 183 |
 | zbus | 5.19.0 | MIT | 90 |
 
-## Rust の間接依存 516 件
+## Rust の間接依存 523 件
 
 | 名前 | 版 | ライセンス | 下位 |
 |---|---|---|---:|
@@ -168,6 +168,9 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | cpufeatures | 0.2.17 | MIT OR Apache-2.0 | 1 |
 | cpufeatures | 0.3.2 | MIT OR Apache-2.0 | 1 |
 | crc32fast | 1.5.6 | MIT OR Apache-2.0 | 1 |
+| crossbeam-channel | 0.5.17 | MIT OR Apache-2.0 | 1 |
+| crossbeam-deque | 0.8.8 | MIT OR Apache-2.0 | 2 |
+| crossbeam-epoch | 0.9.21 | MIT OR Apache-2.0 | 1 |
 | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 | 0 |
 | crypto-common | 0.1.7 | MIT OR Apache-2.0 | 3 |
 | crypto-common | 0.2.2 | MIT OR Apache-2.0 | 2 |
@@ -336,6 +339,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | once_cell_polyfill | 1.70.2 | MIT OR Apache-2.0 | 0 |
 | openssl-probe | 0.2.2 | MIT OR Apache-2.0 | 0 |
 | orbclient | 0.3.55 | MIT | 5 |
+| ordered-channel | 1.2.0 | MIT OR Apache-2.0 | 2 |
 | ordered-stream | 0.2.1 | MIT OR Apache-2.0 | 2 |
 | os_pipe | 1.2.4 | MIT | 3 |
 | outref | 0.5.2 | MIT | 0 |
@@ -413,6 +417,8 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | rand_core | 0.10.1 | MIT OR Apache-2.0 | 0 |
 | rand_core | 0.6.4 | MIT OR Apache-2.0 | 0 |
 | raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib | 0 |
+| rayon-core | 1.13.0 | MIT OR Apache-2.0 | 3 |
+| rayon | 1.12.0 | MIT OR Apache-2.0 | 5 |
 | read-fonts | 0.47.0 | MIT OR Apache-2.0 | 19 |
 | redox_syscall | 0.4.1 | MIT | 1 |
 | redox_syscall | 0.5.18 | MIT | 1 |
@@ -480,6 +486,7 @@ Cargo の全機能、開発・テスト用、別の OS 用を含む一覧です�
 | thiserror-impl | 2.0.24 | MIT OR Apache-2.0 | 4 |
 | thiserror | 1.0.69 | MIT OR Apache-2.0 | 5 |
 | thiserror | 2.0.24 | MIT OR Apache-2.0 | 5 |
+| thread_local | 1.1.10 | MIT OR Apache-2.0 | 1 |
 | time-core | 0.1.9 | MIT OR Apache-2.0 | 0 |
 | time | 0.3.55 | MIT OR Apache-2.0 | 10 |
 | tiny-skia-path | 0.11.4 | BSD-3-Clause | 9 |
