@@ -66,7 +66,15 @@ cargo test --locked -p ruvo-cli --bin ruvo connect_to_avd -- --ignored
 
 ## 自動テスト (GitHub Actions)
 
-普段の確認は手元で行います。GitHub Actions は PR や `main` の更新では動かず、必要なときに Actions の画面から手動で実行します。
+PR では `.github/workflows/pull-request.yml` が Linux で `sh scripts/verify-pr.sh` を実行します。
+検証スクリプト、SDK と Web の型とテスト、CLI の単体試験、配布テストのコンパイル、
+更新時の引数と `package.json` の編集を確認します。新しいコミットが届くと同じ PR の古い実行を取り消します。
+`main` の更新だけでは起動しません。
+
+簡易検証と標準検証でも、独立した検査を続けて失敗した名前を最後にまとめます。
+CLI のビルドや headless の準備が失敗したときは、その成果物に依存する検査を止めます。
+
+負荷の大きい次の検査は Actions の画面から手動で実行します。
 `.github/workflows/verify.yml` は、秘密の値を使わず読み取り権限だけで次を実行します。公開と署名はしません。
 
 | チェック名 | 内容 |
@@ -79,7 +87,7 @@ cargo test --locked -p ruvo-cli --bin ruvo connect_to_avd -- --ignored
 
 外部 Action は公式リポジトリのリリースタグが指す 40 桁のコミット SHA に固定します。更新時はリリースの内容と現行 SHA からの差分を確認し、同じ Action を使う全箇所で SHA と版のコメントを一緒に変更します。
 
-手動でだけ動くため、必須チェックには指定しません。端末、ブラウザ、ストアが必要な検査は
+手動の検査は必須チェックに指定しません。端末、ブラウザ、ストアが必要な検査は
 含みません (`scripts/verify.sh` の末尾を参照)。
 
 ## 変更を提出する前に
