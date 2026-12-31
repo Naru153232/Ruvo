@@ -518,8 +518,21 @@ pub fn update(root: &Path, source: &Path) -> Result<()> {
 	let changed = crate::updates::changes(&before, &crate::updates::installed(&root));
 	let types_changed = legacy && fs::read(&marker).ok() != types_before;
 
+	// 手元の SDK を置いたときは、`ruvo` の行に開発版の番号を付ける。
+	let development = if crate::deps::is_clone(source) {
+		env!("RUVO_VERSION_TEXT")
+			.strip_prefix(env!("CARGO_PKG_VERSION"))
+			.unwrap_or_default()
+	} else {
+		""
+	};
+
 	for line in &changed {
-		println!("{line}");
+		if line.starts_with("ruvo ") && line.ends_with(env!("CARGO_PKG_VERSION")) {
+			println!("{line}{development}");
+		} else {
+			println!("{line}");
+		}
 	}
 
 	if types_changed {
