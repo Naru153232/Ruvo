@@ -14,6 +14,18 @@ use crate::fonts::WantedFace;
 use crate::svg;
 use crate::tree::{ImageOwner, ImageState};
 
+/// 取得時と展開時で同じ表示名を使う。問い合わせ、フラグメント、一時画像の名前は出さない。
+pub(crate) fn image_error(source: &str, reason: &str) -> String {
+	if source.starts_with("blob:") || source.starts_with("ruvo-photo:") {
+		return "Cannot load the temporary image".to_owned();
+	}
+
+	let source = source.strip_prefix(ASSET_PREFIX).unwrap_or(source);
+	let shown = source.split(['?', '#']).next().unwrap_or_default();
+
+	format!("Cannot load the image: {shown}: {reason}")
+}
+
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 届いたファイルを反映する。中身が変わった画像は読み直す。
 	pub(crate) fn apply_assets(&mut self, assets: Vec<Asset>, removed: &[String], full: bool) {
@@ -263,7 +275,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			Some(_) => "This format is not supported",
 			None => "The file has not arrived",
 		};
-		let message = format!("Cannot load the image: {asset}: {problem}");
+		let message = image_error(asset, problem);
 
 		self.image_result(id, None);
 
@@ -292,7 +304,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let image = match result {
 			Ok(image) => Rc::new(image),
 			Err(error) => {
-				let message = format!("Cannot load the image: {asset}: {error}");
+				let message = image_error(asset, &error);
 
 				self.image_result(id, None);
 				self.log(LogLevel::Error, &message);
@@ -332,6 +344,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		id: u64,
 		result: Result<ruvo_platform::Size, String>,
 	) -> bool {
+		self.remote_images.decoded(id, result.is_ok());
+
 		let Some((node, image)) = self.image_mut(id) else {
 			self.platform.release_image(id);
 			return true;
@@ -364,14 +378,16 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				}
 			}
 			Err(error) => {
-				// 一時画像の名前やブラウザの URL が失敗理由に入っていても出力しない。
-				let message = if image.source.starts_with("blob:")
-					|| image.source.starts_with("ruvo-photo:")
+				// ホストの失敗理由に取得時の URL が含まれることがある。
+				let reason = if image.source.contains(['?', '#'])
+					|| image.source.starts_with("https://")
+					|| image.source.starts_with("http://")
 				{
-					"Cannot load the temporary image".to_owned()
+					"Cannot decode"
 				} else {
-					format!("Cannot load the image: {}: {error}", image.source)
+					&error
 				};
+				let message = image_error(&image.source, reason);
 
 				self.log(LogLevel::Error, &message);
 				self.image_result(id, None);
