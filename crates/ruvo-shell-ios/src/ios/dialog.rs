@@ -12,18 +12,18 @@ use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSArray, NSDate, NSObjectProtocol, NSString, NSTimeZone};
 use objc2_ui_kit::{
-	UIAction, UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle,
-	UIBarButtonItem, UIButton, UIColor, UIContextMenuConfiguration,
-	UIContextMenuConfigurationElementOrder, UIContextMenuInteraction,
-	UIContextMenuInteractionAnimating, UIDatePicker, UIDatePickerMode, UIDatePickerStyle, UIMenu,
-	UIMenuElement, UIMenuElementAttributes, UIMenuElementState, UIModalPresentationStyle,
-	UINavigationController, UIPopoverArrowDirection, UISheetPresentationControllerDetent,
-	UITextField, UITraitEnvironment, UIUserInterfaceIdiom, UIViewAutoresizing, UIViewController,
+	UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIBarButtonItem,
+	UIButton, UIColor, UIContextMenuConfiguration, UIContextMenuConfigurationElementOrder,
+	UIContextMenuInteraction, UIContextMenuInteractionAnimating, UIDatePicker, UIDatePickerMode,
+	UIDatePickerStyle, UIModalPresentationStyle, UINavigationController, UIPopoverArrowDirection,
+	UISheetPresentationControllerDetent, UITextField, UITraitEnvironment, UIUserInterfaceIdiom,
+	UIViewAutoresizing, UIViewController,
 };
 use ruvo_platform::{DialogAnswer, DialogKind, DialogRequest, DialogRole, DialogSupport};
 
 use super::color_dialog::ColorScreen;
 use super::controller::RootController;
+use super::menu;
 
 /// 開いている表示。
 enum Shown {
@@ -282,7 +282,7 @@ impl RootController {
 			let controller = Weak::from_retained(&self.retain());
 			let shown = Weak::from_retained(&screen);
 			let source = picker.clone();
-			let chosen = RcBlock::new(move |_: NonNull<UIAction>| {
+			let action = menu::action(mtm, &button.label, move || {
 				let seconds = source.date().timeIntervalSince1970() as i64;
 
 				if let Some(screen) = shown.load() {
@@ -299,16 +299,6 @@ impl RootController {
 					);
 				}
 			});
-			// SAFETY: block は UIKit がコピーして持ち、メインスレッドで呼ぶ。引数の型は宣言に合わせた。
-			let action = unsafe {
-				UIAction::actionWithTitle_image_identifier_handler(
-					&NSString::from_str(&button.label),
-					None,
-					None,
-					RcBlock::as_ptr(&chosen),
-					mtm,
-				)
-			};
 			let button_item =
 				UIBarButtonItem::initWithPrimaryAction(UIBarButtonItem::alloc(mtm), Some(&action));
 
@@ -369,46 +359,20 @@ impl RootController {
 		let mtm = self.mtm();
 		let id = request.id;
 		let [x, y] = request.at.unwrap_or_default();
-		let mut items: Vec<Retained<UIMenuElement>> = Vec::new();
-
-		for (index, button) in request.buttons.iter().enumerate() {
-			let controller = Weak::from_retained(&self.retain());
-			let chosen = RcBlock::new(move |_: NonNull<UIAction>| {
-				if let Some(controller) = controller.load() {
-					controller.finish_dialog(
-						id,
-						DialogAnswer {
-							button: Some(index),
-							text: String::new(),
-						},
-					);
-				}
-			});
-			// SAFETY: block は UIKit がコピーして持ち、メインスレッドで呼ぶ。引数の型は宣言に合わせた。
-			let action = unsafe {
-				UIAction::actionWithTitle_image_identifier_handler(
-					&NSString::from_str(&button.label),
-					None,
-					None,
-					RcBlock::as_ptr(&chosen),
-					mtm,
-				)
-			};
-			let mut attributes = UIMenuElementAttributes::empty();
-
-			attributes.set(UIMenuElementAttributes::Disabled, button.disabled);
-			attributes.set(
-				UIMenuElementAttributes::Destructive,
-				button.role == DialogRole::Destructive,
-			);
-			action.setAttributes(attributes);
-
-			if button.checked {
-				action.setState(UIMenuElementState::On);
-			}
-
-			items.push(action.into_super());
-		}
+		let menu = menu::build(
+			self,
+			&request.title,
+			&request.buttons,
+			move |controller, index| {
+				controller.finish_dialog(
+					id,
+					DialogAnswer {
+						button: Some(index),
+						text: String::new(),
+					},
+				);
+			},
+		);
 
 		let button = MenuButton::alloc(mtm).set_ivars(Target {
 			controller: Weak::from_retained(&self.retain()),
@@ -424,11 +388,7 @@ impl RootController {
 		let button: Retained<MenuButton> =
 			unsafe { msg_send![super(button), initWithFrame: frame] };
 
-		button.setMenu(Some(&UIMenu::menuWithTitle_children(
-			&NSString::from_str(&request.title),
-			&NSArray::from_retained_slice(&items),
-			mtm,
-		)));
+		button.setMenu(Some(&menu));
 		button.setShowsMenuAsPrimaryAction(true);
 		button.setPreferredMenuElementOrder(UIContextMenuConfigurationElementOrder::Fixed);
 		self.text_view().addSubview(&button);

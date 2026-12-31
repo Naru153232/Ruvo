@@ -24,6 +24,7 @@ mod host;
 mod indirect;
 mod input_traits;
 mod keyboard;
+mod menu;
 mod moving;
 mod overlay;
 #[cfg(feature = "picker")]
