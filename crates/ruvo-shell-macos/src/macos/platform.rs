@@ -25,8 +25,6 @@ use objc2_foundation::NSString;
 #[cfg(feature = "development")]
 use ruvo_dev_client::DevLink;
 use ruvo_platform::{Cursor, ImageId, OverscrollStyle, Platform, ScrollStyle, TextInput, Time};
-#[cfg(feature = "camera")]
-use ruvo_render_cpu::DecodedImage as Picture;
 use ruvo_render_cpu::ImageBatch;
 
 use super::picture::decode;
@@ -61,10 +59,7 @@ pub struct Requests {
 	pub overlays: Option<OverlayList>,
 	/// 撮影の依頼を、Engine が返るまで保留する。
 	#[cfg(feature = "camera")]
-	pub capture: Option<u64>,
-	/// 受け取りを中止した撮影。
-	#[cfg(feature = "camera")]
-	pub capture_cancelled: Option<u64>,
+	pub capture: ruvo_platform::PendingCapture,
 	/// 開く警告、操作の一覧、メニュー。続けて届くので、すべて残す。
 	pub dialogs: Vec<ruvo_platform::DialogRequest>,
 	/// 答えを待たずに閉じる表示の番号。
@@ -153,24 +148,8 @@ impl Platform for MacPlatform {
 		"macos"
 	}
 
-	/// ウィジェットを持つ同梱版で、OS も対応するか。
 	#[cfg(feature = "widgets")]
-	fn supports_widgets(&self) -> bool {
-		self.widgets.is_some()
-	}
-
-	/// 表示データを保存して、描き直しを頼む。Engine を呼び返さないので、その場で終える。
-	#[cfg(feature = "widgets")]
-	fn update_widget(
-		&mut self,
-		name: &str,
-		content: &str,
-	) -> Result<(), ruvo_platform::DeviceError> {
-		self.widgets
-			.as_ref()
-			.ok_or(ruvo_platform::DeviceError::Unavailable)?
-			.update(name, content)
-	}
+	ruvo_widgets_apple::platform_widgets!(widgets);
 
 	/// 端より先へ動かせるようにし、動かしている間だけスクロールバーを出す。
 	fn scroll_style(&self) -> ScrollStyle {
@@ -219,57 +198,11 @@ impl Platform for MacPlatform {
 		Some(text.to_string())
 	}
 
-	/// 通知センターを利用できるバンドルかを調べる。許可確認は行わない。
 	#[cfg(feature = "notifications")]
-	fn supports_notifications(&self) -> bool {
-		ruvo_notifications_apple::available()
-	}
+	ruvo_notifications_apple::platform_notifications!(requests);
 
-	/// OS からの再入を避けるため、ほかの画面操作と同じように一度預かる。
-	#[cfg(feature = "notifications")]
-	fn start_notification(
-		&mut self,
-		request: ruvo_platform::NotificationRequest,
-	) -> Result<(), ruvo_platform::DeviceError> {
-		self.requests.borrow_mut().notification = Some(request);
-		Ok(())
-	}
-
-	/// OS に届く前の中止。処理開始後も所有者の消滅を確認する。
-	#[cfg(feature = "notifications")]
-	fn cancel_notification(&mut self, token: u64) {
-		self.requests
-			.borrow_mut()
-			.notification
-			.take_if(|request| request.token == token);
-	}
-
-	/// 組み込んだ再生機能を返す。背面のウィンドウでも再生を続ける。
 	#[cfg(feature = "media")]
-	fn media_support(&self) -> ruvo_platform::MediaSupport {
-		ruvo_platform::MediaSupport {
-			audio: cfg!(feature = "audio"),
-			video: cfg!(feature = "video"),
-			background: true,
-		}
-	}
-
-	/// 準備を始める。AVPlayer は Engine を呼び返さないので、処理の途中でも扱える。
-	#[cfg(feature = "media")]
-	fn open_media(
-		&mut self,
-		id: u64,
-		_kind: ruvo_platform::MediaKind,
-		source: ruvo_platform::MediaSource,
-	) -> Result<(), ruvo_platform::DeviceError> {
-		self.media.open(id, source)
-	}
-
-	/// 開いた再生に指示する。
-	#[cfg(feature = "media")]
-	fn control_media(&mut self, id: u64, command: ruvo_platform::MediaCommand) {
-		self.media.control(id, command);
-	}
+	ruvo_media_apple::platform_media!(media, background = true);
 
 	/// OS の警告、操作の一覧、メニューのうち、使える種類を返す。
 	fn dialog_support(&self) -> ruvo_platform::DialogSupport {
@@ -327,25 +260,8 @@ impl Platform for MacPlatform {
 		support
 	}
 
-	/// ほかの依頼と同じように一度預かり、Engine の処理が終わってから始める。
 	#[cfg(feature = "services")]
-	fn start_service(
-		&mut self,
-		token: u64,
-		request: ruvo_platform::ServiceRequest,
-	) -> Result<(), ruvo_platform::DeviceError> {
-		self.requests.borrow_mut().services.push(token, request);
-		Ok(())
-	}
-
-	/// 預かったままの依頼を捨て、始めた処理も止める。
-	#[cfg(feature = "services")]
-	fn cancel_service(&mut self, token: u64) {
-		self.requests.borrow_mut().services.cancel(token);
-
-		#[cfg(feature = "native")]
-		ruvo_native_apple::cancel(token);
-	}
+	ruvo_services_apple::platform_services!(requests);
 
 	/// カメラと利用目的の文があるかを返す。許可は求めない。
 	#[cfg(feature = "camera")]
@@ -356,35 +272,20 @@ impl Platform for MacPlatform {
 	/// 撮影画面は Engine の処理が終わってから開く。
 	#[cfg(feature = "camera")]
 	fn start_capture(&mut self, token: u64) -> Result<(), ruvo_platform::DeviceError> {
-		self.requests.borrow_mut().capture = Some(token);
+		self.requests.borrow_mut().capture.start(token);
 		Ok(())
 	}
 
 	/// まだ開いていなければ依頼を取り下げ、許可待ちの撮影も止める。
 	#[cfg(feature = "camera")]
 	fn cancel_capture(&mut self, token: u64) {
-		let mut requests = self.requests.borrow_mut();
-
-		if requests.capture.take_if(|item| *item == token).is_none() {
-			requests.capture_cancelled = Some(token);
-		}
+		self.requests.borrow_mut().capture.cancel(token);
 	}
 
 	/// 撮影した一枚を、同梱画像と同じ経路で描画側へ渡す。
 	#[cfg(feature = "camera")]
 	fn load_camera_image(&mut self, id: ImageId, frame: &ruvo_platform::CameraFrame) {
-		let size = ruvo_platform::Size {
-			width: frame.width().into(),
-			height: frame.height().into(),
-		};
-		let picture = Picture {
-			width: frame.width(),
-			height: frame.height(),
-			pixels: frame.pixels().to_vec(),
-			natural: size,
-		};
-
-		self.requests.borrow_mut().images.push(id, Ok(picture));
+		self.requests.borrow_mut().images.push(id, Ok(frame.into()));
 	}
 
 	/// キーボード操作と SDK の両方から標準の書き込みを使う。

@@ -17,8 +17,6 @@ use ruvo_platform::{
 use ruvo_render_cpu::ImageBatch;
 
 use crate::control;
-#[cfg(feature = "camera")]
-use crate::services::Image;
 use crate::services::Services;
 
 /// Engine が処理中に出した依頼。同じ種類の依頼は最後のものだけを残す。
@@ -369,17 +367,7 @@ impl Platform for AndroidPlatform {
 	/// 画像の所有者は通常の描画処理。元のプレビューを解放した後も表示中の画素は保持する。
 	#[cfg(feature = "camera")]
 	fn load_camera_image(&mut self, id: ImageId, frame: &ruvo_platform::CameraFrame) {
-		let image = Image {
-			width: frame.width(),
-			height: frame.height(),
-			pixels: frame.pixels().to_vec(),
-			natural: ruvo_platform::Size {
-				width: frame.width().into(),
-				height: frame.height().into(),
-			},
-		};
-
-		self.requests.borrow_mut().images.push(id, Ok(image));
+		self.requests.borrow_mut().images.push(id, Ok(frame.into()));
 	}
 
 	/// OS が通知に対応しているかを返す。許可状態は別途取得する。

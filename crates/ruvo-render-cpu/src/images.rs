@@ -17,6 +17,21 @@ pub struct DecodedImage {
 	pub natural: Size,
 }
 
+impl From<&ruvo_platform::CameraFrame> for DecodedImage {
+	/// 撮影用のプレビューを閉じた後も、描画中の画像は画素を保持する。
+	fn from(frame: &ruvo_platform::CameraFrame) -> Self {
+		Self {
+			width: frame.width(),
+			height: frame.height(),
+			pixels: frame.pixels().to_vec(),
+			natural: Size {
+				width: frame.width().into(),
+				height: frame.height().into(),
+			},
+		}
+	}
+}
+
 /// 別の要素と共有する場合も、結果の通知は依頼順に 1 件ずつ行う。
 enum Load {
 	Ready(Result<DecodedImage, String>),
@@ -127,6 +142,19 @@ impl ImageBatch {
 mod tests {
 	use super::*;
 	use std::sync::Arc;
+
+	/// 撮影画像の解放後も行順と寸法を保つ。
+	#[test]
+	fn keeps_frame_pixels_after_capture() {
+		let pixels = vec![127, 0, 0, 255, 0, 127, 0, 255];
+		let frame = ruvo_platform::CameraFrame::new(1, 2, pixels.clone()).unwrap();
+		let image = DecodedImage::from(&frame);
+
+		drop(frame);
+		assert_eq!((image.width, image.height), (1, 2));
+		assert_eq!((image.natural.width, image.natural.height), (1.0, 2.0));
+		assert_eq!(image.pixels, pixels);
+	}
 
 	/// 1 画素の画像を作る。配置用の大きさは画素と区別できる値にする。
 	fn picture(color: u8) -> DecodedImage {
