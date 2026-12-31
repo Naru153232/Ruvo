@@ -5,7 +5,8 @@ use std::io;
 use std::thread::{Builder, JoinHandle};
 
 use rquickjs::context::EvalOptions;
-use rquickjs::{CatchResultExt, CaughtError, Context, Ctx, Function, Object, Runtime};
+use rquickjs::function::This;
+use rquickjs::{CatchResultExt, CaughtError, Context, Ctx, Function, Object, Runtime, Value};
 use ruvo_platform::{JsEngine, ScriptError};
 
 /// 1つのアプリを動かすJSの実行環境。
@@ -106,12 +107,16 @@ impl JsEngine for QuickJsEngine {
 	}
 }
 
-/// 土台の関数を探して呼ぶ。
+/// メソッドとして呼ぶ。文字列以外を暗黙に文字列へ変換しない。
 fn call_host(ctx: &Ctx<'_>, function: &str, argument: &str) -> rquickjs::Result<String> {
 	let host: Object = ctx.globals().get("__ruvoHost")?;
 	let function: Function = host.get(function)?;
+	let value: Value = function.call((This(host), argument))?;
 
-	function.call((argument,))
+	match value.as_string() {
+		Some(text) => text.to_string(),
+		None => Ok(String::new()),
+	}
 }
 
 /// JSの外で起きた失敗をエラーにする。

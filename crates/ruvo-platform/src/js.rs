@@ -15,6 +15,7 @@ pub trait JsEngine {
 	fn eval(&mut self, name: &str, source: &str) -> Result<(), ScriptError>;
 
 	/// `globalThis.__ruvoHost[function](argument)` を呼び、返された文字列を受け取る。
+	/// `this` は `__ruvoHost` とし、文字列以外の戻り値は空文字列にする。例外はエラーを返す。
 	///
 	/// Promiseの処理を同期で進められるエンジンは、戻る前にすべて進める。
 	/// 進められないブラウザは、`globalThis.__ruvoWake` に関数を入れておく。Engineの外で
