@@ -4,7 +4,7 @@
  * Rust がなければ、許可を得てから導入する。`--yes` を付けると確認を省く。
  */
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -77,8 +77,33 @@ async function ensureRust(): Promise<void> {
 	run(command, "https://rustup.rs から手動で導入してください。");
 }
 
+/** 次の開発版の名前。入れるたびに番号を増やす。CLI の `upgrade` と同じ形にする。 */
+function devVersion(): string {
+	const home = process.env.RUVO_HOME || join(homedir(), ".ruvo");
+	const file = join(home, "dev-build");
+	let number = 1;
+
+	try {
+		number += Number.parseInt(readFileSync(file, "utf8"), 10) || 0;
+	} catch {
+		// 初めて入れるときはファイルがない。
+	}
+
+	try {
+		mkdirSync(home, { recursive: true });
+		writeFileSync(file, String(number));
+	} catch {
+		// 番号を残せなくても、導入は続ける。
+	}
+
+	const commit = spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8" });
+
+	return commit.status === 0 ? `dev.${number} ${commit.stdout.trim()}` : `dev.${number}`;
+}
+
 await ensureRust();
 run("npm ci --prefix packages/ruvo", "Node.js と npm を確認してください。");
+process.env.RUVO_DEV_VERSION = devVersion();
 run(
 	"cargo install --locked --path crates/ruvo-cli",
 	"Rust がない場合は https://rustup.rs から導入し、端末を開き直してください。",

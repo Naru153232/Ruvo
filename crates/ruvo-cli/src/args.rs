@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 /// コマンドライン全体。
 #[derive(Parser)]
-#[command(name = "ruvo", version, about = "Ruvo development tools")]
+#[command(name = "ruvo", version = env!("RUVO_VERSION_TEXT"), about = "Ruvo development tools")]
 pub struct Cli {
 	#[command(subcommand)]
 	pub command: Command,

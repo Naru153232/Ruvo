@@ -10,7 +10,7 @@
 | `ruvo init my-app` | フォルダーを作り、Hello Ruvo のアプリ(TSX、CSS、SDK 型、厳格な tsconfig、package.json)を置く。名前を省くと今いるフォルダーで初期化する。既存のソースやプロジェクト設定との衝突時は中止する |
 | `ruvo upgrade` | CLI 本体を最新の版にする。npm、bun、pnpm、yarn のうち入れた方法で更新し、クローンから入れた場合は `git pull` と `cargo install` をする。PATH に別の `ruvo` があれば1つにまとめる |
 | `ruvo update` | CLI 本体に新しい版があれば先に更新し（クローンから入れた場合は `git pull` と `cargo install`。Windows は `ruvo upgrade` の手順）、アプリの npm の依存を package.json の版の範囲内で更新し、`ruvo`（以前のプロジェクトでは `types/ruvo`）をこの CLI の版にして以後も CLI の版に合わせる。版が変わったパッケージだけを `名前 旧 → 新` で表示し、なければ 1 行で知らせる。版を固定した依存とアプリの実装は変更しない |
-| `ruvo version` | 実行中のバージョンを表示する |
+| `ruvo version` | 実行中のバージョンを表示する。クローンから入れた場合は `0.1.0 (dev.3 1a2b3c4)` のように、入れるたびに増える開発版の番号とコミットを付ける（npm 版は版だけ） |
 | `ruvo doctor web --json` | ツール、SDK、Rust ターゲット等の検査結果を表示する |
 | `ruvo devices ios --json` | 端末名と識別子を列挙する。android では AVD 名、引数なしでは両方を調べる |
 | `ruvo setup macos web` | 開発ホストをコンパイルしてキャッシュする |
