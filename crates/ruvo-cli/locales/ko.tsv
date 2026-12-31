@@ -600,7 +600,7 @@ The value of {} must be one line of at most 8 KiB	{}의 값은 8 KiB 이하의 �
 Restart ruvo dev to reload .env	.env를 다시 읽으려면 ruvo dev를 다시 시작하세요
 Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	이 CLI에 맞는 SDK인 ruvo {}을(를) 설치할 수 없습니다. 네트워크를 확인하고 다시 시도하거나 npm install -g @ruvodev/cli@latest로 게시된 CLI를 설치하세요
 The SDK in the Ruvo source is not version {}	Ruvo 소스의 SDK 버전이 {}이(가) 아닙니다
-Updated ruvo to SDK {}	ruvo를 SDK {}(으)로 업데이트했습니다
+No packages were updated	업데이트된 패키지가 없습니다
 {} is not valid JSON	{}이(가) 올바른 JSON이 아닙니다
 Could not update the lock file: {}	잠금 파일을 업데이트할 수 없습니다: {}
 Cannot read package.json	package.json을 읽을 수 없습니다

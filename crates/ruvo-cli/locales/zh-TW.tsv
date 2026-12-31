@@ -600,7 +600,7 @@ The value of {} must be one line of at most 8 KiB	{} 的值必須是不超過 8 
 Restart ruvo dev to reload .env	請重新啟動 ruvo dev 以重新讀取 .env
 Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	無法安裝與此 CLI 相符的 SDK：ruvo {}。請檢查網路後重試，或用 npm install -g @ruvodev/cli@latest 安裝已發布的 CLI
 The SDK in the Ruvo source is not version {}	Ruvo 原始碼中的 SDK 版本不是 {}
-Updated ruvo to SDK {}	已將 ruvo 更新為 SDK {}
+No packages were updated	沒有更新任何套件
 {} is not valid JSON	{} 不是有效的 JSON
 Could not update the lock file: {}	無法更新鎖定檔：{}
 Cannot read package.json	無法讀取 package.json

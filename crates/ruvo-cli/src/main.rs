@@ -36,6 +36,7 @@ mod store;
 mod styles;
 mod symbols;
 mod typecheck;
+mod updates;
 mod upgrade;
 mod verification;
 mod watch;

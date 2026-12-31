@@ -600,7 +600,7 @@ The value of {} must be one line of at most 8 KiB	O valor de {} deve ser uma ún
 Restart ruvo dev to reload .env	Reinicie o ruvo dev para reler o .env
 Could not install ruvo {}, the SDK that matches this CLI. Check the network and try again, or install a published CLI with npm install -g @ruvodev/cli@latest	Não foi possível instalar ruvo {}, o SDK correspondente a esta CLI. Verifique a rede e tente novamente, ou instale uma CLI publicada com npm install -g @ruvodev/cli@latest
 The SDK in the Ruvo source is not version {}	O SDK no código-fonte do Ruvo não é a versão {}
-Updated ruvo to SDK {}	ruvo atualizado para o SDK {}
+No packages were updated	Nenhum pacote foi atualizado
 {} is not valid JSON	{} não é um JSON válido
 Could not update the lock file: {}	Não foi possível atualizar o arquivo de lock: {}
 Cannot read package.json	Não foi possível ler package.json

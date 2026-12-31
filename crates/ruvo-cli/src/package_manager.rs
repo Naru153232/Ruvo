@@ -5,10 +5,11 @@
 
 use std::env;
 use std::fs::{self, OpenOptions};
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
@@ -27,6 +28,14 @@ const LOCKS: [(&str, &str); 5] = [
 
 /// 利用者がコマンドで指定した道具。
 static CHOSEN: OnceLock<String> = OnceLock::new();
+
+/// 道具の表示を、失敗したときだけ出すか。
+static QUIET: AtomicBool = AtomicBool::new(false);
+
+/// 以後の実行では、成功した道具の表示を出さない。
+pub fn silence() {
+	QUIET.store(true, Ordering::Relaxed);
+}
 
 /// コマンドの指定を覚える。
 pub fn choose(name: String) {
@@ -169,17 +178,29 @@ pub fn run_with(root: &Path, name: &str, args: &[&str], envs: &[(&str, &str)]) -
 		command.env("YARN_NPM_PREAPPROVED_PACKAGES", "@ruvodev/*");
 	}
 
-	let status = command
-		.envs(envs.iter().copied())
-		.args(args)
-		.current_dir(root)
-		.stdout(Stdio::from(io::stderr()))
-		.status()
-		.with_context(|| {
-			format!(
-				"Cannot start {name}. Install it, or choose another tool with --package-manager"
-			)
-		})?;
+	command.envs(envs.iter().copied()).args(args).current_dir(root);
+
+	let cannot_start =
+		|| format!("Cannot start {name}. Install it, or choose another tool with --package-manager");
+	let status = if QUIET.load(Ordering::Relaxed) {
+		// 表示をためるので、道具が入力を待たないように入力は渡さない。
+		let output = command
+			.stdin(Stdio::null())
+			.output()
+			.with_context(cannot_start)?;
+
+		if !output.status.success() {
+			let _ = io::stderr().write_all(&output.stdout);
+			let _ = io::stderr().write_all(&output.stderr);
+		}
+
+		output.status
+	} else {
+		command
+			.stdout(Stdio::from(io::stderr()))
+			.status()
+			.with_context(cannot_start)?
+	};
 
 	ensure!(status.success(), "{name} failed. Check the messages above");
 	Ok(())

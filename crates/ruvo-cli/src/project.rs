@@ -478,7 +478,7 @@ fn depends_on_package(root: &Path) -> bool {
 		.is_some_and(|package| package["dependencies"]["ruvo"].is_string())
 }
 
-/// アプリの SDK を新しくする。アプリの実装には触れない。
+/// アプリの依存と SDK を新しくし、変わったものだけを表示する。アプリの実装には触れない。
 pub fn update(root: &Path, source: &Path) -> Result<()> {
 	let root = root.canonicalize()?;
 
@@ -488,18 +488,48 @@ pub fn update(root: &Path, source: &Path) -> Result<()> {
 	);
 
 	// types/ruvo を持つ以前のプロジェクトは、同じ場所を更新する。
-	if root.join("types/.ruvo.ruvo-sha256").is_file() {
-		write_sdk(&root, LEGACY_DIR)?;
-		println!("Updated types/ruvo to SDK {}", env!("CARGO_PKG_VERSION"));
-		return Ok(());
-	}
+	let marker = root.join("types/.ruvo.ruvo-sha256");
+	let legacy = marker.is_file();
 
 	ensure!(
-		depends_on_package(&root),
+		legacy || depends_on_package(&root),
 		"package.json does not depend on ruvo. Point to a project created with ruvo init"
 	);
-	crate::deps::upgrade_sdk(&root, source)?;
-	println!("Updated ruvo to SDK {}", env!("CARGO_PKG_VERSION"));
+
+	// パッケージ管理の道具の表示は、失敗したときだけ出す。
+	crate::package_manager::silence();
+
+	let _ = crate::pnp::link(&root);
+	let before = crate::updates::installed(&root);
+	let types_before = fs::read(&marker).ok();
+
+	// 依存の更新に失敗しても SDK は更新し、失敗は最後に返す。
+	let packages = crate::updates::update_all(&root);
+
+	if legacy {
+		write_sdk(&root, LEGACY_DIR)?;
+		crate::pnp::link(&root)?;
+	} else {
+		crate::deps::upgrade_sdk(&root, source)?;
+	}
+
+	let changed = crate::updates::changes(&before, &crate::updates::installed(&root));
+	let types_changed = legacy && fs::read(&marker).ok() != types_before;
+
+	for line in &changed {
+		println!("{line}");
+	}
+
+	if types_changed {
+		println!("Updated types/ruvo to SDK {}", env!("CARGO_PKG_VERSION"));
+	}
+
+	packages?;
+
+	if changed.is_empty() && !types_changed {
+		println!("No packages were updated");
+	}
+
 	Ok(())
 }
 
