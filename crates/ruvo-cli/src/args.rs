@@ -207,7 +207,7 @@ impl Command {
 	pub fn consolidates(&self) -> bool {
 		match self {
 			Command::Dev { frozen, .. } => !frozen,
-			Command::Setup { .. } => true,
+			Command::Setup { .. } | Command::Update { .. } => true,
 			Command::Test(test) => !test.json,
 			Command::Build { json, .. }
 			| Command::Check { json, .. }
