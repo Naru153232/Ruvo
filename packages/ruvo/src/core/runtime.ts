@@ -168,6 +168,8 @@ export type Runtime = {
 	tree: Instance | null;
 	/** ルートの部品が要素一つを返さない間、全体を囲む要素の番号。 */
 	wrapper?: number | null;
+	/** 最後に番号で探した要素。スクロール中に毎回ツリー全体をたどらない。 */
+	found?: Extract<Instance, { kind: "host" }> | null;
 	/** コンポーネントの外側で読んだ状態を受け持つ範囲。 */
 	scope: Scope;
 	dirty: boolean;

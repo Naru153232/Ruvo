@@ -56,6 +56,9 @@ fn permit_http(overlays: &mut [ruvo_platform::Overlay]) {
 	}
 }
 
+/// スクロールがこのミリ秒だけ止まったら、読み上げ情報を作り直す。
+const SEMANTICS_QUIET: Time = 150.0;
+
 /// アプリ1つ分のEngine。1つのスレッドだけで使う。
 pub struct Engine<P, J, T> {
 	pub(crate) platform: P,
@@ -91,6 +94,8 @@ pub struct Engine<P, J, T> {
 	pub(crate) dirty: bool,
 	/// 前に [`Self::take_scrolled`] を呼んでから、要素をスクロールしたか。
 	pub(crate) scrolled: bool,
+	/// スクロール中で後回しにした読み上げ情報を、作り直す時刻。
+	semantics_at: Option<Time>,
 	/// ホストの標準のスクロールに任せている要素。
 	pub(crate) native: Option<NodeId>,
 	background: bool,
@@ -228,6 +233,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			image_results: Default::default(),
 			dirty: true,
 			scrolled: false,
+			semantics_at: None,
 			native: None,
 			background: false,
 			js_wake: None,
@@ -422,6 +428,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		self.input_wake(now);
+
+		// スクロールが止まった。もう1回描いて、ホストに読み上げ情報を作り直させる。
+		if !self.background && self.semantics_at.is_some_and(|at| at <= now) {
+			self.semantics_at = None;
+			self.dirty = true;
+		}
+
 		self.collect_and_report(false);
 	}
 
@@ -657,7 +670,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		self.storage_wake = crate::storage::next_wake(&mut self.platform, self.storage_wake);
 		let storage_wake = self.storage_wake.filter(|_| !self.background);
-		let wakes = [js_wake, self.input.next_wake(), storage_wake];
+		let semantics_wake = self.semantics_at.filter(|_| !self.background);
+		let wakes = [js_wake, self.input.next_wake(), storage_wake, semantics_wake];
 		let wake = wakes.into_iter().flatten().reduce(f64::min);
 
 		if wake != self.requested_wake {
@@ -684,6 +698,19 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 入力欄の中の移動は数えない。ホストは、位置だけが変わる間の重い処理を後に回せる。
 	pub fn take_scrolled(&mut self) -> bool {
 		std::mem::take(&mut self.scrolled)
+	}
+
+	/// 描いた直後にホストが呼ぶ。スクロール中なら真を返し、読み上げ情報の作り直しを
+	/// 止まった後まで後回しにする。全要素を毎フレーム調べ直すと、スクロールが重くなる。
+	pub fn defer_semantics(&mut self) -> bool {
+		if !self.take_scrolled() {
+			self.semantics_at = None;
+			return false;
+		}
+
+		self.semantics_at = Some(self.platform.now() + SEMANTICS_QUIET);
+		self.settle();
+		true
 	}
 
 	/// 見た目に変化がなくても、次の画面を描き直す。

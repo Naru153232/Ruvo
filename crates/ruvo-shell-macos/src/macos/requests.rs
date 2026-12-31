@@ -256,7 +256,14 @@ impl HostView {
 			}
 
 			*ivars.image.borrow_mut() = Some(image);
-			self.sync_accessibility();
+
+			// スクロール中は読み上げ情報を作り直さない。
+			let defer = (ivars.host.borrow_mut().as_mut())
+				.is_some_and(|host| host.engine.defer_semantics());
+
+			if !defer {
+				self.sync_accessibility();
+			}
 		}
 	}
 
