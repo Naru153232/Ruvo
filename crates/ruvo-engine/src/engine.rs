@@ -70,6 +70,8 @@ pub struct Engine<P, J, T> {
 	pub(crate) styles: StyleSet,
 	/// 評価に失敗した更新の CSS。次の差分に載らない場合も、修正成功時に反映する。
 	pending_styles: updates::PendingStyles,
+	/// CSS と一緒に反映する素材の差分。失敗した更新では表示中のものを解放しない。
+	pending_assets: updates::PendingAssets,
 	scripts: Scripts,
 	scene: Scene,
 	/// ホストに渡してある、描画面の上に重ねる表示。
@@ -222,6 +224,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			tree: Tree::default(),
 			styles: StyleSet::default(),
 			pending_styles: updates::PendingStyles::default(),
+			pending_assets: updates::PendingAssets::default(),
 			scripts: Scripts::default(),
 			scene: Scene::default(),
 			overlays: Vec::new(),

@@ -5,6 +5,21 @@
 function moduleScopes(guard) {
 	const global = globalThis;
 	let current = null;
+	let evaluating = null;
+
+	/** 今回初めて実行したモジュールだけを記録し、評価に失敗したときに呼び出し側へ返す。 */
+	function evaluate(work) {
+		const parent = evaluating;
+		const started = new Set();
+
+		evaluating = started;
+
+		try {
+			return guard(work) ? null : started;
+		} finally {
+			evaluating = parent;
+		}
+	}
 
 	/** モジュール直下から登録した購読を、評価失敗時と差し替え時に解除する。 */
 	global.__ruvo.onDispose = (dispose) => {
@@ -74,6 +89,7 @@ function moduleScopes(guard) {
 		function run(...args) {
 			const parent = current;
 
+			evaluating?.add(scope);
 			current = { cleanups, keys };
 
 			try {
@@ -112,8 +128,10 @@ function moduleScopes(guard) {
 			cleanups.clear();
 		}
 
-		return { run, factory, dispose, keys, exports: null, deps: new Set() };
+		const scope = { run, factory, dispose, keys, exports: null, deps: new Set() };
+
+		return scope;
 	}
 
-	return record;
+	return { makeRecord: record, evaluate };
 }

@@ -141,3 +141,42 @@ fn font_updates_follow_the_last_successful_file() {
 	assert_eq!(calls.borrow().added.len(), 3);
 	assert_eq!(calls.borrow().released, calls.borrow().added);
 }
+
+/// 失敗した更新では元のフォントを保ち、成功時に保留中の最後の版と削除を反映する。
+#[test]
+fn font_registration_and_removal_wait_for_successful_code() {
+	for full in [true, false] {
+		let calls = Rc::new(RefCell::new(Calls::default()));
+		let mut engine = Engine::new(
+			TestPlatform(Default::default(), None),
+			QuickJsEngine::new().unwrap(),
+			Text(calls.clone()),
+			Viewport::new(400.0, 300.0, 1.0),
+		)
+		.unwrap();
+		let mut first = update(&[("old.ttf", b"old")], true);
+
+		first.modules.push(module("app.ts", "const old = true;"));
+		engine.apply_update(first);
+		let mut failed = update(
+			&[("temporary.ttf", b"temporary"), ("new.ttf", b"new")],
+			full,
+		);
+
+		if !full {
+			failed.removed.push("old.ttf".into());
+		}
+
+		failed.modules.push(module("app.ts", "throw 0;"));
+		engine.apply_update(failed);
+		assert_eq!(calls.borrow().added.len(), 1);
+		assert!(calls.borrow().released.is_empty());
+		let mut retry = update(&[], false);
+
+		retry.removed.push("temporary.ttf".into());
+		retry.modules.push(module("app.ts", "const fixed = true;"));
+		engine.apply_update(retry);
+		assert_eq!(calls.borrow().added.len(), 2);
+		assert_eq!(calls.borrow().released, calls.borrow().added[..1]);
+	}
+}
