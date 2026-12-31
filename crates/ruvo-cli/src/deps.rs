@@ -14,6 +14,9 @@ use serde_json::Value;
 use crate::package_manager::{self as manager, has_lock, run};
 use crate::pnp;
 
+mod manifest_edit;
+use manifest_edit::pin_sdk;
+
 /// npm で配る SDK の名前。アプリは別名 `ruvo` で依存する。
 const CORE: &str = "@ruvodev/core";
 /// SDK の版を CLI が管理するアプリの、package.json の印。
@@ -184,25 +187,6 @@ fn sync_sources(from: &Path, to: &Path) -> Result<()> {
 	Ok(())
 }
 
-/// package.json の SDK の依存を `wanted` にする。ほかの行と並び順は変えない。
-fn pin_sdk(root: &Path, wanted: &str) -> Result<()> {
-	let path = root.join("package.json");
-	let mut text = fs::read_to_string(&path).context("Cannot read package.json")?;
-	let package: Value = serde_json::from_str(&text).context("package.json is not valid JSON")?;
-
-	if let Some(spec) = package["dependencies"]["ruvo"].as_str() {
-		text = text.replace(&format!("\"{spec}\""), &format!("\"{wanted}\""));
-	}
-
-	if !managed(&package)
-		&& let Some(at) = text.find('{')
-	{
-		text.insert_str(at + 1, &format!("\n\t\"{MARKER}\": \"cli\","));
-	}
-
-	write_changed(&path, text.as_bytes())
-}
-
 /// アプリの依存の指定をクローン向けにし、手元の SDK を node_modules に置く。
 ///
 /// ソースの SDK がこの CLI の版でなければ false。
@@ -222,22 +206,35 @@ fn pin_clone(root: &Path, source: &Path) -> Result<bool> {
 	Ok(provided)
 }
 
-/// `ruvo update` で依存を新しくする前の準備。SDK を用意できないときは false。
-///
-/// クローンでは、npm にない版の指定が残っていると道具が失敗するので、先に指定を直す。
-pub fn prepare_sdk(root: &Path, source: &Path) -> Result<bool> {
-	if !is_clone(source) {
-		return Ok(true);
-	}
+/// 依存を更新してから SDK を置く。クローンでは npm にない版を先に範囲へ変える。
+pub fn update_packages(root: &Path, source: &Path) -> Result<()> {
+	let cloned = is_clone(source);
+	let available = !cloned
+		|| manifest(&source.join("packages/ruvo"))
+			.is_some_and(|package| package["version"] == VERSION);
+	let change = if cloned && available {
+		manifest_edit::stage(root, &clone_spec())?
+	} else {
+		None
+	};
 
-	let available = manifest(&source.join("packages/ruvo"))
-		.is_some_and(|package| package["version"] == VERSION);
+	if let Err(error) = crate::updates::update_all(root) {
+		if let Some(change) = change {
+			change.restore().with_context(|| format!(
+				"{error:#}. Could not restore the SDK entry. Check package.json and the lock file before retrying ruvo update"
+			))?;
+		}
+
+		return Err(error).context("Check the lock file and retry ruvo update");
+	}
 
 	if available {
-		pin_sdk(root, &clone_spec())?;
+		upgrade_sdk(root, source).context(
+			"Dependencies were updated but the SDK update failed. Check package.json and the lock file, then retry ruvo update",
+		)?;
 	}
 
-	Ok(available)
+	Ok(())
 }
 
 /// 依存が足りなければインストールする。`RUVO_NO_INSTALL` を指定すると何もしない。
@@ -331,7 +328,7 @@ fn install_sdk(root: &Path, limits: &[&str]) -> Result<()> {
 }
 
 /// アプリの SDK をこの CLI の版にし、以後も CLI の版に合わせる。
-pub fn upgrade_sdk(root: &Path, source: &Path) -> Result<()> {
+fn upgrade_sdk(root: &Path, source: &Path) -> Result<()> {
 	if is_clone(source) {
 		ensure!(
 			pin_clone(root, source)?,

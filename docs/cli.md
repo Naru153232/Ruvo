@@ -194,9 +194,11 @@ yarn 2 は、yarn 自体が TypeScript 5 をインストールできません（
 
 ## 自動更新とオフライン
 
-`dev`、`build`、`check`、`lint`、`test`、`setup` は、始める前に npm の最新版を調べます（待つのは最大 1.5 秒）。新しい版があれば、npm、bun、pnpm、yarn でグローバルに入れた CLI を、入れた方法で更新してから実行します。プロジェクトの依存に入れた CLI は、知らせるだけです。`ruvo init` で作ったアプリ（package.json の `"ruvoSdk": "cli"`）と `@latest` で依存するアプリは、SDK も CLI の版まで更新します。版を指定したほかの依存は変えません。クローンから入れた CLI は、手元の SDK を使います。CLI が変わると、次の `dev` は開発ホストをビルドし直します。
+`dev`、`build`、`check`、`lint`、`test`、`setup`、`update` は、始める前に npm の最新版を調べます（待つのは最大 1.5 秒）。新しい版があれば、npm、bun、pnpm、yarn でグローバルに入れた CLI を、入れた方法で更新してから実行します。プロジェクトの依存に入れた CLI は、知らせるだけです。`ruvo init` で作ったアプリ（package.json の `"ruvoSdk": "cli"`）と `@latest` で依存するアプリは、SDK も CLI の版まで更新します。版を指定したほかの依存は変えません。クローンから入れた CLI は、手元の SDK を使います。CLI が変わると、次の `dev` は開発ホストをビルドし直します。
 
-オフラインのとき、`--json`、`--frozen`、環境変数 `CI`、`RUVO_NO_UPDATE` があるときは、更新せずに進みます。クローンから入れた CLI は自動更新しません。
+オフラインのとき、`--json`、`--frozen`、環境変数 `CI`、`RUVO_NO_UPDATE` があるときは、更新せずに進みます。`--help`、`-h`、`--version` で説明や版を表示する場合も更新しません。クローンの本体を更新するのは、明示的に `ruvo update` や `ruvo upgrade` を実行したときです。
+
+`ruvo update` で CLI が直接編集するのは `package.json` の `dependencies.ruvo` と `ruvoSdk` です。依存更新が失敗したときは、更新のために先に変えた指定を元に戻します。途中でほかの変更が入った場合は上書きしません。パッケージ管理の道具による変更は残り得るので、表示された診断と `package.json`、ロックファイルの差分を確認してから再実行してください。失敗時の道具のログは末尾の 64 KiB まで表示します。
 
 `ruvo init` は、npm の依存に加えて、ホストのビルドに使う Rust のクレートも取得します。その後はオフラインでも `check`、`dev`、`build` を使えます。Xcode や Android SDK などの道具は、先に入れておく必要があります。
 

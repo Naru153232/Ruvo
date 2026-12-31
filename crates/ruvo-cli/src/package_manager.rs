@@ -5,7 +5,7 @@
 
 use std::env;
 use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
@@ -178,23 +178,37 @@ pub fn run_with(root: &Path, name: &str, args: &[&str], envs: &[(&str, &str)]) -
 		command.env("YARN_NPM_PREAPPROVED_PACKAGES", "@ruvodev/*");
 	}
 
-	command.envs(envs.iter().copied()).args(args).current_dir(root);
+	command
+		.envs(envs.iter().copied())
+		.args(args)
+		.current_dir(root);
 
-	let cannot_start =
-		|| format!("Cannot start {name}. Install it, or choose another tool with --package-manager");
+	let cannot_start = || {
+		format!("Cannot start {name}. Install it, or choose another tool with --package-manager")
+	};
 	let status = if QUIET.load(Ordering::Relaxed) {
-		// 表示をためるので、道具が入力を待たないように入力は渡さない。
-		let output = command
+		// 大量の出力をメモリに保持しない。両方の出力を同じ一時ファイルへ送る。
+		let mut log = tempfile::tempfile()?;
+		let status = command
 			.stdin(Stdio::null())
-			.output()
+			.stdout(log.try_clone()?)
+			.stderr(log.try_clone()?)
+			.status()
 			.with_context(cannot_start)?;
 
-		if !output.status.success() {
-			let _ = io::stderr().write_all(&output.stdout);
-			let _ = io::stderr().write_all(&output.stderr);
+		if !status.success() {
+			// 最後の診断を含む 64 KiB だけを表示する。
+			let start = log.metadata()?.len().saturating_sub(64 * 1024);
+
+			if start > 0 {
+				eprintln!("Showing the last 64 KiB of {name} output");
+			}
+
+			log.seek(SeekFrom::Start(start))?;
+			io::copy(&mut log, &mut io::stderr().lock())?;
 		}
 
-		output.status
+		status
 	} else {
 		command
 			.stdout(Stdio::from(io::stderr()))
