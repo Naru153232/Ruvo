@@ -11,7 +11,7 @@ use std::process::Command;
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 
-use crate::{consolidate, deps};
+use crate::{cache, consolidate, deps};
 
 /// コマンドを実行し、失敗したら中止する。
 fn run_in(folder: &Path, program: &str, args: &[&str]) -> Result<()> {
@@ -25,6 +25,42 @@ fn run_in(folder: &Path, program: &str, args: &[&str]) -> Result<()> {
 		status.success(),
 		"{program} failed. Check the messages above"
 	);
+	Ok(())
+}
+
+/// 次の開発版の名前。入れるたびに番号を増やす。`scripts/install.ts` と同じ形にする。
+fn dev_version(source: &Path) -> String {
+	let mut number = 1;
+
+	if let Ok(home) = cache::ruvo_home() {
+		let file = home.join("dev-build");
+
+		number += fs::read_to_string(&file)
+			.ok()
+			.and_then(|text| text.trim().parse::<u32>().ok())
+			.unwrap_or(0);
+
+		// 番号を残せなくても、入れ直しは続ける。
+		let _ = fs::create_dir_all(&home).and_then(|()| fs::write(&file, number.to_string()));
+	}
+
+	match head(source) {
+		Some(commit) => format!("dev.{number} {commit}"),
+		None => format!("dev.{number}"),
+	}
+}
+
+/// クローンのソースから本体を入れる。`extra` は cargo への追加の指定。
+fn install(source: &Path, extra: &[&str]) -> Result<()> {
+	let status = Command::new("cargo")
+		.args(["install", "--locked", "--path", "crates/ruvo-cli"])
+		.args(extra)
+		.env("RUVO_DEV_VERSION", dev_version(source))
+		.current_dir(source)
+		.status()
+		.context("Cannot start cargo")?;
+
+	ensure!(status.success(), "cargo failed. Check the messages above");
 	Ok(())
 }
 
@@ -52,11 +88,7 @@ pub fn run() -> Result<()> {
 	}
 
 	run_in(&source, "git", &["pull", "--ff-only"])?;
-	run_in(
-		&source,
-		"cargo",
-		&["install", "--locked", "--path", "crates/ruvo-cli"],
-	)?;
+	install(&source, &[])?;
 
 	consolidate::run(true);
 
@@ -138,11 +170,7 @@ pub fn before_update(source: &Path) {
 		),
 	}
 
-	if let Err(error) = run_in(
-		source,
-		"cargo",
-		&["install", "--quiet", "--locked", "--path", "crates/ruvo-cli"],
-	) {
+	if let Err(error) = install(source, &["--quiet"]) {
 		eprintln!("Error: {error:#}");
 		return;
 	}
