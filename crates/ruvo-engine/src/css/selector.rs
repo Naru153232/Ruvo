@@ -149,6 +149,16 @@ pub trait Element: Copy {
 	fn previous(self) -> Option<Self>;
 	/// 兄弟の中で、前と後ろにある要素の数を返す。
 	fn siblings(self) -> (usize, usize);
+
+	/// `~` の左側に一致する兄弟が前にあるかを返す。照合中は同じ条件の結果を共有できる。
+	fn any_previous(
+		self,
+		_selector: &Selector,
+		_part: usize,
+		matches: impl Fn(Self) -> bool,
+	) -> bool {
+		std::iter::successors(self.previous(), |element| element.previous()).any(matches)
+	}
 }
 
 /// コンマ区切りの一覧を読む。`outer` は入れ子の外側のセレクター。
@@ -535,34 +545,28 @@ impl Selector {
 
 	/// 要素に一致するかを返す。
 	pub fn matches<E: Element>(&self, element: E) -> bool {
-		let all = |compound: &Compound, element: E| compound.iter().all(|s| s.matches(element));
-
-		all(&self.parts[0].1, element) && Self::match_rest(&self.parts[1..], element)
+		self.match_rest(0, element)
 	}
 
-	/// 残りの部分が、一致済みの `element` の祖先か兄弟に一致するかを返す。
-	fn match_rest<E: Element>(parts: &[(Combinator, Compound)], element: E) -> bool {
-		let Some(((combinator, compound), rest)) = parts.split_first() else {
+	/// 一番右は要素自身、それ以降は結合子に応じて祖先か兄弟に残りの条件を照合する。
+	fn match_rest<E: Element>(&self, part: usize, element: E) -> bool {
+		let Some((combinator, compound)) = self.parts.get(part) else {
 			return true;
 		};
-		let step = |element: E| match combinator {
-			Combinator::Descendant | Combinator::Child => element.parent(),
-			_ => element.previous(),
+		let matches = |current: E| {
+			compound.iter().all(|simple| simple.matches(current))
+				&& self.match_rest(part + 1, current)
 		};
-		let once = matches!(combinator, Combinator::Child | Combinator::NextSibling);
-		let mut candidate = step(element);
 
-		while let Some(current) = candidate {
-			if compound.iter().all(|simple| simple.matches(current))
-				&& Self::match_rest(rest, current)
-			{
-				return true;
+		match combinator {
+			Combinator::Descendant => {
+				std::iter::successors(element.parent(), |parent| parent.parent()).any(matches)
 			}
-
-			candidate = if once { None } else { step(current) };
+			Combinator::Child => element.parent().is_some_and(matches),
+			Combinator::NextSibling => element.previous().is_some_and(matches),
+			Combinator::LaterSibling => element.any_previous(self, part, matches),
+			Combinator::Subject => matches(element),
 		}
-
-		false
 	}
 
 	/// 一番右ではない要素の条件に使う名前を集める。`outer` は、全体が祖先か兄弟の条件のとき。

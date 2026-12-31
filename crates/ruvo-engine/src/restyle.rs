@@ -11,7 +11,7 @@ use crate::css::sheet::Rule;
 use crate::css::style::{ContainerType, Display, Position, Style, UserSelect};
 use crate::motion::{Frame, NodeMotion, PROPERTIES, covers};
 use crate::pseudo;
-use crate::tree::{Content, ElementRef, Reach, Tree};
+use crate::tree::{Content, ElementRef, Reach, SiblingIndex, Tree};
 
 /// 根から数えて、表示する要素の深さの上限。配置、描画、当たり判定は子を再帰でたどるので、
 /// スタックの小さいスレッド(1 MiB)でもあふれない深さにする。
@@ -30,6 +30,7 @@ pub struct Restyler<'a> {
 /// 他の要素の宣言は変わらない。継承による変化は、計算した結果が変わった要素から子へ伝わる。
 pub fn mark_matching(tree: &mut Tree, rules: &[Rule]) {
 	let mut found = Vec::new();
+	let index = &SiblingIndex::default();
 
 	for (id, node) in &tree.nodes {
 		// 擬似要素は、もとの要素と一緒に計算し直す。
@@ -37,7 +38,11 @@ pub fn mark_matching(tree: &mut Tree, rules: &[Rule]) {
 			continue;
 		}
 
-		let element = ElementRef { tree, id: *id };
+		let element = ElementRef {
+			tree,
+			id: *id,
+			index,
+		};
 		let mut selectors = rules.iter().flat_map(|rule| rule.selectors.iter());
 
 		if selectors.any(|selector| selector.matches(element)) {
@@ -99,9 +104,10 @@ impl Restyler<'_> {
 		// 子は親の値を継承するので、根に近いものから、範囲の広いものを先に計算する。
 		marked.sort_unstable();
 		let mut done = HashMap::new();
+		let index = &SiblingIndex::default();
 
 		for (depth, Reverse(reach), id) in marked {
-			self.subtree((id, reach), depth, &mut done);
+			self.subtree((id, reach), depth, &mut done, index);
 		}
 
 		self.recolor();
@@ -180,6 +186,7 @@ impl Restyler<'_> {
 		(id, reach): (NodeId, Reach),
 		depth: usize,
 		done: &mut HashMap<NodeId, Reach>,
+		index: &SiblingIndex,
 	) {
 		let mut stack = vec![(id, reach, depth)];
 
@@ -196,10 +203,10 @@ impl Restyler<'_> {
 			let old = node.style.clone();
 
 			done.insert(id, reach);
-			self.element(id, depth, None);
+			self.element(id, depth, None, index);
 
 			if (self.styles.has_generated || self.tree.has_generated) && !pseudo::is_generated(id) {
-				self.generate(id, depth, done);
+				self.generate(id, depth, done, index);
 			}
 
 			let node = &self.tree.nodes[&id];
@@ -232,13 +239,20 @@ impl Restyler<'_> {
 	}
 
 	/// 要素の `::before` と `::after` の箱を、作るか直すか消す。
-	fn generate(&mut self, host: NodeId, depth: usize, done: &mut HashMap<NodeId, Reach>) {
+	fn generate(
+		&mut self,
+		host: NodeId,
+		depth: usize,
+		done: &mut HashMap<NodeId, Reach>,
+		index: &SiblingIndex,
+	) {
 		for which in 0..2 {
 			let node = &self.tree.nodes[&host];
 			let data = node.element().filter(|data| pseudo::allows(data));
 			let found = data.and_then(|_| {
 				let element = ElementRef {
 					tree: self.tree,
+					index,
 					id: host,
 				};
 
@@ -259,7 +273,7 @@ impl Restyler<'_> {
 			// ブラウザと同じように、足した文字は選択もコピーもしない。
 			style.text.select = UserSelect::None;
 			self.tree.set_generated(host, which, &text);
-			self.element(child, depth + 1, Some(style));
+			self.element(child, depth + 1, Some(style), index);
 			done.insert(child, Reach::Subtree);
 		}
 	}
@@ -310,7 +324,7 @@ impl Restyler<'_> {
 
 	/// 1つの要素を計算し直す。深すぎる要素は、異常終了を避けるために表示しない。
 	/// 擬似要素は、もとの要素のルールで作った `computed` を使う。
-	fn element(&mut self, id: NodeId, depth: usize, computed: Option<Style>) {
+	fn element(&mut self, id: NodeId, depth: usize, computed: Option<Style>, index: &SiblingIndex) {
 		let too_deep = depth > MAX_DEPTH;
 
 		if too_deep {
@@ -326,6 +340,7 @@ impl Restyler<'_> {
 		let data = node.element().expect("文字列は渡されない");
 		let element = ElementRef {
 			tree: self.tree,
+			index,
 			id,
 		};
 		let query = query_size(element, self.viewport);
@@ -334,6 +349,7 @@ impl Restyler<'_> {
 			None if pseudo::is_generated(id) => {
 				let host = ElementRef {
 					tree: self.tree,
+					index,
 					id: pseudo::origin(id),
 				};
 				let which = usize::from(&*data.tag == "::after");
