@@ -15,6 +15,8 @@ fn releases_views_and_limits_selected_photos() {
 		.args(["--sdk", "macosx", "swiftc", "-parse-as-library", "-o"])
 		.arg(&program)
 		.arg(root.join("swift/Bridge.swift"))
+		// アプリ自身の Swift を組み込むときも、同じ受け口が macOS で使えることを確かめる。
+		.arg(root.join("swift/Ruvo.swift"))
 		.arg(root.join("swift/Photos.swift"))
 		.arg(root.join("tests/Resources.swift"))
 		.output()
