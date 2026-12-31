@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { recordBuild } from "./lib/dev-version.ts";
 
 const cli = resolve(process.argv[2] ?? "target/release/ruvo");
 
@@ -16,18 +17,25 @@ const cli = resolve(process.argv[2] ?? "target/release/ruvo");
 if (process.platform !== "win32") {
 	const scratch = mkdtempSync(join(tmpdir(), "ruvo-upgrade-"));
 	const log = join(scratch, "calls.log");
+	const home = join(scratch, "home");
 
 	try {
 		for (const name of ["git", "cargo"]) {
 			const stub = join(scratch, name);
 
-			writeFileSync(stub, `#!/bin/sh\necho "$(pwd -P)|${name} $*" >>"${log}"\n`);
+			const reply = name === "git"
+				? 'if [ "$1" = rev-parse ]; then echo a1b2c3d; fi'
+				: 'echo "$RUVO_DEV_VERSION" > "$HOME/version"';
+
+			writeFileSync(stub, `#!/bin/sh\necho "$(pwd -P)|${name} $*" >> "$HOME/calls.log"\n${reply}\n`);
 			chmodSync(stub, 0o755);
 		}
 
+		// 初回導入は TypeScript、更新は Rust が同じ番号の続きから始める。
+		assert.equal(recordBuild(home), 1);
 		execFileSync(cli, ["upgrade"], {
 			cwd: scratch,
-			env: { PATH: scratch, HOME: scratch, CARGO_HOME: join(scratch, "cargo-home") },
+			env: { PATH: scratch, HOME: scratch, RUVO_HOME: home, CARGO_HOME: join(scratch, "cargo-home") },
 			stdio: ["ignore", "pipe", "inherit"],
 		});
 
@@ -35,10 +43,13 @@ if (process.platform !== "win32") {
 
 		assert.deepEqual(calls.map((call) => call[1]), [
 			"git pull --ff-only",
+			"git rev-parse --short HEAD",
 			"cargo install --locked --path crates/ruvo-cli",
 		]);
+		assert.equal(readFileSync(join(scratch, "version"), "utf8").trim(), "dev.2 a1b2c3d");
+		assert.equal(recordBuild(home), 3);
 
-		// どちらも、CLI を作ったクローンで実行する。
+		// すべての呼び出しを CLI を作ったクローンで行う。
 		for (const [folder] of calls) {
 			assert.equal(folder, realpathSync("."));
 		}
