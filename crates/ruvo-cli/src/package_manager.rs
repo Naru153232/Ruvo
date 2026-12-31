@@ -42,11 +42,11 @@ pub fn silence() {
 
 /// 道具の表示をためる間、止まって見えないように経過秒数を 1 行で出し、終わると消す。
 /// 端末でないときは何も出さない。
-struct Progress(Option<(Sender<()>, JoinHandle<()>)>);
+pub struct Progress(Option<(Sender<()>, JoinHandle<()>)>);
 
 impl Progress {
 	/// 表示を始める。
-	fn start() -> Self {
+	pub fn start() -> Self {
 		let term = console::Term::stderr();
 
 		if !term.is_term() {
@@ -57,6 +57,11 @@ impl Progress {
 		let message = crate::i18n::tr("Checking packages");
 		let thread = thread::spawn(move || {
 			let started = Instant::now();
+
+			// すぐ終わる処理では、行を出さない。
+			if stopped.recv_timeout(Duration::from_secs(1)) != Err(RecvTimeoutError::Timeout) {
+				return;
+			}
 
 			loop {
 				let _ = term.clear_line();
