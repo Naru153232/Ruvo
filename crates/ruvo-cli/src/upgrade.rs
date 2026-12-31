@@ -28,21 +28,27 @@ fn run_in(folder: &Path, program: &str, args: &[&str]) -> Result<()> {
 	Ok(())
 }
 
-/// 次の開発版の名前。入れるたびに番号を増やす。`scripts/install.ts` と同じ形にする。
+/// 符号なしの十進数だけを受け付け、壊れた記録や 32 ビットの上限からは 1 に戻す。
+fn record_build(home: &Path) -> u32 {
+	let file = home.join("dev-build");
+	let number = fs::read_to_string(&file)
+		.ok()
+		.and_then(|text| {
+			let digits = text.trim_matches([' ', '\t', '\r', '\n']);
+
+			digits.bytes().all(|b| b.is_ascii_digit()).then_some(())?;
+			digits.parse::<u32>().ok()?.checked_add(1)
+		})
+		.unwrap_or(1);
+
+	// 番号を残せなくても、入れ直しは続ける。
+	let _ = fs::create_dir_all(home).and_then(|()| fs::write(file, number.to_string()));
+	number
+}
+
+/// 次の開発版の名前。`scripts/lib/dev-version.ts` と共通の試験データで形式を確かめる。
 fn dev_version(source: &Path) -> String {
-	let mut number = 1;
-
-	if let Ok(home) = cache::ruvo_home() {
-		let file = home.join("dev-build");
-
-		number += fs::read_to_string(&file)
-			.ok()
-			.and_then(|text| text.trim().parse::<u32>().ok())
-			.unwrap_or(0);
-
-		// 番号を残せなくても、入れ直しは続ける。
-		let _ = fs::create_dir_all(&home).and_then(|()| fs::write(&file, number.to_string()));
-	}
+	let number = cache::ruvo_home().map_or(1, |home| record_build(&home));
 
 	match head(source) {
 		Some(commit) => format!("dev.{number} {commit}"),
@@ -185,5 +191,33 @@ pub fn before_update(source: &Path) {
 		.status()
 	{
 		std::process::exit(status.code().unwrap_or(1));
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// scripts/verify-dev-build.ts と同じ初期値で、読み取りと書き戻しを確認する。
+	#[test]
+	fn records_the_same_build_as_the_installer() -> Result<()> {
+		let data = include_str!("../tests/fixtures/dev-version.json");
+		let cases: Vec<(Option<String>, u32)> = serde_json::from_str(data)?;
+		let home = tempfile::tempdir()?;
+		let file = home.path().join("dev-build");
+
+		for (previous, expected) in cases {
+			if let Some(value) = &previous {
+				fs::write(&file, value)?;
+			} else if file.exists() {
+				fs::remove_file(&file)?;
+			}
+
+			assert_eq!(record_build(home.path()), expected, "{previous:?}");
+			assert_eq!(fs::read_to_string(&file)?, expected.to_string());
+		}
+
+		assert_eq!(record_build(&file), 1);
+		Ok(())
 	}
 }
