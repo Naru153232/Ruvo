@@ -26,9 +26,9 @@ import { RUVO_PUBLIC_API_URL } from "ruvo/env";
 登録した名前のうちコードが参照した値だけが入ります。**アプリや Web の配布物から値を取り出せます。**
 パスワード、管理用の鍵、認証トークンなどは登録せず、[サーバーに置きます](credentials.md)。
 
-`ruvo dev`、`check`、`build` は、登録した名前だけで型宣言 `src/ruvo-env.d.ts` を作ります。
-値は書き込みません。設定を変えたら `ruvo check` を実行してください。以前に生成した宣言からも、
-登録を外した名前が消えます。自分で作った同名のファイルは上書きしません。
+名前を登録すると、`ruvo dev`、`check`、`build` などの実行時に、その名前だけで型宣言
+`src/ruvo-env.d.ts` を作ります。値は書き込みません。設定を変えたら `ruvo check` を実行してください。
+すべての登録を外した場合も、以前に生成した宣言から名前が消えます。自分で作った同名のファイルは上書きしません。
 `import * as` と default の import、依存パッケージからの import はできません。
 
 ## 以前のアプリの移行
@@ -78,8 +78,11 @@ CLI が使う `RUVO_` で始まる名前は指定できません。
 ## 参照の書き方
 
 `import.meta.env.名前` と直接書いた場所を、ビルド時に文字列へ置き換えます。
-`import.meta.env[name]`、分割代入、`Object.keys(import.meta.env)`、依存パッケージからの参照はエラーです。
+アプリのコードでは `import.meta.env[name]`、分割代入、`Object.keys(import.meta.env)` はエラーです。
 値を埋め込んだファイルの変換結果は `.ruvo` に保存しません。
+
+依存パッケージの `import.meta.env` は互換用の `MODE`、`PROD`、`DEV`、`SSR` だけを持ちます。
+アプリに登録した `RUVO_PUBLIC_API_URL` などを依存パッケージから読んでも `undefined` になります。
 
 ## 以前に作ったアプリの `.gitignore`
 
