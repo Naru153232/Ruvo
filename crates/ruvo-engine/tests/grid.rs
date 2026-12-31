@@ -242,7 +242,12 @@ fn automatic_repetition_fills_the_width() {
 	let items = ["", ""];
 	let fill = "grid-template-columns:repeat(auto-fill,minmax(90px,1fr));column-gap:10px";
 
-	assert_eq!(columns(&place(fill, &items)), [(0.0, 93.0), (103.0, 93.0)]);
+	// 両端を丸めて 92.5px の列を並べる。列間は 10px のまま、4 列で 400px に収まる。
+	assert_eq!(columns(&place(fill, &items)), [(0.0, 93.0), (103.0, 92.0)]);
+	assert_eq!(
+		columns(&place(fill, &[""; 4])),
+		[(0.0, 93.0), (103.0, 92.0), (205.0, 93.0), (308.0, 92.0)]
+	);
 	let fit = "grid-template-columns:repeat(auto-fit,minmax(90px,1fr));column-gap:10px";
 
 	assert_eq!(columns(&place(fit, &items)), [(0.0, 195.0), (205.0, 195.0)]);

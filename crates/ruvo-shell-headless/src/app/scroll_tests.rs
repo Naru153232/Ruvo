@@ -5,21 +5,31 @@ use ruvo_protocol::{Module, Style, Update};
 
 use super::App;
 
+#[path = "scroll_tests/fractional.rs"]
+mod fractional;
+
 /// 緑と青の行を交互に並べる。枠の赤は行が描かれなかったときだけ見える。
 fn list(scale: f32, extra: &str) -> App {
-	let mut app = App::new(Viewport::new(400.0, 300.0, scale), Some(0.0)).unwrap();
-	let code = "const ops = [
+	rows(Viewport::new(400.0, 300.0, scale), extra, 100, 50.0)
+}
+
+/// 行数と高さを指定し、行の境界が物理画素の間に来る場合も同じ配色で調べる。
+fn rows(viewport: Viewport, extra: &str, count: usize, height: f32) -> App {
+	let mut app = App::new(viewport, Some(0.0)).unwrap();
+	let code = format!(
+		"const ops = [
 		['create',1,'view'], ['root',1], ['create',2,'view'],
 		['prop',2,'class','list'], ['insert',1,2,null]
 	];
-	for (let i=0; i<100; i++) {
+	for (let i=0; i<{count}; i++) {{
 		ops.push(['create',i+3,'view'], ['prop',i+3,'class',i%2?'blue':'green'],
 			['insert',2,i+3,null]);
-	}
-	globalThis.__ruvo.commit(ops);";
+	}}
+	globalThis.__ruvo.commit(ops);"
+	);
 	let css = format!(
 		".list{{height:300px;overflow:auto;background:red;{extra}}}
-		.list>view{{height:50px;flex-shrink:0}}
+		.list>view{{height:{height}px;flex-shrink:0}}
 		.green{{background:#00ff00}} .blue{{background:#0000ff}}"
 	);
 
@@ -32,7 +42,7 @@ fn list(scale: f32, extra: &str) -> App {
 		entry: "src/App.tsx".into(),
 		modules: vec![Module {
 			id: "src/App.tsx".into(),
-			code: code.into(),
+			code,
 			map: None,
 		}],
 		styles: vec![Style {
@@ -59,6 +69,12 @@ fn check_native(app: &mut App, margin: f32) {
 	let scene = app.engine.native_scene(page, margin).unwrap();
 	let actual = app.renderer.draw(&scene);
 	let row = actual.width as usize * 4;
+
+	assert_eq!(actual.width as usize, pixels(page.rect.width));
+	assert_eq!(
+		actual.height as usize,
+		pixels(page.rect.height) + 2 * pixels(margin)
+	);
 
 	for y in 0..pixels(page.rect.height) {
 		let source = (pixels(page.rect.y) + y) * stride + pixels(page.rect.x) * 4;
@@ -103,8 +119,8 @@ fn hidden_and_rounded_pages_stay_in_the_regular_scene() {
 /// 同じ位置へ移動する処理を2つの Engine に送る。
 fn wheel(app: &mut App, delta_y: f32) {
 	assert!(app.engine.handle(Event::Wheel(WheelEvent {
-		x: 100.0,
-		y: 100.0,
+		x: 40.0,
+		y: 40.0,
 		delta_x: 0.0,
 		delta_y,
 	})));
