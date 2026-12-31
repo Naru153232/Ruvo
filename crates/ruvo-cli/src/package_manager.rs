@@ -10,6 +10,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
@@ -35,6 +38,50 @@ static QUIET: AtomicBool = AtomicBool::new(false);
 /// 以後の実行では、成功した道具の表示を出さない。
 pub fn silence() {
 	QUIET.store(true, Ordering::Relaxed);
+}
+
+/// 道具の表示をためる間、止まって見えないように経過秒数を 1 行で出し、終わると消す。
+/// 端末でないときは何も出さない。
+struct Progress(Option<(Sender<()>, JoinHandle<()>)>);
+
+impl Progress {
+	/// 表示を始める。
+	fn start() -> Self {
+		let term = console::Term::stderr();
+
+		if !term.is_term() {
+			return Self(None);
+		}
+
+		let (stop, stopped) = mpsc::channel();
+		let message = crate::i18n::tr("Checking packages");
+		let thread = thread::spawn(move || {
+			let started = Instant::now();
+
+			loop {
+				let _ = term.clear_line();
+				let _ = term.write_str(&format!("{message}… {}s", started.elapsed().as_secs()));
+
+				if stopped.recv_timeout(Duration::from_secs(1)) != Err(RecvTimeoutError::Timeout) {
+					break;
+				}
+			}
+
+			let _ = term.clear_line();
+		});
+
+		Self(Some((stop, thread)))
+	}
+}
+
+impl Drop for Progress {
+	/// 行を消してから戻る。
+	fn drop(&mut self) {
+		if let Some((stop, thread)) = self.0.take() {
+			let _ = stop.send(());
+			let _ = thread.join();
+		}
+	}
 }
 
 /// コマンドの指定を覚える。
@@ -184,10 +231,13 @@ pub fn run_with(root: &Path, name: &str, args: &[&str], envs: &[(&str, &str)]) -
 		|| format!("Cannot start {name}. Install it, or choose another tool with --package-manager");
 	let status = if QUIET.load(Ordering::Relaxed) {
 		// 表示をためるので、道具が入力を待たないように入力は渡さない。
-		let output = command
-			.stdin(Stdio::null())
-			.output()
-			.with_context(cannot_start)?;
+		let progress = Progress::start();
+		let output = command.stdin(Stdio::null()).output();
+
+		// 行を消してから、失敗の表示を出す。
+		drop(progress);
+
+		let output = output.with_context(cannot_start)?;
 
 		if !output.status.success() {
 			let _ = io::stderr().write_all(&output.stdout);
