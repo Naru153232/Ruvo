@@ -5,8 +5,14 @@
  */
 package dev.ruvo.shell;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.net.HttpURLConnection;
+import java.net.SocketTimeoutException;
+import java.net.URL;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.FutureTask;
@@ -15,9 +21,26 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /** PDF の開閉と描画は直列にし、通信の遅れがほかの表示を止めないようにする。 */
 final class PdfJobs implements AutoCloseable {
+	/** 通信で読む PDF の上限。 */
+	private static final long MAX_BYTES = 100L * 1024 * 1024;
+	private static final int TIMEOUT_MS = 30_000;
+	private static final int MAX_REDIRECTS = 10;
+
+	/** TS の DeviceError.code と同じ名前を持つ失敗。 */
+	static final class Failure extends Exception {
+		private static final long serialVersionUID = 1L;
+		final String code;
+
+		/** 通信の失敗を TS の種類に変える。 */
+		Failure(String code) {
+			this.code = code;
+		}
+	}
+
 	final ThreadPoolExecutor worker = pool(1);
 	private final ThreadPoolExecutor network = pool(2);
 	/** 通信中の切断は待たされることがある。UI でも取得処理と同じ列でも待たない。 */
@@ -30,6 +53,13 @@ final class PdfJobs implements AutoCloseable {
 
 		pool.allowCoreThreadTimeOut(true);
 		return pool;
+	}
+
+	/** 利用しなくなった一時ファイルを消す。 */
+	static void discard(File file) {
+		if (file != null) {
+			file.delete();
+		}
 	}
 
 	/** PDF を開く依頼一つ。転送されても同じ依頼として取り消す。 */
@@ -51,13 +81,111 @@ final class PdfJobs implements AutoCloseable {
 		}
 
 		/** 通信の順番が来たときに、まだ必要なものだけ始める。 */
-		void fetch(Runnable work) {
+		void start(Runnable work) {
 			pending = new FutureTask<>(() -> {
 				if (!cancelled) {
 					work.run();
 				}
 			}, null);
 			network.execute(pending);
+		}
+
+		/** 転送先を毎回確認し、最後まで読めたファイルだけを呼び出し元に渡す。 */
+		File fetch(URL url, File folder, Predicate<URL> allowed) throws Failure {
+			File file = null;
+
+			try {
+				for (int at = 0; at <= MAX_REDIRECTS; at++) {
+					check();
+
+					if (!allowed.test(url)) {
+						throw new Failure("denied");
+					}
+
+					HttpURLConnection active = (HttpURLConnection) url.openConnection();
+
+					try {
+						attach(active);
+
+						String next = redirect(active);
+
+						if (next != null) {
+							url = new URL(url, next);
+							continue;
+						}
+
+						check();
+						file = File.createTempFile("remote", ".pdf", folder);
+						receive(active.getInputStream(), file);
+						return file;
+					} finally {
+						detach();
+					}
+				}
+
+				throw new Failure("io");
+			} catch (Failure failure) {
+				discard(file);
+				throw failure;
+			} catch (SocketTimeoutException late) {
+				discard(file);
+				throw new Failure("timeout");
+			} catch (IOException | RuntimeException broken) {
+				discard(file);
+				throw new Failure("io");
+			}
+		}
+
+		/** 応答が成功なら null、転送なら次の URL を返す。 */
+		private String redirect(HttpURLConnection active) throws IOException, Failure {
+			active.setInstanceFollowRedirects(false);
+			active.setConnectTimeout(TIMEOUT_MS);
+			active.setReadTimeout(TIMEOUT_MS);
+			check();
+
+			int status = active.getResponseCode();
+
+			check();
+
+			String next = active.getHeaderField("Location");
+
+			if (status >= 300 && status < 400 && next != null) {
+				return next;
+			}
+
+			if (status < 200 || status >= 300) {
+				throw new Failure("io");
+			}
+
+			return null;
+		}
+
+		/** 読み取り中に取り消されたときも、入力と出力の両方を閉じる。 */
+		private void receive(InputStream from, File file) throws IOException, Failure {
+			byte[] part = new byte[64 * 1024];
+			long total = 0;
+
+			try (InputStream in = from; FileOutputStream out = new FileOutputStream(file)) {
+				while (true) {
+					check();
+
+					int size = in.read(part);
+
+					check();
+
+					if (size < 0) {
+						return;
+					}
+
+					total += size;
+
+					if (total > MAX_BYTES) {
+						throw new Failure("too_large");
+					}
+
+					out.write(part, 0, size);
+				}
+			}
 		}
 
 		/** 接続先を登録する。直前に取り消されたときも呼び出し側の finally で外す。 */

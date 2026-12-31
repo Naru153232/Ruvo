@@ -1,8 +1,15 @@
 /** 画面の行を文字列に、通信を切断だけ数える代役に置き換え、PDF の取り消しを確かめる。 */
 package dev.ruvo.shell;
 
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLStreamHandler;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -13,7 +20,7 @@ import java.util.concurrent.atomic.AtomicReference;
 /** UI スレッドに見立てた main から、実際の PDF 用の待ち行列に仕事を入れる。 */
 final class PdfJobsTest {
 	/** 実際の接続はせず、切断回数と実行したスレッドだけを記録する。 */
-	private static final class Connection extends HttpURLConnection {
+	private static class Connection extends HttpURLConnection {
 		final AtomicInteger stops = new AtomicInteger();
 		final CountDownLatch stopped = new CountDownLatch(1);
 		volatile Thread thread;
@@ -108,7 +115,7 @@ final class PdfJobsTest {
 		for (int i = 0; i < 2; i++) {
 			PdfJobs.Load load = jobs.new Load();
 
-			load.fetch(() -> {
+			load.start(() -> {
 				started.countDown();
 				await(proceed);
 			});
@@ -120,12 +127,12 @@ final class PdfJobsTest {
 			for (int i = 0; i < 50; i++) {
 				PdfJobs.Load load = jobs.new Load();
 
-				load.fetch(wrong::incrementAndGet);
+				load.start(wrong::incrementAndGet);
 				waiting.add(load);
 			}
 
 			waiting.forEach(PdfJobs.Load::cancel);
-			jobs.new Load().fetch(finished::countDown);
+			jobs.new Load().start(finished::countDown);
 		} finally {
 			proceed.countDown();
 		}
@@ -143,7 +150,7 @@ final class PdfJobsTest {
 		CountDownLatch stopped = new CountDownLatch(1);
 		AtomicReference<Throwable> failure = new AtomicReference<>();
 
-		load.fetch(() -> {
+		load.start(() -> {
 			try {
 				load.attach(before);
 				load.detach();
@@ -190,12 +197,78 @@ final class PdfJobsTest {
 		assert late.stops.get() == 1;
 	}
 
+	/** 取得元をメモリ上の 2 回の読み取りに置き換え、途中で中止した一時ファイルが消えるか調べる。 */
+	private static void files(PdfJobs jobs) throws Exception {
+		Path folder = Files.createTempDirectory("pdf-test");
+
+		try {
+			for (boolean stop : new boolean[] {false, true}) {
+				PdfJobs.Load load = jobs.new Load();
+				Connection connection = new Connection() {
+					/** 取得が始まったことを知らせる。 */
+					@Override
+					public int getResponseCode() {
+						return 200;
+					}
+
+					/** 転送しない。 */
+					@Override
+					public String getHeaderField(String key) {
+						return null;
+					}
+
+					/** 1 回目の書き込みを済ませた後で取り消す。 */
+					@Override
+					public InputStream getInputStream() {
+						return new ByteArrayInputStream(new byte[65_537]) {
+							/** 最後の 1 バイトを読んだときだけ取り消す。 */
+							@Override
+							public int read(byte[] part, int offset, int length) {
+								int size = super.read(part, offset, length);
+
+								if (stop && size == 1) {
+									load.cancel();
+								}
+
+								return size;
+							}
+						};
+					}
+				};
+				URL address = new URL(null, "memory://pdf/source", new URLStreamHandler() {
+					/** OS に接続せず、代役を直接渡す。 */
+					@Override
+					protected HttpURLConnection openConnection(URL url) {
+						return connection;
+					}
+				});
+
+				try {
+					File result = load.fetch(address, folder.toFile(), url -> true);
+
+					assert !stop;
+					assert result.length() == 65_537;
+					PdfJobs.discard(result);
+				} catch (PdfJobs.Failure failure) {
+					assert stop && load.cancelled();
+				}
+
+				await(connection.stopped);
+				assert connection.stops.get() == 1;
+				assert folder.toFile().list().length == 0;
+			}
+		} finally {
+			Files.delete(folder);
+		}
+	}
+
 	/** 作業中と待ち行列の両方に取り消しが届くことを調べる。 */
 	public static void main(String[] args) throws Exception {
 		try (PdfJobs jobs = new PdfJobs()) {
 			rows(jobs);
 			network(jobs);
 			cancel(jobs);
+			files(jobs);
 		}
 	}
 }
