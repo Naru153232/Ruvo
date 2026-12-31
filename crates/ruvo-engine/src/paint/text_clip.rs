@@ -108,11 +108,9 @@ impl Painter<'_> {
 		let moved = (style.paint.has_transform())
 			.then(|| style.paint.flat_matrix(size.width, size.height))
 			.flatten();
-		let at = match style.paint.has_transform() {
-			true => at,
-			false => self.snap_point(at),
-		};
-		let clip = clip_shape(style, Rect::new(at.x, at.y, size.width, size.height));
+		let rect = Rect::new(at.x, at.y, size.width, size.height);
+		let (at, rect) = self.placed(rect, style.paint.has_transform());
+		let clip = clip_shape(style, rect);
 		let start = shapes.len();
 
 		if let Some(own) = &moved {

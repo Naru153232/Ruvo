@@ -14,7 +14,7 @@ use crate::engine::Engine;
 use crate::hit::{hit, scroll_range};
 use crate::paint::boxes::clip_shape;
 use crate::paint::stacking::is_fixed_to_screen;
-use crate::paint::{fixed_origin, paint_subtree};
+use crate::paint::{fixed_origin, paint_page, snapped_rect};
 use crate::tree::{Node, Tree};
 
 /// 画面の面積のうち、これ以上を占めるスクロールだけを任せる。
@@ -125,6 +125,51 @@ fn shown_rect(tree: &Tree, id: NodeId) -> Option<Rect> {
 	))
 }
 
+/// 通常描画と同じく親の原点から順に枠を丸め、画面と祖先の切り抜きに収まるか確かめる。
+fn page_rect(tree: &Tree, id: NodeId, screen: Rect, scale: f32) -> Option<Rect> {
+	let path: Vec<_> = tree.path(id).collect();
+	let mut visible = snapped_rect(screen, scale);
+	let mut rect = Rect::default();
+
+	for &ancestor in path.iter().rev() {
+		let node = &tree.nodes[&ancestor];
+		let paint = &node.style.paint;
+		let changes = node.style.text.hidden
+			|| paint.radius != [[Length::ZERO; 2]; 4]
+			|| paint.holds_fixed()
+			|| paint.opacity < 1.0
+			|| paint.clip_path.is_some()
+			|| paint.mask.is_some();
+
+		if changes || (ancestor != id && node.layout.scroll != Point::default()) {
+			return None;
+		}
+
+		let place = node.layout.rect;
+		let frame = if is_fixed_to_screen(tree, ancestor) {
+			let at = fixed_origin(tree, ancestor);
+
+			Rect::new(at.x, at.y, place.width, place.height)
+		} else {
+			place.offset(rect.x, rect.y)
+		};
+
+		rect = snapped_rect(frame, scale);
+
+		if ancestor != id && node.style.clips() {
+			let clip = clip_shape(&node.style, rect)?;
+
+			visible = visible.intersect(&clip.rect);
+		}
+	}
+
+	(rect.x >= visible.x
+		&& rect.y >= visible.y
+		&& rect.right() <= visible.right()
+		&& rect.bottom() <= visible.bottom())
+	.then_some(rect)
+}
+
 /// 2つの枠が、面積を持って重なるかを返す。
 fn overlaps(a: Rect, b: Rect) -> bool {
 	a.x + SLACK < b.right()
@@ -207,39 +252,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return None;
 		}
 
-		let rect = shown_rect(tree, id)?;
-
-		// 祖先の変形、半透明、切り抜き、スクロールは、別の面に再現できない。
-		for ancestor in tree.path(id) {
-			let node = &tree.nodes[&ancestor];
-			let paint = &node.style.paint;
-			let changes = node.style.text.hidden
-				|| paint.radius != [[Length::ZERO; 2]; 4]
-				|| paint.holds_fixed()
-				|| paint.opacity < 1.0
-				|| paint.clip_path.is_some()
-				|| paint.mask.is_some();
-
-			if changes || (ancestor != id && node.layout.scroll != Point::default()) {
-				return None;
-			}
-
-			if ancestor != id && node.style.clips() {
-				let clip = clip_shape(&node.style, shown_rect(tree, ancestor)?)?;
-
-				if clip.rect.intersect(&rect) != rect {
-					return None;
-				}
-			}
-		}
-
-		if rect.x < -SLACK
-			|| rect.y < -SLACK
-			|| rect.right() > self.viewport.width + SLACK
-			|| rect.bottom() > self.viewport.height + SLACK
-		{
-			return None;
-		}
+		let screen = Rect::new(0.0, 0.0, self.viewport.width, self.viewport.height);
+		let rect = page_rect(tree, id, screen, self.viewport.scale)?;
 
 		for child in subtree(tree, id).skip(1) {
 			let node = &tree.nodes[&child];
@@ -291,27 +305,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 任せた要素の中身を、上下に `margin` の余分を付けて描く。
 	pub fn native_scene(&mut self, page: NativePage, margin: f32) -> Option<Scene> {
 		let now = self.platform.now();
-		let node = self.tree.nodes.get_mut(&page.id)?;
-		let (rect, scroll) = (node.layout.rect, node.layout.scroll);
 
-		// 枠を上下に広げ、同じだけ戻してスクロールすると、中身の位置は変わらずに余分が描ける。
-		node.layout.rect.height += margin * 2.0;
-		node.layout.scroll.y -= margin;
-
-		let mut painter = self.painter(now, Vec::new());
-
-		painter.stacking.force_context(page.id);
-
-		let scene = paint_subtree(painter, page.id);
-
-		if let Some(node) = self.tree.nodes.get_mut(&page.id) {
-			(node.layout.rect, node.layout.scroll) = (rect, scroll);
-		}
-
-		scene.map(|mut scene| {
-			scene.background = page.background;
-			scene
-		})
+		paint_page(self.painter(now, Vec::new()), page, margin)
 	}
 
 	/// ホストのスクロールが動いたので、位置を合わせる。描き直しは頼まない。
