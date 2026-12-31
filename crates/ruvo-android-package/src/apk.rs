@@ -57,6 +57,10 @@ fn service_factories(sources: &Path, features: AppFeatures, files: &mut Vec<Path
 		files.push(pages.join("PageOverlays.java"));
 	}
 
+	if features.pdf {
+		files.push(pages.join("PdfJobs.java"));
+	}
+
 	if features.share || features.picker {
 		files.push(services.join("PendingActivity.java"));
 	}
@@ -661,33 +665,77 @@ mod service_tests {
 		}
 	}
 
+	/// PDF を選んだときだけ、通信と描画の待ち行列も一緒に組み込む。
+	#[test]
+	fn includes_jobs_only_for_pdf() {
+		for (pdf, web_view) in [(false, false), (true, false), (false, true), (true, true)] {
+			let features = AppFeatures {
+				pdf,
+				web_view,
+				..AppFeatures::default()
+			};
+			let mut files = Vec::new();
+
+			service_factories(Path::new("shell/java"), features, &mut files);
+
+			for name in ["PdfPages.java", "PdfJobs.java"] {
+				let count = files.iter().filter(|path| path.ends_with(name)).count();
+
+				assert_eq!(count, usize::from(pdf));
+			}
+		}
+	}
+
+	/// 配布用 Java を指定した機能だけでコンパイルし、バイトコードまで作る。
+	fn compile_services(sdk: &AndroidSdk, features: AppFeatures) {
+		let shell = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ruvo-shell-android");
+		let work = tempfile::tempdir().unwrap();
+		let output = work.path().join("output");
+
+		fs::create_dir(&output).unwrap();
+		sdk.compile_java(
+			&shell.join("java"),
+			&shell.join("packaged/AppSource.java"),
+			"--release",
+			features,
+			work.path(),
+			&output,
+		)
+		.unwrap();
+		assert!(output.join("classes.dex").is_file());
+	}
+
 	/// Java の実際の依存関係を、選択だけ・共有だけ・両方の配布構成で調べる。
 	#[test]
 	#[ignore = "Android SDK、NDK と JDK が必要"]
 	fn compiles_activity_services() {
 		let sdk = AndroidSdk::find().unwrap();
-		let shell = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ruvo-shell-android");
 
 		for (share, picker) in [(false, false), (true, false), (false, true), (true, true)] {
-			let work = tempfile::tempdir().unwrap();
-			let output = work.path().join("output");
 			let features = AppFeatures {
 				share,
 				picker,
 				..AppFeatures::default()
 			};
 
-			fs::create_dir(&output).unwrap();
-			sdk.compile_java(
-				&shell.join("java"),
-				&shell.join("packaged/AppSource.java"),
-				"--release",
-				features,
-				work.path(),
-				&output,
-			)
-			.unwrap();
-			assert!(output.join("classes.dex").is_file());
+			compile_services(&sdk, features);
+		}
+	}
+
+	/// PDF 単独と Web ページを併用する場合の両方で、必要なファイルを確かめる。
+	#[test]
+	#[ignore = "Android SDK、NDK と JDK が必要"]
+	fn compiles_pdf() {
+		let sdk = AndroidSdk::find().unwrap();
+
+		for web_view in [false, true] {
+			let features = AppFeatures {
+				pdf: true,
+				web_view,
+				..AppFeatures::default()
+			};
+
+			compile_services(&sdk, features);
 		}
 	}
 }
