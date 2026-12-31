@@ -81,3 +81,53 @@ fn matches_are_local_to_each_parent_and_each_pass() {
 	app.update(vec![], &css.replace(".missing", ".absent"));
 	assert_eq!(widths(&mut app), [5.0, 5.0, 5.0, 5.0]);
 }
+
+/// 親の押下で継承する値が変わる場合と、入れ子の条件が兄弟に及ぶ場合を調べる。
+#[test]
+fn press_updates_inherited_values_and_nested_sibling_selectors() {
+	let css = "
+		.bar { --size: 40px }
+		.bar:active { --size: 60px }
+		.item { width: var(--size); height: 24px; background: red }
+	";
+	let mut app = App::with_ops(
+		"['create',1,'view'], ['root',1],
+		['create',2,'view'], ['prop',2,'class','bar'], ['insert',1,2,null],
+		['create',3,'view'], ['prop',3,'class','item'], ['insert',2,3,null],
+		['create',4,'view'], ['prop',4,'class','item'], ['insert',2,4,null]",
+		css,
+	);
+
+	assert_eq!(widths(&mut app), [40.0, 40.0]);
+	app.pointer(PointerKind::Mouse, PointerPhase::Down, 5.0, 5.0);
+	assert_eq!(widths(&mut app), [60.0, 60.0]);
+	app.pointer(PointerKind::Mouse, PointerPhase::Up, 5.0, 5.0);
+	assert_eq!(widths(&mut app), [40.0, 40.0]);
+
+	let nested = ".item:where(.item:not(:active) + .item) { width: 80px }";
+
+	app.update(vec![], &format!("{css}{nested}"));
+	assert_eq!(widths(&mut app), [40.0, 80.0]);
+	app.pointer(PointerKind::Mouse, PointerPhase::Down, 5.0, 5.0);
+	assert_eq!(widths(&mut app), [60.0, 60.0]);
+	app.pointer(PointerKind::Mouse, PointerPhase::Cancel, 5.0, 5.0);
+	assert_eq!(widths(&mut app), [40.0, 80.0]);
+}
+
+/// 同じボタンをキーボードで選んでからクリックすると、兄弟側の表示も戻る。
+#[test]
+fn changing_focus_visibility_updates_siblings() {
+	let mut app = App::with_ops(
+		"['create',1,'view'], ['root',1], ['create',2,'button'], ['insert',1,2,null],
+		['create',3,'view'], ['prop',3,'class','note'], ['insert',1,3,null]",
+		"button { width: 40px; height: 36px; background: transparent; outline: none }
+		.note { width: 10px; height: 10px; background: red }
+		button:focus-visible + .note { width: 20px }",
+	);
+
+	assert_eq!(widths(&mut app), [10.0]);
+	assert!(app.key("Tab"));
+	assert_eq!(widths(&mut app), [20.0]);
+	app.click(8.0, 8.0);
+	assert_eq!(widths(&mut app), [10.0]);
+}

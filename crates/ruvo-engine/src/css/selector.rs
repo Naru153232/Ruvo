@@ -67,11 +67,12 @@ impl AttributeOperator {
 	}
 }
 
-/// 祖先か兄弟の条件に使うクラスと属性の名前。ここにない名前は、変わっても他の要素に影響しない。
+/// 祖先か兄弟の条件に使うクラス、属性と状態。ここにないものは、他の要素の照合に影響しない。
 #[derive(Debug, Default)]
 pub struct OuterNames {
 	pub classes: HashSet<String>,
 	pub attributes: HashSet<String>,
+	pub states: HashSet<State>,
 }
 
 /// id、クラス、タグの数。左から順に比べる。
@@ -110,7 +111,7 @@ enum Simple {
 }
 
 /// 操作によって変わる状態。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum State {
 	Hover,
 	Active,
@@ -569,13 +570,16 @@ impl Selector {
 		}
 	}
 
-	/// 一番右ではない要素の条件に使う名前を集める。`outer` は、全体が祖先か兄弟の条件のとき。
+	/// 一番右ではない要素の条件に使う名前と状態を集める。`outer` は、全体が祖先か兄弟の条件のとき。
 	pub fn collect_outer(&self, outer: bool, found: &mut OuterNames) {
 		for (index, (_, compound)) in self.parts.iter().enumerate() {
 			let outer = outer || index > 0;
 
 			for simple in compound {
 				match simple {
+					Simple::State(state) if outer => {
+						found.states.insert(*state);
+					}
 					Simple::Class(class) if outer => {
 						found.classes.insert(class.to_string());
 					}

@@ -9,6 +9,7 @@ use ruvo_platform::{
 };
 use serde_json::{Value, json};
 
+use crate::css::selector::State;
 use crate::edit::{EditCommand, Editor, TextInputState};
 use crate::engine::Engine;
 use crate::hints::{input_hints, is_secure};
@@ -93,9 +94,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	pub(crate) fn focus(&mut self, id: Option<NodeId>, by_keyboard: bool) {
 		let old = self.tree.interaction.focus;
 
-		self.tree.interaction.focus_visible = by_keyboard;
+		let was_visible = std::mem::replace(&mut self.tree.interaction.focus_visible, by_keyboard);
 
 		if old == id {
+			// キーボードで選んだ要素をそのまま押しても :focus-visible は変わる。
+			if was_visible != by_keyboard
+				&& let Some(id) = id
+			{
+				self.tree
+					.mark_changed_state(None, Some(id), &[State::FocusVisible]);
+			}
+
 			return;
 		}
 
@@ -125,7 +134,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.input.left_control = None;
 		}
 
-		self.mark_changed_state(old, id);
+		self.tree.mark_changed_state(
+			old,
+			id,
+			&[State::Focus, State::FocusVisible, State::FocusWithin],
+		);
 		self.input.reveal_focus = id.is_some();
 		self.input.reveal_caret = id.is_some();
 

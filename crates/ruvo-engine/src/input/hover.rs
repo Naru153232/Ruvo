@@ -1,9 +1,11 @@
 //! 押下とホバーの表示、および出入りの通知。
 
 use super::pointer_payload;
+use crate::css::selector::State;
 use crate::engine::Engine;
 use crate::hit::hit_front;
 use crate::selection::can_start_selection;
+use crate::tree::{Reach, Tree};
 use ruvo_platform::{
 	Cursor, JsEngine, NodeId, Platform, PointerButton, PointerEvent, PointerKind, PointerPhase,
 	TextSystem,
@@ -18,7 +20,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			None => active.remove(&event.id),
 		};
 
-		self.mark_changed_state(old, id);
+		self.tree.mark_changed_state(old, id, &[State::Active]);
 
 		if let Some(old) = old.filter(|_| self.tree.hears_press) {
 			let payload = pointer_payload(&self.tree, old, event);
@@ -35,7 +37,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			(found.and_then(|hit| hit.text)).is_some_and(|at| can_start_selection(&self.tree, at));
 		let old = std::mem::replace(&mut self.tree.interaction.hover, id);
 
-		self.mark_changed_state(old, id);
+		self.tree.mark_changed_state(old, id, &[State::Hover]);
 		self.report_hover(old, id);
 		// 通知を受けたアプリが、消していることがある。
 		let id = id.filter(|id| self.tree.get(*id).is_some());
@@ -96,28 +98,103 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.emit(id, kind, payload);
 		}
 	}
+}
 
-	/// 状態が変わった要素のスタイルに印を付ける。両方の祖先に含まれる要素は変わらない。
-	pub(crate) fn mark_changed_state(&mut self, old: Option<NodeId>, new: Option<NodeId>) {
+impl Tree {
+	/// 操作で状態の変わる経路だけを調べる。祖先や兄弟の状態を条件にするルールが
+	/// あるときは、その状態の変更が経路の外にも届くようにする。
+	pub(crate) fn mark_changed_state(
+		&mut self,
+		old: Option<NodeId>,
+		new: Option<NodeId>,
+		states: &[State],
+	) {
 		if old == new {
 			return;
 		}
 
 		let path = |id: Option<NodeId>| -> Vec<NodeId> {
-			id.map_or(Vec::new(), |id| self.tree.path(id).collect())
+			id.map_or(Vec::new(), |id| self.path(id).collect())
 		};
-		let (a, b) = (path(old), path(new));
-		let top = |from: &[NodeId], other: &[NodeId]| {
-			from.iter()
-				.take_while(|id| !other.contains(id))
-				.last()
-				.copied()
-		};
-		let changed = [top(&a, &b), top(&b, &a)];
+		let (mut before, mut after) = (path(old), path(new));
+		let focus = states.contains(&State::Focus) || states.contains(&State::FocusVisible);
 
-		// 子が入れ替わらなくても、`old` と `new` 自身は変わりうる。
-		for id in changed.into_iter().chain([old, new]).flatten() {
-			self.tree.mark_restyle(id);
+		// 共通の祖先は :hover、:active、:focus-within が変わらない。
+		// 親子間でフォーカスが移るときは、親自身を長いほうの経路に 1 回だけ残す。
+		while !before.is_empty() && before.last() == after.last() {
+			if focus && before.len() == 1 {
+				before.clear();
+				break;
+			}
+			if focus && after.len() == 1 {
+				after.clear();
+				break;
+			}
+
+			before.pop();
+			after.pop();
+		}
+
+		let local = self.outer.as_ref().is_some_and(|outer| {
+			!self.has_containers && states.iter().all(|state| !outer.states.contains(state))
+		});
+
+		for branch in [before, after] {
+			if local {
+				// 継承する値が変われば Restyler が子へ伝える。
+				self.restyle
+					.extend(branch.into_iter().map(|id| (id, Reach::Own)));
+			} else if let Some(&top) = branch.last() {
+				self.mark_restyle(top);
+			}
+		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::css::cascade::StyleSet;
+
+	/// 別の状態に兄弟セレクターがあっても、押下のたびに全画面を計算し直さない。
+	#[test]
+	fn pressing_marks_only_the_path_to_the_button() {
+		let mut styles = StyleSet::default();
+		let warnings = styles.replace(vec![ruvo_protocol::Style {
+			id: "app.css".into(),
+			css: ".bar:is(:hover, :focus-within) + view { color: red }
+				.bar > button:not(:active) { color: blue }"
+				.into(),
+		}]);
+		let mut tree = Tree::default();
+
+		assert!(warnings.is_empty(), "{warnings:?}");
+		tree.create(1, "view");
+		tree.set_root(1);
+		tree.create(2, "view");
+		tree.insert(1, 2, None);
+		tree.create(3, "button");
+		tree.insert(2, 3, None);
+		tree.outer = Some(styles.outer_names());
+		tree.depends_on_siblings = styles.depends_on_siblings;
+
+		for (old, new) in [(None, Some(3)), (Some(3), None)] {
+			tree.restyle.clear();
+			tree.mark_changed_state(old, new, &[State::Active]);
+			assert_eq!(
+				tree.restyle,
+				[(3, Reach::Own), (2, Reach::Own), (1, Reach::Own)]
+			);
+		}
+
+		tree.restyle.clear();
+		tree.mark_changed_state(Some(3), Some(2), &[State::Hover]);
+		assert_eq!(tree.restyle, [(2, Reach::Subtree)]);
+
+		for (old, new) in [(Some(2), Some(3)), (Some(3), Some(2))] {
+			tree.restyle.clear();
+			tree.mark_changed_state(old, new, &[State::Focus, State::FocusWithin]);
+			assert_eq!(tree.restyle, [(1, Reach::Subtree)]);
 		}
 	}
 }
