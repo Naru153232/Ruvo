@@ -25,6 +25,14 @@ pub fn sdk_spec() -> String {
 	format!("npm:{CORE}@{VERSION}")
 }
 
+/// クローンの CLI が書く依存の指定。
+///
+/// この版は npm にないことがあるので、公開済みでこの版以下の最新を範囲で指定する。
+/// node_modules には手元の SDK を置く。
+fn clone_spec() -> String {
+	format!("npm:{CORE}@<={VERSION}")
+}
+
 /// アプリの package.json。読めなければ `None`。
 fn manifest(root: &Path) -> Option<Value> {
 	let text = fs::read_to_string(root.join("package.json")).ok()?;
@@ -176,14 +184,14 @@ fn sync_sources(from: &Path, to: &Path) -> Result<()> {
 	Ok(())
 }
 
-/// package.json の SDK の依存をこの CLI の版にする。ほかの行と並び順は変えない。
-fn pin_sdk(root: &Path) -> Result<()> {
+/// package.json の SDK の依存を `wanted` にする。ほかの行と並び順は変えない。
+fn pin_sdk(root: &Path, wanted: &str) -> Result<()> {
 	let path = root.join("package.json");
 	let mut text = fs::read_to_string(&path).context("Cannot read package.json")?;
 	let package: Value = serde_json::from_str(&text).context("package.json is not valid JSON")?;
 
 	if let Some(spec) = package["dependencies"]["ruvo"].as_str() {
-		text = text.replace(&format!("\"{spec}\""), &format!("\"{}\"", sdk_spec()));
+		text = text.replace(&format!("\"{spec}\""), &format!("\"{wanted}\""));
 	}
 
 	if !managed(&package)
@@ -195,39 +203,16 @@ fn pin_sdk(root: &Path) -> Result<()> {
 	write_changed(&path, text.as_bytes())
 }
 
-/// package-lock.json の SDK を、この CLI の版に合わせる。公開前の版は npm で解決できないので
-/// 直接書き換える。合わせるロックファイルがなければ false。
-fn sync_npm_lock(root: &Path) -> Result<bool> {
-	let path = root.join("package-lock.json");
-	let Ok(text) = fs::read_to_string(&path) else {
-		return Ok(false);
-	};
-	let mut lock: Value =
-		serde_json::from_str(&text).context("package-lock.json is not valid JSON")?;
-
-	if !lock["packages"][""]["dependencies"]["ruvo"].is_string() {
-		return Ok(false);
-	}
-
-	lock["packages"][""]["dependencies"]["ruvo"] = sdk_spec().into();
-	lock["packages"]["node_modules/ruvo"] =
-		serde_json::json!({ "name": CORE, "version": VERSION, "license": "MIT" });
-	let mut bytes = serde_json::to_vec_pretty(&lock)?;
-
-	bytes.push(b'\n');
-	write_changed(&path, &bytes)?;
-	Ok(true)
-}
-
-/// クローンの SDK の版に、依存の指定とロックファイルを合わせる。
+/// アプリの依存の指定をクローン向けにし、手元の SDK を node_modules に置く。
+///
+/// ソースの SDK がこの CLI の版でなければ false。
 fn pin_clone(root: &Path, source: &Path) -> Result<bool> {
-	pin_sdk(root)?;
+	pin_sdk(root, &clone_spec())?;
 	let provided = provide_sdk(root, source)?;
-	let name = manager::select(root);
 
-	// ほかの形式は道具に任せる。公開前の版では失敗するので、知らせて続ける。
-	if provided && !(name == "npm" && sync_npm_lock(root)?) && has_lock(root) {
-		if let Err(error) = run(root, name, &["install"]) {
+	// ロックファイルは道具に合わせてもらう。公開済みの版に決まるので、手元の SDK を置き直す。
+	if provided && has_lock(root) {
+		if let Err(error) = run(root, manager::select(root), &["install"]) {
 			eprintln!("Could not update the lock file: {error:#}");
 		}
 
@@ -237,13 +222,22 @@ fn pin_clone(root: &Path, source: &Path) -> Result<bool> {
 	Ok(provided)
 }
 
-/// 管理しているアプリの SDK の版が、この CLI より古いか。
-fn pinned_older(package: &Value) -> bool {
-	package["dependencies"]["ruvo"]
-		.as_str()
-		.and_then(|spec| number(spec.strip_prefix("npm:@ruvodev/core@")?))
-		.zip(number(VERSION))
-		.is_some_and(|(pinned, cli)| pinned < cli)
+/// `ruvo update` で依存を新しくする前の準備。SDK を用意できないときは false。
+///
+/// クローンでは、npm にない版の指定が残っていると道具が失敗するので、先に指定を直す。
+pub fn prepare_sdk(root: &Path, source: &Path) -> Result<bool> {
+	if !is_clone(source) {
+		return Ok(true);
+	}
+
+	let available = manifest(&source.join("packages/ruvo"))
+		.is_some_and(|package| package["version"] == VERSION);
+
+	if available {
+		pin_sdk(root, &clone_spec())?;
+	}
+
+	Ok(available)
 }
 
 /// 依存が足りなければインストールする。`RUVO_NO_INSTALL` を指定すると何もしない。
@@ -266,7 +260,12 @@ fn install_missing(root: &Path, source: &Path) -> Result<()> {
 
 	// クローンから使う CLI は、公開先の有無や古さに関係なく、手元の SDK を使う。
 	if is_managed && is_clone(source) {
-		if package.as_ref().is_some_and(pinned_older) {
+		let outdated = package
+			.as_ref()
+			.and_then(|package| package["dependencies"]["ruvo"].as_str())
+			.is_some_and(|spec| spec.starts_with("npm:@ruvodev/core@") && spec != clone_spec());
+
+		if outdated {
 			pin_clone(root, source)?;
 		} else {
 			provide_sdk(root, source)?;
@@ -281,6 +280,11 @@ fn install_missing(root: &Path, source: &Path) -> Result<()> {
 
 	eprintln!("Installing the dependencies of the app with {name}");
 	let Err(error) = run(root, name, &["install"]) else {
+		// 道具は公開済みの版を入れるので、手元の SDK を置き直す。
+		if is_managed && is_clone(source) {
+			provide_sdk(root, source)?;
+		}
+
 		return Ok(());
 	};
 
@@ -289,8 +293,11 @@ fn install_missing(root: &Path, source: &Path) -> Result<()> {
 		return Err(error.context(problem));
 	}
 
-	let wants_this =
-		manifest(root).is_some_and(|package| package["dependencies"]["ruvo"] == sdk_spec());
+	let wants_this = manifest(root).is_some_and(|package| {
+		let spec = &package["dependencies"]["ruvo"];
+
+		*spec == sdk_spec() || *spec == clone_spec()
+	});
 
 	// 公開前の版やオフラインでは、CLI に付くソースの SDK を置いてから、残りをもう一度入れる。
 	if wants_this && provide_sdk(root, source)? {
@@ -334,7 +341,7 @@ pub fn upgrade_sdk(root: &Path, source: &Path) -> Result<()> {
 	}
 
 	install_sdk(root, &[])?;
-	pin_sdk(root)?;
+	pin_sdk(root, &sdk_spec())?;
 	pnp::link(root)
 }
 
