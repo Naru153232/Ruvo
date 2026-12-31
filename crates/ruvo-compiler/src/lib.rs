@@ -113,7 +113,12 @@ impl Compiler {
 
 	/// アプリのコードが `import.meta.env` で読める公開設定を指定する。
 	pub fn with_public_env(mut self, public_env: PublicEnv) -> Self {
-		self.public_env = public_env;
+		if self.public_env != public_env {
+			// 保存先と同じく、以前の公開値を埋め込んだ変換結果だけを破棄する。
+			self.scripts.retain(|_, script| !script.uses_public_env);
+			self.public_env = public_env;
+		}
+
 		self
 	}
 

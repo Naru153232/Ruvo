@@ -397,3 +397,19 @@ fn value_components_follow_imports() {
 	assert!(!contains(&paste, "ruvo"));
 	assert!(paste.package(true, true).unwrap().features.clipboard);
 }
+
+/// memo と基本要素だけを使う場合は、公開窓口から読み込んでも core と同じ機能になる。
+#[test]
+fn memo_uses_only_core_modules() {
+	let source = r#"import {Text, memo as cache} from "ruvo";
+		export const Label = cache(() => Text);"#;
+	let direct = compile(&source.replace("ruvo", "ruvo/core"));
+	let public = compile(source);
+
+	assert!(!contains(&public, "ruvo"));
+	assert_eq!(public.modules.len(), direct.modules.len());
+	assert_eq!(
+		public.package(true, true).unwrap().features,
+		NativeFeatures::default()
+	);
+}
