@@ -35,8 +35,8 @@ pub struct Config {
 	pub links: Vec<String>,
 	/// アプリに入れてよい公開設定の名前。値は `.env` と環境変数から読む。
 	pub public_env: Vec<String>,
-	/// 書くと、アプリが読める名前を publicEnv とここに書いたものに限る。省略時は限らない。
-	pub secret_env: Option<Vec<String>>,
+	/// 既存アプリ向けに、接頭辞のない名前を個別に許可する。省略時は空。
+	pub secret_env: Vec<String>,
 	/// 暗号化しない `http://` と `ws://` の通信を許す。
 	pub allow_http: bool,
 	/// 配布用の外部画像の取得・展開。省略時はコンパイラが画像の参照から判断する。
@@ -293,7 +293,7 @@ impl Default for Config {
 			signing: Signing::default(),
 			links: Vec::new(),
 			public_env: Vec::new(),
-			secret_env: None,
+			secret_env: Vec::new(),
 			allow_http: false,
 			remote_images: None,
 			widgets: Vec::new(),
@@ -312,9 +312,7 @@ impl Default for Config {
 impl Config {
 	/// publicEnv と secretEnv に登録した名前。
 	pub fn env_names(&self) -> Vec<String> {
-		let secret = self.secret_env.as_deref().unwrap_or_default();
-
-		[self.public_env.as_slice(), secret].concat()
+		[self.public_env.as_slice(), self.secret_env.as_slice()].concat()
 	}
 
 	/// 設定がなければ既定値を使う。読み込み失敗は明示し、外部のリンクをたどらない。
@@ -592,7 +590,7 @@ impl Config {
 			);
 		}
 
-		let secret_env = config.secret_env.as_deref().unwrap_or_default();
+		let secret_env = &config.secret_env;
 
 		for (index, name) in secret_env.iter().enumerate() {
 			ruvo_compiler::check_secret_name(name).map_err(anyhow::Error::msg)?;
@@ -942,14 +940,14 @@ mod tests {
 		}
 	}
 
-	/// secretEnv は秘密の名前を受け付け、CLI が使う名前と重複は断る。
+	/// secretEnv には互換用の名前を指定できる。CLI が使う名前と重複は断る。
 	#[test]
 	fn secret_env_names() {
 		let parse = |names: &str| {
 			Config::parse_for(&format!("export default {{ secretEnv: {names} }}"), None)
 		};
 
-		assert!(parse("['OPENAI_API_KEY', 'STRIPE_SECRET_KEY']").is_ok());
+		assert!(parse("['LEGACY_URL', 'APP_LABEL']").is_ok());
 
 		for names in [
 			"['api_key']",

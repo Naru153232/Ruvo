@@ -1,5 +1,4 @@
-//! アプリに入れる設定。`import.meta.env.名前` を文字列に置き換える。名前を登録しなくても使える。
-//! secretEnv を書いたアプリでは、publicEnv と secretEnv に登録した名前だけを使える。
+//! アプリ用に登録した設定。参照した名前の値だけを文字列に置き換える。
 //!
 //! 値の読み込み元は呼び出し側が決める。ここは名前の規則と、置き換える一覧だけを持つ。
 
@@ -45,18 +44,6 @@ pub fn check_public_name(name: &str) -> Result<(), String> {
 	}
 
 	Ok(())
-}
-
-/// この項目があると、登録していない名前も読める。名前の規則に合わないため、アプリからは参照できない。
-pub const ANY_ENV_NAME: &str = "*";
-
-/// 登録せずに読む名前を含めて、アプリが読める名前かを調べる。
-pub fn check_env_name(name: &str) -> Result<(), String> {
-	if name.starts_with(PUBLIC_PREFIX) {
-		check_public_name(name)
-	} else {
-		check_secret_name(name)
-	}
 }
 
 /// secretEnv に書ける名前かを調べる。

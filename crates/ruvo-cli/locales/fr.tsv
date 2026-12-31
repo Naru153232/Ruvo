@@ -586,7 +586,7 @@ publicEnv names must start with RUVO_PUBLIC_ and use A to Z, 0 to 9 or _	Les nom
 publicEnv lists {} twice	publicEnv contient {} deux fois
 {} has no value. Set it in .env or the environment	{} n'a pas de valeur. Définissez-la dans .env ou dans l'environnement
 {} is not listed in publicEnv or secretEnv in ruvo.config.ts	{} ne figure ni dans publicEnv ni dans secretEnv de ruvo.config.ts
-Warning: if the code reads these with import.meta.env, anyone who has the app can read their values: {}	Avertissement : si le code les lit avec import.meta.env, toute personne qui a l'application peut lire leurs valeurs : {}
+Warning: if the code reads these with import.meta.env or ruvo/env, anyone who has the app can read their values: {}	Avertissement : si le code les lit avec import.meta.env / ruvo/env, toute personne qui a l'application peut lire leurs valeurs : {}
 secretEnv names must start with A to Z, use A to Z, 0 to 9 or _, and not start with RUVO_	Les noms de secretEnv doivent commencer par A à Z, utiliser A à Z, 0 à 9 ou _, et ne pas commencer par RUVO_
 secretEnv lists {} twice	secretEnv contient {} deux fois
 Import names from ruvo/env with { }	Importez les noms de ruvo/env avec { }

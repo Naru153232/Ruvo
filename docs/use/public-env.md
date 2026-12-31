@@ -1,55 +1,56 @@
-# .env の値と API キー
+# アプリで使う公開設定
 
-`.env` に書いた値は、設定を足さずにアプリで読めます。
-
-```dotenv
-# .env（アプリの直下。Git に入れない）
-OPENAI_API_KEY=sk-...
-RUVO_PUBLIC_API_URL=https://api.example.com
-```
-
-```tsx
-const key = import.meta.env.OPENAI_API_KEY;
-```
-
-`ruvo/env` から import しても読めます。
-
-```tsx
-import { OPENAI_API_KEY, RUVO_PUBLIC_API_URL } from "ruvo/env";
-```
-
-`ruvo dev`、`check`、`build` は、名前だけの型の宣言 `src/ruvo-env.d.ts` を作るので、エディターで名前が補完されます。
-名前は `.env`、`.env.local`、`.env.example` と `publicEnv`、`secretEnv` から集めます。このファイルは Git に入れて構いません。
-`.env` を足した直後に `ruvo dev` を起動していれば、保存したときに作り直します。
-`import * as` と default の import、依存パッケージからの import はできません。
-
-コードが参照した値だけがアプリに入ります。
-
-**アプリに入った値は、配布したアプリや Web の画面を持つ人なら取り出せます。** 暗号化や難読化はしません。
-
-- 使える API、アプリやドメイン、使用量の上限を、キーを発行したサービスで制限してください。
-- DB のパスワード、管理用の鍵、課金に上限を付けられないキーは読まないでください。
-  [サーバーに置く形](credentials.md)を使います。
-- `.env` に `RUVO_PUBLIC_` 以外の名前があると、ビルド時に名前を並べて警告します。
-
-## 使える名前
-
-A〜Z で始め、A〜Z、0〜9、`_` だけを使います。`RUVO_` で始まる名前は、CLI の設定と混ざらないように
-`RUVO_PUBLIC_` だけを使えます。`RUVO_PUBLIC_` の名前に `SECRET`、`PASSWORD`、`PASSWD`、`PRIVATE_KEY`、
-`ACCESS_TOKEN`、`REFRESH_TOKEN`、`CREDENTIAL` を含むとエラーにします。
-
-## 使える名前を限る（任意）
-
-うっかり参照した値が入らないようにするには、`secretEnv` を書きます。書いたアプリでは、
-`publicEnv` と `secretEnv` に並べた名前だけを読めます。値は書かず、名前だけを書きます。
+アプリに入れてよい名前を `ruvo.config.ts` に登録します。省略したリストは空として扱います。
+設定がなければ、アプリから `.env` の値やビルドを実行する環境の値を読むことはできません。
 
 ```ts
 // ruvo.config.ts の defineConfig に追加する
 publicEnv: ["RUVO_PUBLIC_API_URL"],
-secretEnv: ["OPENAI_API_KEY"],
 ```
 
-`secretEnv: []` にすると、`publicEnv` の名前だけになります。
+```dotenv
+# .env（アプリの直下。Git に入れない）
+RUVO_PUBLIC_API_URL=https://api.example.com
+```
+
+```tsx
+const url = import.meta.env.RUVO_PUBLIC_API_URL;
+```
+
+`ruvo/env` から名前を指定して読み込むこともできます。
+
+```tsx
+import { RUVO_PUBLIC_API_URL } from "ruvo/env";
+```
+
+登録した名前のうちコードが参照した値だけが入ります。**アプリや Web の配布物から値を取り出せます。**
+パスワード、管理用の鍵、認証トークンなどは登録せず、[サーバーに置きます](credentials.md)。
+
+`ruvo dev`、`check`、`build` は、登録した名前だけで型宣言 `src/ruvo-env.d.ts` を作ります。
+値は書き込みません。設定を変えたら `ruvo check` を実行してください。以前に生成した宣言からも、
+登録を外した名前が消えます。自分で作った同名のファイルは上書きしません。
+`import * as` と default の import、依存パッケージからの import はできません。
+
+## 以前のアプリの移行
+
+これまでは `secretEnv` を省くと、未登録の名前も参照できました。これからは既存アプリでも
+登録が必要です。次の手順で移行してください。
+
+1. `import.meta.env` と `ruvo/env` の参照を調べ、公開できない値をサーバー側に移す。
+2. 公開してよい名前を `RUVO_PUBLIC_` で始まる名前にそろえ、`publicEnv` に登録する。
+   コードと `.env`、CI の環境変数も同じ名前にする。
+3. `ruvo check` を実行する。未登録の名前や値の不足があれば、診断に従って設定を直す。
+
+以前の公開用の名前を変更できない場合は、互換用の `secretEnv: ["LEGACY_LABEL"]` に明示します。
+名前に反して、この指定でも値は配布物から読めます。CLI は登録した名前を警告に出します。
+`secretEnv: []` と省略時の動作は同じです。
+
+## 使える名前
+
+名前は 100 文字以内で、A〜Z、0〜9、`_` だけを使います。`publicEnv` では `RUVO_PUBLIC_` の後に
+1 文字以上が必要です。`SECRET`、`PASSWORD`、`PASSWD`、`PRIVATE_KEY`、`ACCESS_TOKEN`、
+`REFRESH_TOKEN`、`CREDENTIAL` を含むとエラーになります。`secretEnv` の名前は英大文字で始め、
+CLI が使う `RUVO_` で始まる名前は指定できません。
 
 ## 値を読む順
 
@@ -58,9 +59,7 @@ secretEnv: ["OPENAI_API_KEY"],
 | `dev` | 環境変数、`.env.local`、`.env` |
 | `build`、`check`、`lint`、`test`、`inspect`、`benchmark` | 環境変数、`.env` |
 
-- `secretEnv` を書かない場合、同じ名前の環境変数が `.env` より優先します。CI では環境変数で値を渡せます。
-  `.env` の書き方に誤りがあると、警告してそのファイルを読み飛ばします。
-- `secretEnv` を書いた場合、`publicEnv` とともに空なら、どのファイルも読みません。
+- 名前の登録がなければ、どのファイルも読みません。登録がある場合は、ファイルの書き方の誤りもエラーです。
 - 参照した名前の値がどこにもなければ、エラーで止まります。空の値（`NAME=`）は指定ありです。
 - 値を変えた後は、`dev` の端末で `c` を押すか、`dev` を起動し直してください。`.env` と `.env.local` の保存は端末に知らせます。
   次のビルドでは必ず新しい値を使います。

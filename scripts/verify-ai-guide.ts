@@ -32,8 +32,9 @@ for (const name of names) {
 	}
 }
 
+// ruvo/env はアプリごとに CLI が型を生成し、コンパイラが定数に置き換える仮想モジュール。
 for (const [, path] of guide.matchAll(/`ruvo\/([a-z-]+)`/g)) {
-	if (!(`./${path}` in manifest.exports)) {
+	if (path !== "env" && !(`./${path}` in manifest.exports)) {
 		failures.push(`公開していない読み込み先: ruvo/${path}`);
 	}
 }

@@ -61,6 +61,8 @@ export default defineConfig({{
 	name: \"{title}\",
 	version: \"0.1.0\",
 	buildNumber: 1,
+	publicEnv: [],
+	secretEnv: [],
 	// icon: \"icon.png\",
 
 	// {}
