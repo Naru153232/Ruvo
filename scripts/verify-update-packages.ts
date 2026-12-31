@@ -78,6 +78,8 @@ function checkClone(npm: string): void {
 	expect(readFileSync(path, "utf8") === original, "失敗後に書き換えが残りました");
 	expect(!failed.stderr.includes("first-line") && failed.stderr.includes("last-line"), "ログの末尾が不正です");
 	expect(failed.stderr.length < 70_000, "ログが上限を超えています");
+	update(join(work, "no-source"), false);
+	expect(readFileSync(path, "utf8") === original, "配布版の失敗後に書き換えが残りました");
 }
 
 try {
