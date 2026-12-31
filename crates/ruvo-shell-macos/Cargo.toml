@@ -36,8 +36,8 @@ video = ["media", "ruvo-media-apple/video"]
 media = ["dep:ruvo-media-apple"]
 # 同梱版だけが使う。開発版は全アプリで共用するため含めない。
 widgets = ["dep:ruvo-widgets-apple"]
-storage = ["dep:ruvo-storage", "ruvo-storage/settings"]
-files = ["dep:ruvo-storage", "ruvo-storage/files"]
+storage = ["ruvo-host-apple/storage"]
+files = ["ruvo-host-apple/files"]
 
 [dependencies]
 ruvo-engine.workspace = true
@@ -69,7 +69,7 @@ objc2-foundation = "0.3"
 objc2-image-io = "0.3"
 objc2-quartz-core = "0.3"
 ruvo-dev-client = { workspace = true, optional = true }
-ruvo-js-jsc.workspace = true
+ruvo-host-apple.workspace = true
 ruvo-render-cpu.workspace = true
 ruvo-render-apple.workspace = true
 ruvo-native-apple = { workspace = true, optional = true }
@@ -80,5 +80,4 @@ ruvo-services-apple = { workspace = true, optional = true }
 ruvo-svg = { workspace = true, optional = true }
 ruvo-widgets-apple = { workspace = true, optional = true }
 ruvo-text-parley.workspace = true
-ruvo-storage = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

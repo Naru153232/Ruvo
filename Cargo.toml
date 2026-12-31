@@ -25,6 +25,7 @@ ruvo-js-quickjs = { path = "crates/ruvo-js-quickjs" }
 ruvo-text-parley = { path = "crates/ruvo-text-parley" }
 ruvo-svg = { path = "crates/ruvo-svg" }
 ruvo-render-cpu = { path = "crates/ruvo-render-cpu" }
+ruvo-host-apple = { path = "crates/ruvo-host-apple" }
 ruvo-render-apple = { path = "crates/ruvo-render-apple" }
 ruvo-desktop = { path = "crates/ruvo-desktop", default-features = false }
 ruvo-dev-client = { path = "crates/ruvo-dev-client" }

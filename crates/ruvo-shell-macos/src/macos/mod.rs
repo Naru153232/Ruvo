@@ -6,7 +6,13 @@
 //!
 //! AppKit、Engine、JS はすべてメインスレッドで動く。例外は開発サーバーとの通信だけ。
 
+// 起動するコードと保存先を、同じ版の組み合わせから選ぶ。
+#[cfg(feature = "development")]
+use ruvo_host_apple::development as build_mode;
+#[cfg(not(feature = "development"))]
+use ruvo_host_apple::packaged as build_mode;
 use ruvo_platform::msg;
+
 mod accessibility;
 mod app;
 #[cfg(feature = "camera")]
