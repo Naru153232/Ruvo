@@ -29,9 +29,9 @@ function place(name: string, version: string): void {
 	writeFileSync(join(folder, "package.json"), JSON.stringify({ name, version }));
 }
 
-/** 更新を 1 回実行し、標準出力と標準エラーを返す。 */
-function update(source = join(work, "no-source"), success = true): { stdout: string; stderr: string } {
-	const result = spawnSync(ruvo, ["update", "--package-manager", "npm"], {
+/** 版の確認と更新で同じテスト用の保存先とコマンドを使う。 */
+function run(args: string[], source: string, success = true): { stdout: string; stderr: string } {
+	const result = spawnSync(ruvo, args, {
 		cwd: app,
 		encoding: "utf8",
 		env: {
@@ -40,11 +40,18 @@ function update(source = join(work, "no-source"), success = true): { stdout: str
 			RUVO_SOURCE: source,
 			RUVO_LANG: "en",
 			RUVO_NO_UPDATE: "1",
+			RUVO_NO_CONSOLIDATE: "1",
+			RUVO_HOME: join(work, "home"),
 		},
 	});
 
 	expect(result.status === (success ? 0 : 1), `終了状態が違います\n${result.stdout}${result.stderr}`);
 	return result;
+}
+
+/** 更新を 1 回実行し、標準出力と標準エラーを返す。 */
+function update(source = join(work, "no-source"), success = true): { stdout: string; stderr: string } {
+	return run(["update", "--package-manager", "npm"], source, success);
 }
 
 /** 依存の解決が成功しても、続くロックの同期が失敗すれば成功表示を出さない。 */
@@ -111,6 +118,30 @@ function checkConcurrentEdit(npm: string, source: string, original: string): voi
 	expect(result.stderr.includes("retrying ruvo update"), result.stderr);
 }
 
+/** 公開版は番号だけ、手元の SDK は同じ本体の `ruvo version` と同じ表記になる。 */
+function checkLabel(npm: string, source: string, version: string): void {
+	const path = join(app, "package.json");
+	const original = readFileSync(path);
+	const result = run(["--version"], source);
+	const label = result.stdout.trim().replace(/^ruvo /, "");
+
+	expect(label.split(" ")[0] === version, result.stdout + result.stderr);
+	writeFileSync(npm, `#!/bin/sh
+if [ "$1" = install ]; then
+	echo '{"name":"@ruvodev/core","version":"${version}"}' > node_modules/ruvo/package.json
+fi
+`);
+	place("ruvo", "0.0.1");
+	const published = update();
+
+	expect(published.stdout.trim() === `ruvo 0.0.1 → ${version}`, `公開版の表示が違います: ${published.stdout}`);
+	writeFileSync(path, original);
+	place("ruvo", "0.0.1");
+	const updated = update(source);
+
+	expect(updated.stdout.trim() === `ruvo 0.0.1 → ${label}`, `開発版の表示が違います: ${updated.stdout}`);
+}
+
 /** クローンでの更新は、SDK と同じ文字列を使う他の値や既存の管理キーを壊さない。 */
 function checkClone(npm: string): void {
 	const source = join(work, "clone");
@@ -125,7 +156,7 @@ function checkClone(npm: string): void {
 	mkdirSync(join(source, "packages/ruvo/src"), { recursive: true });
 	writeFileSync(join(source, "packages/ruvo/package.json"), JSON.stringify({ version }));
 	writeFileSync(path, original);
-	update(source);
+	checkLabel(npm, source, version);
 
 	const text = readFileSync(path, "utf8");
 	const manifest = JSON.parse(text);
