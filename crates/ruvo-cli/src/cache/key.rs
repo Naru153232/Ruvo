@@ -59,7 +59,9 @@ fn uses_crate(name: &str, build: &Build) -> bool {
 			(build.optimize.is_none() || build.features.audio || build.features.video)
 				&& matches!(build.platform, "macos" | "ios")
 		}
-		"ruvo-render-apple" | "ruvo-js-jsc" => matches!(build.platform, "macos" | "ios"),
+		"ruvo-host-apple" | "ruvo-render-apple" | "ruvo-js-jsc" => {
+			matches!(build.platform, "macos" | "ios")
+		}
 		"ruvo-js-quickjs" => {
 			matches!(build.platform, "headless" | "android" | "linux" | "windows")
 		}

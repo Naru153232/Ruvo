@@ -47,7 +47,7 @@ fn build() -> Build {
 	}
 }
 
-/// Apple の描画、QuickJS、開発用の接続の変更は、それぞれを使うホストだけに反映する。
+/// Apple の共通処理と描画、QuickJS、開発用の接続の変更は、それぞれを使うホストだけに反映する。
 #[test]
 fn host_keys_follow_target_and_development_dependencies() {
 	let dir = source();
@@ -71,6 +71,7 @@ fn host_keys_follow_target_and_development_dependencies() {
 	};
 
 	for (name, expected) in [
+		("ruvo-host-apple", [true, true, false, false, false]),
 		("ruvo-render-apple", [true, true, false, false, false]),
 		(
 			"ruvo-notifications-apple",
