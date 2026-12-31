@@ -265,3 +265,35 @@ test("スクロール終了で別面を縮め、メモリ整理で両方の中�
 	assert.equal(host.native.canvas.height, 1);
 	assert.equal(host.pageRenderer.layers.length, 0);
 });
+
+test("スクロール中に読み上げ情報を受け取ったら前の更新予約を取り消す", async (t) => {
+	const state = await setup(t, "visible");
+	const host = await state.mount("");
+	const ffi = host.createImports();
+	const update = t.mock.method(host.accessibility, "update", () => {});
+	const timers = new Map();
+	let now = 0;
+	let next = 0;
+
+	t.after(() => host.stop());
+	t.mock.method(performance, "now", () => now);
+	t.mock.method(globalThis, "setTimeout", (_, delay) => {
+		timers.set(++next, now + delay);
+		return next;
+	});
+	t.mock.method(globalThis, "clearTimeout", (id) => timers.delete(id));
+
+	for (let i = 0; i <= 10; i++) {
+		now = i * 95;
+		ffi.semantics_later();
+	}
+
+	assert.deepEqual([...timers.values()], [1000]);
+	ffi.semantics(0, 0);
+	assert.equal(update.mock.callCount(), 1);
+	assert.equal(timers.size, 0);
+	ffi.semantics_later();
+	assert.deepEqual([...timers.values()], [now + 150]);
+	host.stop();
+	assert.equal(timers.size, 0);
+});

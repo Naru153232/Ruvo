@@ -158,10 +158,12 @@ impl App {
 		}
 
 		self.sync_native();
+		self.sync_semantics();
+	}
 
-		// スクロール中は位置が毎回変わる。全要素の読み上げ情報を毎フレーム作り直して
-		// DOM に写すと重いので、止まってからまとめて渡す。
-		if self.engine.take_scrolled() {
+	/// 読み上げ位置はまとめて更新する。フォーカスが移ったときはすぐに渡す。
+	fn sync_semantics(&mut self) {
+		if self.engine.scrolled_without_focus_change() {
 			ffi::semantics_later();
 			return;
 		}
@@ -218,9 +220,9 @@ impl App {
 		if (top - painted).abs() > margin * 0.6 || self.engine.native_surface_visible() {
 			self.engine.invalidate();
 			self.draw();
+		} else {
+			self.sync_semantics();
 		}
-
-		ffi::semantics_later();
 	}
 
 	/// ホイールを Engine が受けるかを返す。

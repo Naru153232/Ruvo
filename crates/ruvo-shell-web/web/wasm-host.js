@@ -224,7 +224,7 @@ export class WasmHost {
 		this.pageRenderer?.trim();
 	}
 
-	/** 読み上げ情報の更新を、スクロールが落ち着くまで待つ。 */
+	/** 読み上げ情報の更新を、スクロールが落ち着くか期限が来るまで待つ。 */
 	deferSemantics() {
 		if (this.hasFailed) {
 			return;
@@ -291,7 +291,11 @@ export class WasmHost {
 			log: (level, text, length) => {
 				(LOG_METHODS[level] ?? LOG_METHODS[1])(read(text, length));
 			},
-			semantics: (text, length) => this.accessibility.update(read(text, length)),
+			semantics: (text, length) => {
+				clearTimeout(this.semanticsTimer);
+				this.semanticsDeadline = null;
+				this.accessibility.update(read(text, length));
+			},
 			semantics_later: () => this.deferSemantics(),
 			native_layout: (x, y, width, view, height, top, margin) => {
 				this.native.layout({ x, y, width, view, height, top, margin });
