@@ -98,3 +98,69 @@ fn explicit_selection() {
 	assert!(flags.network);
 	assert!(!flags.png);
 }
+
+/// 外部画像の判定が URL に含まれる単語や圧縮の有無に左右されないことを確かめる。
+#[test]
+fn tab_icons_and_avatar_select_external_images() {
+	for (body, remote) in [
+		(
+			r#"<BottomTab.Item title="A" icon="https://example.invalid/a.png"/>"#,
+			true,
+		),
+		(
+			r#"<BottomTab.Item title="B" icon="https://example.invalid/image.png"/>"#,
+			true,
+		),
+		(
+			r#"<Tab.Item title="C" options={{selectedIcon:"https://example.invalid/b.png"}}/>"#,
+			true,
+		),
+		(
+			r#"<BottomTabs items={[{icon:"https://example.invalid/c.png"}]}/>"#,
+			true,
+		),
+		(
+			r#"<Avatar name="D" src="https://example.invalid/d.png"/>"#,
+			true,
+		),
+		(
+			r#"<BottomTab.Item title="E" icon="http://example.invalid/a.png"/>"#,
+			false,
+		),
+		(
+			r#"<BottomTab.Item title="F" icon="asset:local.png"/>"#,
+			false,
+		),
+		(
+			r#"<Other.Item title="G" icon="https://example.invalid/image.png"/>"#,
+			false,
+		),
+	] {
+		let root = tempfile::tempdir().unwrap();
+		let entry = format!(
+			r#"import {{BottomTab, Tab, Avatar}} from "ruvo";
+			import {{BottomTabs}} from "ruvo/bottom-tabs";
+			const Other = {{ Item: () => null }};
+			export default function App(){{ return {body}; }}"#
+		);
+
+		fs::write(root.path().join("entry.tsx"), entry).unwrap();
+		let set = Compiler::new(root.path(), "entry.tsx").build_all().unwrap();
+
+		for minify in [false, true] {
+			let f = set.package(true, minify).unwrap().features;
+
+			assert_eq!(
+				[f.network, f.png, f.jpeg, f.gif, f.webp],
+				[remote; 5],
+				"{body}"
+			);
+		}
+
+		let explicit = set
+			.package_configured(true, false, false, Some(!remote))
+			.unwrap();
+
+		assert_eq!(explicit.features.network, !remote);
+	}
+}

@@ -26,7 +26,7 @@ export default function App() {
 
 ## 配布版での機能選択
 
-`Image`、`ImageBackground`、`image` の `src` と `source` を調べます。説明文に書いた URL や外部ブラウザに渡すリンクは対象外です。URL を組み立てる式や、実行時まで出所の分からない値には、外部からの取得と PNG・JPEG・GIF・WebP の展開を含めます。
+`Image`、`ImageBackground`、`image` の `src` と `source`、`Avatar` の `src` を調べます。タブの `icon` と `selectedIcon` に直接書いた URL も対象です。説明文に書いた URL や外部ブラウザに渡すリンクは対象外です。URL を組み立てる式や、実行時まで出所の分からない値には、外部からの取得と PNG・JPEG・GIF・WebP の展開を含めます。
 
 間接的な呼び出しなどで自動判定が合わないときには、[設定](../api/configuration.md) の `remoteImages` に `true` を指定できます。動的に選ぶ画像がすべて同梱素材や撮影した写真の場合は `false` で追加を省けます。通信 API や動画など別の機能が必要とする権限と、同梱素材の展開はそのまま残ります。`ruvo inspect --json` で選ばれた機能を確認できます。
 
