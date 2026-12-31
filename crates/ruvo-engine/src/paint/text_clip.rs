@@ -1,6 +1,6 @@
 //! `background-clip: text` の、文字の形による背景の切り抜き。
 
-use std::sync::Arc;
+use std::rc::Rc;
 
 use ruvo_platform::{Color, Command, Point, Rect, TextLayout, Transform, recolor, remove_shadows};
 
@@ -52,7 +52,7 @@ impl Painter<'_> {
 			return;
 		}
 
-		(self.commands).insert(start, Command::PushMask(Arc::new(shapes)));
+		(self.commands).insert(start, Command::PushMask(Rc::new(shapes)));
 		self.commands.push(Command::PopMask);
 	}
 

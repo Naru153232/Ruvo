@@ -1,16 +1,16 @@
 //! 共通Engineの入口。ホストから更新とイベントを受け取り、画面を返す。
 
 mod host_events;
+mod layer;
 mod requests;
 mod updates;
-mod layer;
 
 use std::collections::HashMap;
 use std::rc::Rc;
 
 use ruvo_platform::{
-	Event, JsEngine, Lifecycle, LogLevel, NodeId, Platform, Scene, ScriptError, TextSystem, Time,
-	Viewport,
+	Event, JsEngine, Lifecycle, LogLevel, NodeId, Platform, Rect, Scene, ScriptError, TextSystem,
+	Time, Viewport,
 };
 use ruvo_protocol::{EngineError, EngineMessage};
 use serde_json::{Value, json};
@@ -59,6 +59,8 @@ fn permit_http(overlays: &mut [ruvo_platform::Overlay]) {
 
 /// スクロールがこのミリ秒だけ止まったら、読み上げ情報を作り直す。
 const SEMANTICS_QUIET: Time = 150.0;
+/// 連続した移動中でも、Web と同じく最初の延期から 1 秒以内に更新する。
+const SEMANTICS_LIMIT: Time = 1000.0;
 
 /// アプリ1つ分のEngine。1つのスレッドだけで使う。
 pub struct Engine<P, J, T> {
@@ -99,6 +101,10 @@ pub struct Engine<P, J, T> {
 	pub(crate) scrolled: bool,
 	/// スクロール中で後回しにした読み上げ情報を、作り直す時刻。
 	semantics_at: Option<Time>,
+	/// 次のスクロールで延ばさない、読み上げ情報の更新期限。
+	semantics_limit: Option<Time>,
+	/// 前の描画で読み上げ情報を判断したときのフォーカス。
+	semantics_focus: Option<NodeId>,
 	/// スクロール中に描いた画素を使い回す状態。
 	layers: layer::Layers,
 	/// ホストの標準のスクロールに任せている要素。
@@ -240,6 +246,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			dirty: true,
 			scrolled: false,
 			semantics_at: None,
+			semantics_limit: None,
+			semantics_focus: None,
 			layers: Default::default(),
 			native: None,
 			background: false,
@@ -360,6 +368,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 作り直せるものを捨てる。画面に見せているものは残す。
 	fn release_caches(&mut self) {
+		self.release_layer();
 		self.remote_images.forget();
 		// 表示中の `svg` 要素が使っている結果だけを残す。
 		self.svg_cache
@@ -401,6 +410,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		if background != self.background {
 			self.background = background;
 
+			if background {
+				self.release_layer();
+			}
+
 			if background && let Err(error) = self.location.pause(&mut self.platform, &mut self.js)
 			{
 				self.report(&error, None);
@@ -436,7 +449,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		self.input_wake(now);
 
-		// スクロールが止まった。もう1回描いて、ホストに読み上げ情報を作り直させる。
+		// 移動が止まるか更新期限が来たら、もう1回描いてホストに読み上げ情報を作り直させる。
 		if !self.background && self.semantics_at.is_some_and(|at| at <= now) {
 			self.semantics_at = None;
 			self.dirty = true;
@@ -679,7 +692,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.storage_wake = crate::storage::next_wake(&mut self.platform, self.storage_wake);
 		let storage_wake = self.storage_wake.filter(|_| !self.background);
 		let semantics_wake = self.semantics_at.filter(|_| !self.background);
-		let wakes = [js_wake, self.input.next_wake(), storage_wake, semantics_wake];
+		let wakes = [
+			js_wake,
+			self.input.next_wake(),
+			storage_wake,
+			semantics_wake,
+		];
 		let wake = wakes.into_iter().flatten().reduce(f64::min);
 
 		if wake != self.requested_wake {
@@ -708,15 +726,34 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		std::mem::take(&mut self.scrolled)
 	}
 
-	/// 描いた直後にホストが呼ぶ。スクロール中なら真を返し、読み上げ情報の作り直しを
-	/// 止まった後まで後回しにする。全要素を毎フレーム調べ直すと、スクロールが重くなる。
+	/// フォーカスを変えずにスクロールしたときだけ、読み上げ位置の更新を待てる。
+	/// 独自のタイマーを使う Web と、それ以外のホストで同じ判断をする。
+	pub fn scrolled_without_focus_change(&mut self) -> bool {
+		let focus = self.tree.interaction.focus;
+		let previous = std::mem::replace(&mut self.semantics_focus, focus);
+
+		self.take_scrolled() && focus == previous
+	}
+
+	/// 描画直後の読み上げ情報の作り直しを、移動が止まるか期限が来るまで後回しにする。
 	pub fn defer_semantics(&mut self) -> bool {
-		if !self.take_scrolled() {
-			self.semantics_at = None;
+		let now = self.platform.now();
+
+		if !self.scrolled_without_focus_change()
+			|| self.semantics_limit.is_some_and(|limit| now >= limit)
+		{
+			self.semantics_limit = None;
+
+			if self.semantics_at.take().is_some() {
+				self.settle();
+			}
+
 			return false;
 		}
 
-		self.semantics_at = Some(self.platform.now() + SEMANTICS_QUIET);
+		let limit = *self.semantics_limit.get_or_insert(now + SEMANTICS_LIMIT);
+
+		self.semantics_at = Some((now + SEMANTICS_QUIET).min(limit));
 		self.settle();
 		true
 	}
@@ -841,6 +878,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			tree: &self.tree,
 			text: &mut self.text,
 			viewport: &self.viewport,
+			bounds: Rect::new(0.0, 0.0, self.viewport.width, self.viewport.height),
 			caret_visible: self.input.caret_visible(now),
 			bars: &self.input.scrolling.bars,
 			selected: selected_ranges(&self.tree),

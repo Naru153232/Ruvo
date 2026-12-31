@@ -12,12 +12,16 @@ use ruvo_platform::{
 	Time, Viewport,
 };
 use ruvo_protocol::EngineMessage;
-use ruvo_render_cpu::CpuRenderer;
+use ruvo_render_cpu::{CpuRenderer, Frame};
 use ruvo_text_parley::ParleyText;
 
 use crate::Result;
 use crate::host::{HeadlessPlatform, Requests};
 use crate::picture::write_png;
+
+#[cfg(test)]
+#[path = "app/scroll_tests.rs"]
+mod scroll_tests;
 
 /// 描画の間隔。
 const FRAME: Duration = Duration::from_millis(16);
@@ -116,15 +120,19 @@ impl App {
 	}
 
 	/// 描いて、保存先があれば画像にする。
-	fn draw(&mut self) -> Result<()> {
+	fn draw(&mut self) -> Result<Frame<'_>> {
 		self.last_frame = Instant::now();
-		let frame = self.renderer.draw(self.engine.frame());
+		self.engine.enable_scroll_layer();
+		self.engine.frame();
+		self.renderer.set_scroll_layer(self.engine.scroll_layer());
+
+		let frame = self.renderer.draw(self.engine.last_frame());
 
 		if let Some(path) = &self.output {
 			write_png(path, frame.width, frame.height, frame.pixels)?;
 		}
 
-		Ok(())
+		Ok(frame)
 	}
 
 	/// 動きが終わるまで時計を進めて描く。

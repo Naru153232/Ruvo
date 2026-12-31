@@ -15,6 +15,9 @@ import {
 import { Projector, flattened, projected } from "./projector.js";
 
 const MAX_CACHED_COLORS = 1024;
+/** 再利用用に残す中間面は 2 枚、RGBA8 換算で合計 16 MiB まで。描画中の面は含めない。 */
+const MAX_CACHED_LAYERS = 2;
+const MAX_CACHED_PIXELS = 4 * 1024 * 1024;
 /** @type {CanvasLineCap[]} 線の端の形。番号は src/wasm/renderer.rs と一致させること。 */
 const CAPS = ["butt", "round", "square"];
 /** @type {CanvasLineJoin[]} 線の角の形。番号は src/wasm/renderer.rs と一致させること。 */
@@ -81,13 +84,19 @@ export class CanvasRenderer {
 		if (this.canvas.width !== width || this.canvas.height !== height) {
 			this.canvas.width = width;
 			this.canvas.height = height;
-			this.layers = [];
+			this.trim();
 		}
 	}
 
 	/** 作り直せるキャッシュを捨てる。 */
 	trim() {
+		for (const { canvas } of this.layers) {
+			canvas.width = 1;
+			canvas.height = 1;
+		}
+
 		this.layers = [];
+		this.projector = null;
 		this.colors.clear();
 	}
 
@@ -654,8 +663,15 @@ export class CanvasRenderer {
 		parent.restore();
 		layer.restore();
 
-		if (this.isScreenSize(layer.canvas.width, layer.canvas.height)) {
+		const { width, height } = layer.canvas;
+		const count = this.layers.length + 1;
+
+		if (this.isScreenSize(width, height) && count <= MAX_CACHED_LAYERS &&
+			count * width * height <= MAX_CACHED_PIXELS) {
 			this.layers.push(layer);
+		} else {
+			layer.canvas.width = 1;
+			layer.canvas.height = 1;
 		}
 
 		this.clips.pop();

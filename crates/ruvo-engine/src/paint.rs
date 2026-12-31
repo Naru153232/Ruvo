@@ -48,6 +48,8 @@ pub struct Painter<'a> {
 	pub stacking: Stacking<'a>,
 	pub text: &'a mut dyn TextSystem,
 	pub viewport: &'a Viewport,
+	/// 描く面で見える範囲。CSS の長さや倍率の基準には元の viewport を使う。
+	pub bounds: Rect,
 	/// キャレットを見せるか。点滅の途中では消える。
 	pub caret_visible: bool,
 	/// 今見せるスクロールバー。
@@ -138,12 +140,9 @@ pub fn paint_subtree(mut painter: Painter<'_>, id: NodeId) -> Option<Scene> {
 		return None;
 	}
 
-	let origin = Point {
-		x: -rect.x,
-		y: -rect.y,
-	};
-
-	painter.node(id, origin, None);
+	// node は親の原点ではなく、描く要素自体の左上を受け取る。
+	painter.bounds = Rect::new(0.0, 0.0, rect.width, rect.height);
+	painter.node(id, Point::default(), None);
 
 	let (mut commands, top) = painter.layers.finish(painter.commands);
 

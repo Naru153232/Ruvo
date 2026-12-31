@@ -173,8 +173,10 @@ impl CpuRenderer {
 		let cover = draw(mask);
 
 		for (pixel, cover) in pixels
-			.chunks_exact_mut(PIXEL)
-			.zip(cover.chunks_exact(PIXEL))
+			.as_chunks_mut::<PIXEL>()
+			.0
+			.iter_mut()
+			.zip(cover.as_chunks::<PIXEL>().0)
 		{
 			let amount = u16::from(cover[3]);
 

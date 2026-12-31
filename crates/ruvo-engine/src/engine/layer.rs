@@ -3,12 +3,11 @@
 //! 位置の計算と操作の受け付けは、今までどおり Engine が行う。変わったのがスクロール位置だけなら、
 //! 命令を作り直さず、ホストの描画に [`ScrollLayer`] を渡す。
 
-use std::sync::Arc;
+use std::rc::Rc;
 
 use ruvo_platform::{JsEngine, NodeId, Platform, ScrollLayer, TextSystem};
 
 use super::Engine;
-use crate::css::length::Length;
 use crate::scroll::{NativePage, persistent_bar};
 
 /// 使い回しの状態。
@@ -23,7 +22,7 @@ pub(crate) struct Layers {
 	/// 対象の要素。まだ調べていなければ `None`。
 	page: Option<Option<NativePage>>,
 	/// 今の画面に使う面。
-	current: Option<Arc<ScrollLayer>>,
+	current: Option<Rc<ScrollLayer>>,
 	/// 中身を描いたときのスクロール位置。
 	built_top: f32,
 	/// 面の番号を作る数。
@@ -37,7 +36,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// 直前の画面で使う面。`None` なら、画面の命令をそのまま描く。
-	pub fn scroll_layer(&self) -> Option<Arc<ScrollLayer>> {
+	pub fn scroll_layer(&self) -> Option<Rc<ScrollLayer>> {
 		self.layers.current.clone()
 	}
 
@@ -70,11 +69,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 使い回せる主なスクロールを返す。
 	fn layer_page(&self) -> Option<NativePage> {
 		let page = self.native_page()?;
-		let square = [[Length::ZERO; 2]; 4];
-		let rounded = (self.tree.path(page.id))
-			.any(|id| self.tree.nodes[&id].style.paint.radius != square);
-		let usable = !rounded
-			&& self.top.commands.is_empty()
+		let usable = self.top.commands.is_empty()
 			&& self.front.is_none()
 			&& !persistent_bar(&self.tree, page.id)
 			&& !self.holds_surface(page.id);
@@ -123,8 +118,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		true
 	}
 
-	/// 使い回しをやめる。
+	/// 再利用をやめ、中身を描く命令を手放す。古い下地だけを再表示しないようにする。
+	pub(super) fn release_layer(&mut self) {
+		self.dirty |= self.layers.moved || self.layers.current.is_some();
+		self.forget_layer();
+	}
+
+	/// 次の全体描画で使い回しをやめる。
 	fn forget_layer(&mut self) {
+		self.layers.moved = false;
 		self.layers.warm = false;
 		self.layers.page = None;
 		self.layers.current = None;
@@ -136,7 +138,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return false;
 		};
 		let top = node.layout.scroll.y;
-		let margin = (page.rect.height * 0.5).ceil();
+
+		// 行ごとの丸め方が変わる位置では、整数行のコピーだけで同じ画素にできない。
+		if (top * self.viewport.scale).fract() != 0.0 {
+			return false;
+		}
+
+		let margin = page.margin;
 		let kept = (self.layers.current.as_ref())
 			.filter(|_| (top - self.layers.built_top).abs() <= margin)
 			.map(|layer| (layer.key, layer.content.clone()));
@@ -162,12 +170,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 				self.layers.built_top = top;
 				self.layers.count += 1;
-				(self.layers.count, Arc::new(scene))
+				(self.layers.count, Rc::new(scene))
 			}
 		};
 		let bars = self.layer_bars(page.id, page.rect);
 
-		self.layers.current = Some(Arc::new(ScrollLayer {
+		self.layers.current = Some(Rc::new(ScrollLayer {
 			base,
 			key,
 			rect: page.rect,

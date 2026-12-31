@@ -22,8 +22,18 @@ class Element extends EventTarget {
 	/** 親からの削除を受け取る。 */
 	remove() {}
 
-	/** 描画そのものはテストしない。 */
-	getContext() { return {}; }
+	/** 中間面の確保、再利用、解放に必要な Canvas 2D の操作だけを受け取る。 */
+	getContext() {
+		return {
+			canvas: this,
+			save: () => {},
+			restore: () => {},
+			setTransform: () => {},
+			getTransform: () => ({ e: 0, f: 0 }),
+			clearRect: () => {},
+			drawImage: () => {},
+		};
+	}
 
 	/** 一定の大きさの画面を返す。 */
 	getBoundingClientRect() { return { width: 100, height: 100, left: 0, top: 0 }; }
@@ -198,4 +208,92 @@ test("開発接続の準備中に停止したら遅れて届いた接続先を�
 	await preparing;
 	await connection.connect();
 	assert.equal(open.mock.callCount(), 0);
+});
+
+test("スクロール終了で別面を縮め、メモリ整理で両方の中間面を手放す", async (t) => {
+	const state = await setup(t, "visible");
+	const host = await state.mount("");
+	const ffi = { ...host.createImports(), ...host.createDrawImports() };
+
+	t.after(() => host.stop());
+
+	/** 半透明のまとまりを 3 段重ねてから全部閉じる。 */
+	function drawLayers(width, height) {
+		ffi.draw_resize(width, height);
+
+		for (let i = 0; i < 3; i++) {
+			ffi.draw_push_opacity(0.5);
+		}
+
+		for (let i = 0; i < 3; i++) {
+			ffi.draw_pop_opacity();
+		}
+	}
+
+	drawLayers(390, 844);
+	assert.equal(host.renderer.layers.length, 2);
+	ffi.native_layout(0, 0, 390, 844, 2540, 0, 422);
+	ffi.draw_target(1);
+	drawLayers(1170, 5064);
+	assert.equal(host.pageRenderer.layers.length, 0);
+	drawLayers(1170, 3428);
+	assert.equal(host.pageRenderer.layers.length, 1);
+
+	const kept = [...host.renderer.layers, ...host.pageRenderer.layers];
+
+	ffi.draw_trim();
+	assert.equal(host.renderer.layers.length, 0);
+	assert.equal(host.pageRenderer.layers.length, 0);
+	assert.ok(kept.every(({ canvas }) => canvas.width === 1 && canvas.height === 1));
+	assert.equal(host.native.canvas.height, 3428);
+
+	drawLayers(1170, 3428);
+	ffi.draw_target(0);
+	ffi.native_end();
+	assert.equal(host.pageRenderer.layers.length, 0);
+	assert.equal(host.native.canvas.width, 1);
+	assert.equal(host.native.canvas.height, 1);
+	assert.equal(host.canvas.height, 844);
+
+	// 次の一覧は同じ要素を再利用して描ける。
+	ffi.native_layout(0, 0, 390, 844, 2540, 200, 422);
+	ffi.draw_target(1);
+	drawLayers(390, 1688);
+	assert.equal(host.native.canvas.height, 1688);
+	ffi.draw_target(0);
+	host.stop();
+	assert.equal(host.native.canvas.height, 1);
+	assert.equal(host.pageRenderer.layers.length, 0);
+});
+
+test("スクロール中に読み上げ情報を受け取ったら前の更新予約を取り消す", async (t) => {
+	const state = await setup(t, "visible");
+	const host = await state.mount("");
+	const ffi = host.createImports();
+	const update = t.mock.method(host.accessibility, "update", () => {});
+	const timers = new Map();
+	let now = 0;
+	let next = 0;
+
+	t.after(() => host.stop());
+	t.mock.method(performance, "now", () => now);
+	t.mock.method(globalThis, "setTimeout", (_, delay) => {
+		timers.set(++next, now + delay);
+		return next;
+	});
+	t.mock.method(globalThis, "clearTimeout", (id) => timers.delete(id));
+
+	for (let i = 0; i <= 10; i++) {
+		now = i * 95;
+		ffi.semantics_later();
+	}
+
+	assert.deepEqual([...timers.values()], [1000]);
+	ffi.semantics(0, 0);
+	assert.equal(update.mock.callCount(), 1);
+	assert.equal(timers.size, 0);
+	ffi.semantics_later();
+	assert.deepEqual([...timers.values()], [now + 150]);
+	host.stop();
+	assert.equal(timers.size, 0);
 });
