@@ -3,6 +3,7 @@
 //! 座標は論理ピクセル。描画側は [`Scene::scale`] を掛けて物理ピクセルにする。
 //! `Push*` は対応する `Pop*` まで効き、必ず対になる。
 
+use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::filter::Filter;
@@ -32,7 +33,7 @@ pub struct ScrollLayer {
 	/// 中身の上端から、枠に見せる位置までの距離。
 	pub shift: f32,
 	/// 上下に余分を付けた中身。背景は不透明。
-	pub content: Arc<Scene>,
+	pub content: Rc<Scene>,
 	/// 最後に重ねるスクロールバー。
 	pub bars: Vec<(Rect, Color)>,
 }
@@ -127,7 +128,7 @@ pub enum Command {
 	PopFilter,
 	/// ここから対応する [`Command::PopMask`] までを1枚にまとめ、別に描いた命令の不透明度を掛けて
 	/// 重ねる。命令が何も塗らない部分は見えなくなる。
-	PushMask(Arc<Vec<Command>>),
+	PushMask(Rc<Vec<Command>>),
 	PopMask,
 	/// ここまでに描いた内容のうち、`shape` の中に効果をかける。
 	Backdrop {

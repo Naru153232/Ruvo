@@ -3,7 +3,7 @@
 //! 位置の計算と操作の受け付けは、今までどおり Engine が行う。変わったのがスクロール位置だけなら、
 //! 命令を作り直さず、ホストの描画に [`ScrollLayer`] を渡す。
 
-use std::sync::Arc;
+use std::rc::Rc;
 
 use ruvo_platform::{JsEngine, NodeId, Platform, ScrollLayer, TextSystem};
 
@@ -22,7 +22,7 @@ pub(crate) struct Layers {
 	/// 対象の要素。まだ調べていなければ `None`。
 	page: Option<Option<NativePage>>,
 	/// 今の画面に使う面。
-	current: Option<Arc<ScrollLayer>>,
+	current: Option<Rc<ScrollLayer>>,
 	/// 中身を描いたときのスクロール位置。
 	built_top: f32,
 	/// 面の番号を作る数。
@@ -36,7 +36,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// 直前の画面で使う面。`None` なら、画面の命令をそのまま描く。
-	pub fn scroll_layer(&self) -> Option<Arc<ScrollLayer>> {
+	pub fn scroll_layer(&self) -> Option<Rc<ScrollLayer>> {
 		self.layers.current.clone()
 	}
 
@@ -163,12 +163,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 				self.layers.built_top = top;
 				self.layers.count += 1;
-				(self.layers.count, Arc::new(scene))
+				(self.layers.count, Rc::new(scene))
 			}
 		};
 		let bars = self.layer_bars(page.id, page.rect);
 
-		self.layers.current = Some(Arc::new(ScrollLayer {
+		self.layers.current = Some(Rc::new(ScrollLayer {
 			base,
 			key,
 			rect: page.rect,

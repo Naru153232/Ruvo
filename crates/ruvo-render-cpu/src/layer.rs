@@ -2,7 +2,7 @@
 //!
 //! 下の画面と中身を一度だけ描き、毎回の描画では行を写すだけにする。
 
-use std::sync::Arc;
+use std::rc::Rc;
 
 use ruvo_platform::{Color, Rect, Scene, ScrollLayer};
 
@@ -22,7 +22,7 @@ pub(crate) struct Cache {
 impl CpuRenderer {
 	/// 次の [`Self::draw`] か [`Self::draw_into`] を、`layer` を使って描く。`None` なら、
 	/// 描いておいた画素を手放す。
-	pub fn set_scroll_layer(&mut self, layer: Option<Arc<ScrollLayer>>) {
+	pub fn set_scroll_layer(&mut self, layer: Option<Rc<ScrollLayer>>) {
 		if layer.is_none() {
 			self.layers = None;
 		}
@@ -109,7 +109,8 @@ fn copy_rows(layer: &ScrollLayer, scale: f32, cache: &Cache, size: (u16, u16), p
 /// 不透明な画面の四角形に、半透明の色を重ねる。
 fn blend(pixels: &mut [u8], size: (u16, u16), scale: f32, rect: Rect, color: Color) {
 	let (width, height) = (usize::from(size.0), usize::from(size.1));
-	let physical = |length: f32, limit: usize| ((length * scale).round().max(0.0) as usize).min(limit);
+	let physical =
+		|length: f32, limit: usize| ((length * scale).round().max(0.0) as usize).min(limit);
 	let (left, right) = (physical(rect.x, width), physical(rect.right(), width));
 	let (top, bottom) = (physical(rect.y, height), physical(rect.bottom(), height));
 	let alpha = color.a.clamp(0.0, 1.0);
@@ -122,7 +123,8 @@ fn blend(pixels: &mut [u8], size: (u16, u16), scale: f32, rect: Rect, color: Col
 			for (channel, value) in source.iter().enumerate() {
 				let below = f32::from(pixels[at + channel]);
 
-				pixels[at + channel] = (value * 255.0 * alpha + below * (1.0 - alpha)).round() as u8;
+				pixels[at + channel] =
+					(value * 255.0 * alpha + below * (1.0 - alpha)).round() as u8;
 			}
 		}
 	}

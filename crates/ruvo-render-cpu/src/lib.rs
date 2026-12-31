@@ -15,6 +15,7 @@ mod shapes;
 mod workspace;
 
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use ruvo_platform::{Brush, Color, Command, FillRule, GlyphRun, ImageId, Scene, ScrollLayer};
@@ -85,7 +86,7 @@ pub struct CpuRenderer {
 	/// 変わった部分だけを描き直すか。
 	partial: bool,
 	/// 次の描画で使う、スクロール中の面。
-	pending: Option<Arc<ScrollLayer>>,
+	pending: Option<Rc<ScrollLayer>>,
 	/// スクロール中の面のために描いた画素。
 	layers: Option<layer::Cache>,
 	/// 部分再描画が無効なら、常に `None`。
@@ -104,17 +105,21 @@ const MAX_THREADS: usize = 4;
 /// 画面全体を塗る描画面。呼び出し元の分を残して、残りの芯で分けて塗る。
 fn screen_context(size: (u16, u16)) -> RenderContext {
 	let cores = std::thread::available_parallelism().map_or(1, usize::from);
-	let mut settings = RenderSettings::default();
+	let settings = RenderSettings {
+		num_threads: cores.saturating_sub(1).min(MAX_THREADS) as u16,
+		..RenderSettings::default()
+	};
 
-	settings.num_threads = cores.saturating_sub(1).min(MAX_THREADS) as u16;
 	RenderContext::new_with(size.0, size.1, settings)
 }
 
 /// 効果の作業領域や仮の描画面。何度も作るので、スレッドは持たせない。
 pub(crate) fn single_context(size: (u16, u16)) -> RenderContext {
-	let mut settings = RenderSettings::default();
+	let settings = RenderSettings {
+		num_threads: 0,
+		..RenderSettings::default()
+	};
 
-	settings.num_threads = 0;
 	RenderContext::new_with(size.0, size.1, settings)
 }
 
