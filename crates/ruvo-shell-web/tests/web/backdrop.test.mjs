@@ -282,3 +282,40 @@ test("空の効果と画面外は省き、大きなぼかしの余白を各辺51
 	renderer.pop();
 	assert.deepEqual(draws[0], [438, 18, 1044, 1044, 0, 0, 1044, 1044]);
 });
+
+/** スクロール面の上で、各中間面の余白は合成時に一度だけ差し引く。 */
+test("スクロール中の半透明とマスクを 3 段重ね、異なる倍率で座標が戻ることを確かめる", (t) => {
+	const { renderer, draws } = screen(t);
+
+	for (const scale of [1, 1.25, 1.5, 2, 2.5, 2.625, 3]) {
+		renderer.resize(128 * scale, 160 * scale);
+		renderer.begin(scale, 0);
+
+		for (const top of [0, 2.5, 2304, 2.5, 0]) {
+			renderer.pushTransform(Float32Array.of(1, 0, 0, 1, 11.25, 40 - top));
+			const outer = renderer.context.getTransform();
+
+			renderer.pushOpacity(0.75, 5);
+			renderer.pushOpacity(0.25, 8);
+			renderer.beginMask();
+
+			const inner = renderer.context.getTransform();
+
+			renderer.popOpacity();
+			renderer.popOpacity(8);
+			renderer.popOpacity(5);
+			assert.deepEqual(renderer.context.getTransform(), outer);
+			renderer.pop();
+			assert.equal(draws.length, 3);
+
+			const point = [inner.e, inner.f];
+
+			for (const [x, y] of draws.splice(0)) {
+				point[0] += x;
+				point[1] += y;
+			}
+
+			assert.deepEqual(point, [11.25 * scale, (40 - top) * scale]);
+		}
+	}
+});
