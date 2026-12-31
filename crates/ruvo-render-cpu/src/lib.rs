@@ -21,7 +21,7 @@ use vello_cpu::kurbo::{Affine, Diagonal2};
 use vello_cpu::peniko::{Blob, Fill, FontData, ImageAlphaType, ImageSampler};
 use vello_cpu::{
 	Glyph, Image, ImageSource, PixelMetadata, Pixmap, PixmapMut, RasterizerSettings, RenderContext,
-	Resources, TargetInit,
+	RenderSettings, Resources, TargetInit,
 };
 
 pub use bounds::Area;
@@ -93,6 +93,26 @@ pub struct CpuRenderer {
 	backdrops: Vec<Area>,
 }
 
+/// 画面を塗るときに使う芯の数の上限。増やしすぎると、電池の消費とメモリが増える。
+const MAX_THREADS: usize = 4;
+
+/// 画面全体を塗る描画面。呼び出し元の分を残して、残りの芯で分けて塗る。
+fn screen_context(size: (u16, u16)) -> RenderContext {
+	let cores = std::thread::available_parallelism().map_or(1, usize::from);
+	let mut settings = RenderSettings::default();
+
+	settings.num_threads = cores.saturating_sub(1).min(MAX_THREADS) as u16;
+	RenderContext::new_with(size.0, size.1, settings)
+}
+
+/// 効果の作業領域や仮の描画面。何度も作るので、スレッドは持たせない。
+pub(crate) fn single_context(size: (u16, u16)) -> RenderContext {
+	let mut settings = RenderSettings::default();
+
+	settings.num_threads = 0;
+	RenderContext::new_with(size.0, size.1, settings)
+}
+
 impl Default for CpuRenderer {
 	/// [`Self::new`] と同じ。
 	fn default() -> Self {
@@ -104,7 +124,7 @@ impl CpuRenderer {
 	/// 何も描いていない状態で始める。大きさは描くときに決まる。
 	pub fn new() -> Self {
 		Self {
-			context: RenderContext::new(1, 1),
+			context: single_context((1, 1)),
 			resources: Resources::new(),
 			target: Vec::new(),
 			images: HashMap::new(),
@@ -181,7 +201,7 @@ impl CpuRenderer {
 	/// 作り直せるキャッシュを捨てる。
 	pub fn trim(&mut self) {
 		self.resources = Resources::new();
-		self.context = RenderContext::new(1, 1);
+		self.context = single_context((1, 1));
 		self.fonts = Fonts::default();
 		// 表示中の画像はホストが管理する。ここには前の画面の大きな領域を残さない。
 		self.target = Vec::new();
@@ -370,7 +390,7 @@ impl CpuRenderer {
 	/// 範囲は、色を順に計算する命令の左右の端を含む。[`damage::compare`] が決める。
 	fn prepare(&mut self, scene: &Scene, survey: &Survey, area: Area, size: (u16, u16)) {
 		if (self.context.width(), self.context.height()) != size {
-			self.context = RenderContext::new(size.0, size.1);
+			self.context = screen_context(size);
 		}
 
 		self.context.reset();
