@@ -57,11 +57,11 @@ fn dev_version(source: &Path) -> String {
 }
 
 /// クローンのソースから本体を入れる。`extra` は cargo への追加の指定。
-fn install(source: &Path, extra: &[&str]) -> Result<()> {
+fn install(source: &Path, dev: &str, extra: &[&str]) -> Result<()> {
 	let status = Command::new("cargo")
 		.args(["install", "--locked", "--path", "crates/ruvo-cli"])
 		.args(extra)
-		.env("RUVO_DEV_VERSION", dev_version(source))
+		.env("RUVO_DEV_VERSION", dev)
 		.current_dir(source)
 		.status()
 		.context("Cannot start cargo")?;
@@ -94,7 +94,7 @@ pub fn run() -> Result<()> {
 	}
 
 	run_in(&source, "git", &["pull", "--ff-only"])?;
-	install(&source, &[])?;
+	install(&source, &dev_version(&source), &[])?;
 
 	consolidate::run(true);
 
@@ -166,17 +166,13 @@ pub fn before_update(source: &Path) {
 		return;
 	}
 
-	// ビルドは時間がかかるので、変わる版を先に表示する。版が同じならコミットで表す。
-	match new {
-		Some(new) if new != old => println!("ruvo CLI {old} → {new}"),
-		_ => println!(
-			"ruvo CLI {} → {}",
-			before.unwrap_or_default(),
-			after.unwrap_or_default()
-		),
-	}
+	// ビルドは時間がかかるので、変わる版と開発版の番号を先に表示する。
+	let dev = dev_version(source);
+	let new = new.unwrap_or_else(|| old.to_owned());
 
-	if let Err(error) = install(source, &["--quiet"]) {
+	println!("ruvo CLI {} → {new} ({dev})", env!("RUVO_VERSION_TEXT"));
+
+	if let Err(error) = install(source, &dev, &["--quiet"]) {
 		eprintln!("Error: {error:#}");
 		return;
 	}
