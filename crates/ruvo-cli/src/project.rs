@@ -286,7 +286,7 @@ pub fn check(root: &Path, source: &Path, entry: &str) -> Result<()> {
 
 /// 配布処理でも、型検査した直後の変換結果をそのまま使う。
 pub fn checked(root: &Path, source: &Path, entry: &str) -> Result<ruvo_compiler::UpdateSet> {
-	Ok(inspected(root, source, entry)?.0)
+	Ok(validate(root, source, entry, Check::Build)?.0)
 }
 
 /// inspect はビルドと同じ変換から得た UI の集計を使う。
@@ -295,24 +295,20 @@ pub fn inspected(
 	source: &Path,
 	entry: &str,
 ) -> Result<(ruvo_compiler::UpdateSet, ruvo_compiler::UiReport)> {
-	validate(root, source, entry, &[])
+	let (files, compiler) = validate(root, source, entry, Check::Build)?;
+
+	Ok((files, compiler.ui_summary().cloned().unwrap_or_default()))
+}
+
+/// 測定中も型検査と同じ公開設定を使う。測定対象にディスクキャッシュの読み書きを含めない。
+pub fn benchmark_compiler(root: &Path, source: &Path, entry: &str) -> Result<Compiler> {
+	Ok(validate(root, source, entry, Check::Benchmark)?.1)
 }
 
 /// 通常の型検査に、保守性のための追加の診断を有効にする。
 pub fn lint(root: &Path, source: &Path, entry: &str) -> Result<()> {
 	crate::config::Config::load(root)?;
-	validate(
-		root,
-		source,
-		entry,
-		&[
-			"--noUnusedLocals",
-			"--noUnusedParameters",
-			"--noImplicitReturns",
-			"--noFallthroughCasesInSwitch",
-		],
-	)
-	.map(drop)
+	validate(root, source, entry, Check::Lint).map(drop)
 }
 
 /// 変換結果の保存先。消しても次の変換で作り直す。
@@ -345,13 +341,53 @@ fn type_errors(output: &str) -> String {
 	config.join("\n") + "\n"
 }
 
-/// CSS、依存グラフと TypeScript を検査し、変換済みモジュールを返す。
+/// 型検査に加える診断と、変換結果をディスクに保存するかを決める。
+enum Check {
+	Build,
+	Lint,
+	Benchmark,
+}
+
+/// CLI ごとの診断と記録先を選び、変換と並行して TypeScript の検査を始める。
+fn start_typecheck(
+	root: &Path,
+	source: &Path,
+	config: &Path,
+	check: &Check,
+) -> std::io::Result<Child> {
+	// 前回の型検査の記録を使い、変わったファイルとその影響先だけを調べ直す。
+	// 記録の照合は TypeScript が行う。指定の違う lint とは別のファイルにする。
+	let (record, flags): (&str, &[&str]) = match check {
+		Check::Build | Check::Benchmark => ("typecheck.tsbuildinfo", &[]),
+		Check::Lint => (
+			"lint.tsbuildinfo",
+			&[
+				"--noUnusedLocals",
+				"--noUnusedParameters",
+				"--noImplicitReturns",
+				"--noFallthroughCasesInSwitch",
+			],
+		),
+	};
+	let record = root.join(".ruvo/cache").join(record);
+
+	typescript(root, source)
+		.args(flags)
+		.args(["--noEmit", "--incremental", "--tsBuildInfoFile"])
+		.arg(record)
+		.args(["--pretty", "false", "-p"])
+		.arg(config)
+		.stdout(Stdio::piped())
+		.spawn()
+}
+
+/// CSS、依存グラフと TypeScript を検査し、変換結果と検査したコンパイラを返す。
 fn validate(
 	root: &Path,
 	source: &Path,
 	entry: &str,
-	flags: &[&str],
-) -> Result<(ruvo_compiler::UpdateSet, ruvo_compiler::UiReport)> {
+	check: Check,
+) -> Result<(ruvo_compiler::UpdateSet, Compiler)> {
 	let root = root.canonicalize().context("Specify the app directory")?;
 	let config = root.join("tsconfig.json");
 
@@ -368,26 +404,15 @@ fn validate(
 	// 型検査が読むので、ネイティブコードの宣言を先に用意する。
 	ruvo_compiler::write_native_types(&root)?;
 
-	// 前回の型検査の記録を使い、変わったファイルとその影響先だけを調べ直す。
-	// 記録の照合は TypeScript が行う。指定の違う lint とは別のファイルにする。
-	let record = root.join(".ruvo/cache").join(if flags.is_empty() {
-		"typecheck.tsbuildinfo"
-	} else {
-		"lint.tsbuildinfo"
-	});
-	// 型検査は別プロセスで進むので、先に起動して変換と重ねる。
-	let checker = typescript(&root, source)
-		.args(flags)
-		.args(["--noEmit", "--incremental", "--tsBuildInfoFile"])
-		.arg(record)
-		.args(["--pretty", "false", "-p"])
-		.arg(config)
-		.stdout(Stdio::piped())
-		.spawn();
+	let checker = start_typecheck(&root, source, &config, &check);
 	let mut compiler = Compiler::new(&root, entry)
-		.with_cache(compiler_cache(&root))
 		.with_public_env(public_env)
 		.with_allow_http(settings.allow_http);
+
+	if !matches!(check, Check::Benchmark) {
+		compiler = compiler.with_cache(compiler_cache(&root));
+	}
+
 	let update = match compiler.build_all() {
 		Ok(update) => update,
 		Err(error) => {
@@ -411,7 +436,6 @@ fn validate(
 		return Err(ruvo_compiler::Diagnostics(vec![problem]).into());
 	}
 
-	let ui = compiler.ui_summary().cloned().unwrap_or_default();
 	let checked = checker
 		.and_then(Child::wait_with_output)
 		.context("Cannot start TypeScript. Check Node.js and npm install")?;
@@ -432,7 +456,7 @@ fn validate(
 		update.modules.len(),
 		update.styles.len()
 	);
-	Ok((update, ui))
+	Ok((update, compiler))
 }
 
 /// 配布物と同じ一括置換を使い、型の一部だけが新しくなる状態を避ける。
