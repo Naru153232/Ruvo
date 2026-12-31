@@ -17,8 +17,7 @@ use objc2_foundation::NSLocale;
 use objc2_quartz_core::CALayer;
 #[cfg(feature = "development")]
 use ruvo_dev_client::DevLink;
-use ruvo_engine::Engine;
-use ruvo_js_jsc::JscEngine;
+use ruvo_host_apple::AppleEngine;
 use ruvo_platform::{Event, ImageId, NodeId, Scene, ScriptError, Size, Viewport};
 use ruvo_render_cpu::{CpuRenderer, DecodedImage as Picture};
 use ruvo_text_parley::ParleyText;
@@ -27,7 +26,7 @@ use super::moving::Moving;
 use super::platform::{IosPlatform, Requests};
 use super::surface;
 
-pub type IosEngine = Engine<IosPlatform, JscEngine, ParleyText>;
+pub type IosEngine = AppleEngine<IosPlatform, ParleyText>;
 
 /// 動いている Engine と描画先。
 pub struct Host {
@@ -64,24 +63,7 @@ impl Host {
 			ruvo_platform::message::set_language(&language.to_string());
 		}
 
-		#[cfg(feature = "development")]
-		let engine = Engine::new(platform, JscEngine::new()?, text, viewport)?;
-		#[cfg(not(feature = "development"))]
-		let engine = {
-			let (script, resources) = read_bundle().map_err(|error| ScriptError {
-				message: msg!("app.bundle_read", error),
-				..Default::default()
-			})?;
-
-			Engine::from_files(
-				platform,
-				JscEngine::new()?,
-				text,
-				viewport,
-				&script,
-				&resources,
-			)?
-		};
+		let engine = super::build_mode::engine(platform, text, viewport)?;
 
 		Ok(Self {
 			engine,
@@ -294,18 +276,4 @@ fn attach_icons(renderer: &mut CpuRenderer, content: &mut ruvo_platform::Overlay
 		.collect();
 
 	data.insert_str(1, &format!("\"icons\":[{}],", list.join(",")));
-}
-
-/// アプリのリソースだけを読み、作業ディレクトリや外部の設定は参照しない。
-#[cfg(not(feature = "development"))]
-fn read_bundle() -> std::io::Result<(String, Vec<u8>)> {
-	let path = objc2_foundation::NSBundle::mainBundle()
-		.resourcePath()
-		.ok_or_else(|| std::io::Error::other(msg!("app.no_resources")))?;
-	let root = std::path::PathBuf::from(path.to_string());
-
-	Ok((
-		std::fs::read_to_string(root.join("application.js"))?,
-		std::fs::read(root.join("resources.json"))?,
-	))
 }

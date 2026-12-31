@@ -25,6 +25,7 @@ OS 入力 → Platform の Event → Rust Engine → SDK のイベントハン�
 | [SDK](../packages/ruvo/src/index.ts) | 状態、購読、コンポーネントのインスタンス、ハンドラー | `commit` で変更操作をまとめ、`onEvent` で通知を受ける |
 | [Engine](../crates/ruvo-engine/src/engine.rs) | UI ツリー、スタイル、配置、入力状態、アニメーションと描画命令 | OS 固有 API を直接呼ばない |
 | [Platform](../crates/ruvo-platform/src/lib.rs) | ホスト、文字、JS、描画の契約 | 画面の大きさ、座標、時間、イベントと命令の表現を共有する |
+| [Apple の共通ホスト](../crates/ruvo-host-apple/src/lib.rs) | JavaScriptCore の起動、同梱ファイル、保存先、撮影とダイアログの依頼 | UIKit と AppKit の操作は各 OS が担当する |
 | [Protocol](../crates/ruvo-protocol/src/lib.rs) | 開発用メッセージと同梱リソースの型 | 文字列のメッセージとバージョンを定義する |
 | [CLI](../crates/ruvo-cli/src/main.rs) | 検査、監視、起動、接続、ホストの準備、ローカル成果物の作成 | アプリの状態は各ホストに置く |
 
