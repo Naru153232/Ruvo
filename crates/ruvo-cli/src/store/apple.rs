@@ -53,9 +53,9 @@ fn api_key(root: &Path, config: &Config) -> Result<Option<ApiKey>> {
 
 			Ok(Some(ApiKey { path, id, issuer }))
 		}
-		_ => bail!(
-			"An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId"
-		),
+		_ => {
+			bail!("An App Store Connect API key needs signing.ios.apiKey, apiKeyId and apiIssuerId")
+		}
 	}
 }
 
@@ -74,10 +74,13 @@ pub fn account(root: &Path, config: &Config, interactive: bool) -> Result<Accoun
 	let remembered = format!("appleTeam:{app}");
 	let email = value("RUVO_APPLE_ID", &config.signing.ios.apple_id);
 
-	if let Some(team) = value("RUVO_APPLE_TEAM_ID", &config.signing.ios.team_id)
-		.or_else(|| recall(&remembered))
+	if let Some(team) =
+		value("RUVO_APPLE_TEAM_ID", &config.signing.ios.team_id).or_else(|| recall(&remembered))
 	{
-		ensure!(valid_team(&team), "The Apple team ID must be 10 letters and digits");
+		ensure!(
+			valid_team(&team),
+			"The Apple team ID must be 10 letters and digits"
+		);
 		return Ok(Account { team, key });
 	}
 
@@ -129,7 +132,10 @@ pub fn account(root: &Path, config: &Config, interactive: bool) -> Result<Accoun
 		}
 	};
 
-	ensure!(valid_team(&team), "The Apple team ID must be 10 letters and digits");
+	ensure!(
+		valid_team(&team),
+		"The Apple team ID must be 10 letters and digits"
+	);
 	remember(&remembered, &team)?;
 	Ok(Account { team, key })
 }
@@ -169,7 +175,8 @@ fn xcode_teams(email: Option<&str>) -> Vec<(String, String)> {
 		};
 		// メールアドレスで分かれた版は、指定のアカウントだけを見る。
 		let chosen = email.and_then(|email| accounts.get(email));
-		let lists: Vec<&Value> = chosen.map_or_else(|| accounts.values().collect(), |list| vec![list]);
+		let lists: Vec<&Value> =
+			chosen.map_or_else(|| accounts.values().collect(), |list| vec![list]);
 
 		for team in lists.into_iter().filter_map(Value::as_array).flatten() {
 			let text = |name: &str| team.get(name).and_then(Value::as_str).unwrap_or_default();
@@ -231,7 +238,9 @@ impl Account {
 				.args(["-authenticationKeyIssuerID", &key.issuer]);
 		}
 
-		let result = command.output().context("Cannot run xcodebuild. Install Xcode")?;
+		let result = command
+			.output()
+			.context("Cannot run xcodebuild. Install Xcode")?;
 
 		if !result.status.success() {
 			let log = format!(
@@ -255,7 +264,11 @@ pub fn upload(account: &Account, output: &Path) -> Result<()> {
 
 	fs::write(&options, export_options(&account.team, true))?;
 	account
-		.export(&output.join("Ruvo.xcarchive"), &options, &work.path().join("upload"))
+		.export(
+			&output.join("Ruvo.xcarchive"),
+			&options,
+			&work.path().join("upload"),
+		)
 		.context(
 			"Upload failed. The app must first be created in App Store Connect with the same appId",
 		)
