@@ -122,6 +122,10 @@ impl Window {
 		self.pixels.replace(pixels);
 		self.painted.set(size.unwrap_or_default());
 
+		// スクロール中は読み上げ情報を作り直さない。
+		// 依頼が反映されるように、`drive` の中で呼ぶ。
+		let defer = self.drive(|host| host.engine.defer_semantics()) == Some(true);
+
 		if size.is_none() {
 			return;
 		}
@@ -139,7 +143,9 @@ impl Window {
 			connection.presented();
 		}
 
-		self.sync_accessibility();
+		if !defer {
+			self.sync_accessibility();
+		}
 	}
 
 	/// 指定した時刻に Engine を起こす。前の予約は取り消す。

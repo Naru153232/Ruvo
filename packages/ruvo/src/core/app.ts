@@ -149,7 +149,15 @@ function pathTo(id: number, instance: Instance): HostInstance[] | null {
 
 /** 番号の要素を返す。画面になければ `null`。 */
 function find(id: number): HostInstance | null {
-	return (runtime.tree && pathTo(id, runtime.tree)?.[0]) ?? null;
+	if (!runtime.tree) {
+		return null;
+	}
+
+	if (runtime.found?.id !== id) {
+		runtime.found = (pathTo(id, runtime.tree)?.[0] as HostInstance | undefined) ?? null;
+	}
+
+	return runtime.found;
 }
 
 /** 利用者の操作として、端末の操作を一度だけ許すイベント。 */
@@ -258,7 +266,9 @@ function dispatch(id: number, type: string, payload: any): true | "heard" | unde
 			return;
 		}
 
-		let path = id === runtime.wrapper ? [] : runtime.tree && pathTo(id, runtime.tree);
+		// スクロールは動いた要素だけに届けるので、祖先を調べずに済む。
+		const scrolled = type === "scroll" ? find(id) : null;
+		let path = id === runtime.wrapper ? [] : scrolled ? [scrolled] : runtime.tree && pathTo(id, runtime.tree);
 
 		if (!path) {
 			// 触れた要素が画面ごと消えていても、離していない指を数え続けない。

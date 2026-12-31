@@ -41,6 +41,7 @@ function commitTree(pass: Pass): void {
 
 	runtime.tree = tree;
 	runtime.wrapper = wrapper;
+	runtime.found = null;
 }
 
 /**

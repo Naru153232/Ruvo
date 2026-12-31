@@ -140,7 +140,12 @@ impl Screen {
 		}
 
 		self.show_size(width, height);
-		self.sync_accessibility();
+
+		// スクロール中は読み上げ情報を作り直さない。
+		// 依頼が反映されるように、`drive` の中で呼ぶ。
+		if self.drive(|host| host.engine.defer_semantics()) != Some(true) {
+			self.sync_accessibility();
+		}
 	}
 
 	/// 最後に描いた画素に、進んだ動画を重ねて表示する。

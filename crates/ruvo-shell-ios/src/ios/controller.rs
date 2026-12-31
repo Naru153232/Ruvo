@@ -235,7 +235,10 @@ define_class!(
 				if let Some(link) = self.ivars().link.borrow().as_ref() {
 					link.presented();
 				}
-				nodes = Some(host.engine.semantics());
+				// スクロール中は読み上げ情報を作り直さない。
+				if !host.engine.defer_semantics() {
+					nodes = Some(host.engine.semantics());
+				}
 			});
 			if let Some(top) = top {
 				self.show_glass_top(top);

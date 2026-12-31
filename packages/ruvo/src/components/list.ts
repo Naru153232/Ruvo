@@ -155,7 +155,14 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	const initial = Math.max(Math.floor((initialScrollIndex ?? 0) / columns), 0);
 	const [scrolled, setScrolled] = useState(initial);
 	// 位置そのものは、見えている値や端までの距離を知らせるときだけ覚える。
-	const [offset, setPosition] = useState(initial * estimate);
+	// 描き直さずに覚えた位置も、次に描くときは使う。
+	const [live] = useState(() => ({ at: initial * estimate }));
+	const [, setOffset] = useState(live.at);
+	const offset = live.at;
+	const setPosition = (value: number): void => {
+		live.at = value;
+		setOffset(value);
+	};
 	const [headerSize, setHeaderSize] = useState(0);
 	// 確定した大きさは行の key ごとに覚える。変わったら描き直す。
 	const [sizes] = useState(() => new Map<Key, number>());
@@ -508,7 +515,8 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	}, [!!onViewableItemsChanged, ...visible.flatMap(({ index, key }) => [index, key])]);
 
 	// 始まりに戻るたびに一度だけ呼ぶ。
-	const nearStart = count > 0 && position <= extent * Math.max(onStartReachedThreshold, 0);
+	const startLength = extent * Math.max(onStartReachedThreshold, 0);
+	const nearStart = count > 0 && position <= startLength;
 
 	useEffect(() => {
 		if (nearStart) {
@@ -595,8 +603,9 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		sized = typeof sized === "string" ? `${text} ${sized}` : { ...size, ...sized };
 	}
 
+	const endLength = extent * Math.max(onEndReachedThreshold ?? 0, 0);
 	const nearByLength = onEndReachedThreshold !== undefined && count > 0 &&
-		total - position - extent <= extent * Math.max(onEndReachedThreshold, 0);
+		total - position - extent <= endLength;
 	const [far] = useState(() => ({ count: -1 }));
 
 	useEffect(() => {
@@ -636,7 +645,17 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 			setScrolled(indexAt(Math.max(at - headerLength, 0)));
 
 			if (tracks) {
-				setPosition(at);
+				live.at = at;
+
+				// 端までの距離だけを知らせるときは、近いかどうかが変わった場合だけ描き直す。
+				const changed = onViewableItemsChanged ||
+					(onStartReached && (at <= startLength) !== nearStart) ||
+					(onEndReachedThreshold !== undefined && count > 0 &&
+						(total - at - extent <= endLength) !== nearByLength);
+
+				if (changed) {
+					setOffset(at);
+				}
 			}
 
 			onScroll?.(event);
