@@ -86,16 +86,9 @@ impl HostView {
 		}
 
 		#[cfg(feature = "camera")]
-		{
-			// 前の撮影の取り消しと次の依頼が同時に届くことがあるので、取り消しを先にする。
-			if let Some(token) = requests.capture_cancelled {
-				self.cancel_camera(token);
-			}
-
-			if let Some(token) = requests.capture {
-				self.open_camera(token);
-			}
-		}
+		requests
+			.capture
+			.apply(|id| self.cancel_camera(id), |id| self.open_camera(id));
 
 		// 新しいメニューを先に置き、ウィンドウの変更で古い内容に戻らないようにする。
 		for id in requests.closed_dialogs {

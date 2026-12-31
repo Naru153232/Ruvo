@@ -24,6 +24,7 @@ pub mod secrets;
 #[cfg(feature = "picker")]
 pub mod files;
 
+mod platform;
 mod queue;
 pub use queue::Queue;
 

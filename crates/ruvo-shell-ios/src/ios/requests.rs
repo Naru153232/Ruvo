@@ -120,15 +120,9 @@ impl RootController {
 		}
 
 		#[cfg(feature = "camera")]
-		{
-			if let Some(token) = requests.capture_cancelled {
-				self.cancel_camera(token);
-			}
-
-			if let Some(token) = requests.capture {
-				self.open_camera(token);
-			}
-		}
+		requests
+			.capture
+			.apply(|id| self.cancel_camera(id), |id| self.open_camera(id));
 
 		self.apply_screen();
 

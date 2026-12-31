@@ -9,6 +9,7 @@
 use std::cell::{OnceCell, RefCell};
 use std::sync::Arc;
 
+mod platform;
 mod settings;
 
 use block2::{DynBlock, RcBlock};
