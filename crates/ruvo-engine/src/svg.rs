@@ -19,6 +19,7 @@ use crate::css::style::Style;
 use crate::css::token::{Tok, Vars, expand_vars, tokenize};
 use crate::css::value;
 use crate::engine::Engine;
+use crate::input::is_laid_out;
 use crate::paint::content_rect;
 use crate::tree::{Content, ElementData, ImageOwner, ImageState, Node, Tree};
 
@@ -537,6 +538,11 @@ fn next_frame(tree: &Tree, id: NodeId, state: &SvgState) -> Option<Size> {
 		|frame: &Size| *frame == area || has_view && (is_stretched || has_same_ratio(*frame, area));
 
 	if !state.redraw && image.frame.as_ref().is_some_and(fits) {
+		return None;
+	}
+
+	// 一度表示した子には以前の枠が残る。親が隠れていれば再表示まで描き直す印を残す。
+	if node.style.text.hidden || !is_laid_out(tree, id) {
 		return None;
 	}
 

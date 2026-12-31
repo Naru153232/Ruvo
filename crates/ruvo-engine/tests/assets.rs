@@ -505,3 +505,34 @@ fn shared_svg_follows_the_asset_generation() {
 	assert_eq!(app.record.borrow().svg_reads, Some(3));
 	assert!(app.errors().is_empty(), "{:?}", app.errors());
 }
+
+/// 以前の枠が残った SVG に複数の変更を加えても、再表示時に最後の内容だけを展開する。
+#[test]
+fn hidden_svg_defers_changed_paths_until_visible() {
+	for hidden in [
+		"view > view{display:none}",
+		"svg{display:none}",
+		"svg{visibility:hidden}",
+	] {
+		let ops = format!(
+			"{}, ['create',4,'view'],['insert',4,2,null],['insert',1,4,null]",
+			svg_ops("['prop',2,'width',24],['prop',2,'height',24],")
+		);
+		let mut app = App::with_ops(&ops, "");
+
+		assert_eq!(app.record.borrow().images.len(), 1);
+		app.update(vec![], hidden);
+		for path in ["M0 0H10V20Z", "M0 0H23V19Z"] {
+			let code = format!("globalThis.__ruvo.commit([['prop',3,'d','{path}']]);");
+
+			app.update(vec![common::module("src/App.tsx", &code)], "");
+			assert_eq!(app.record.borrow().images.len(), 1, "{hidden}");
+		}
+
+		app.engine.handle(Event::MemoryWarning);
+		app.update(vec![], "view > view, svg{display:flex;visibility:visible}");
+		assert_eq!(app.record.borrow().images.len(), 2, "{hidden}");
+		assert!(svg_markup(&mut app).contains("M0 0H23V19Z"));
+		assert!(app.errors().is_empty());
+	}
+}

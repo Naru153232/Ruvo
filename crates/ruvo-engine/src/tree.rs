@@ -384,6 +384,21 @@ impl Tree {
 			self.nodes.shrink_to_fit();
 		}
 
+		for node in self.nodes.values_mut() {
+			// 隠した親は再配置まで古い段落を持つ。作り直す印のあるものは使わない。
+			if node.layout.cache.items.is_none() {
+				node.layout.runs = Vec::new();
+			}
+
+			// 頻繁に更新する短い文字列には、次の書き換えに使える容量を残す。
+			if let Content::Text(text) = &mut node.content
+				&& text.capacity() >= 64 * 1024
+				&& text.len() <= text.capacity() / 4
+			{
+				text.shrink_to_fit();
+			}
+		}
+
 		self.restyle.shrink_to_fit();
 		self.image_owners.shrink_to_fit();
 	}
@@ -1001,26 +1016,4 @@ fn select_range(editor: &mut Editor, value: Option<&Value>) {
 }
 
 #[cfg(test)]
-mod memory_tests {
-	use super::Tree;
-
-	/// 大きな画面を閉じた後だけノード表を縮める。残った要素の番号や内容は変えない。
-	#[test]
-	fn sparse_table_releases_spare_capacity() {
-		let mut tree = Tree::default();
-
-		for id in 1..=1024 {
-			tree.create(id, "view");
-		}
-
-		let full = tree.nodes.capacity();
-
-		tree.release_spare_memory();
-		assert_eq!(tree.nodes.capacity(), full);
-		tree.nodes.retain(|&id, _| id == 1);
-		tree.release_spare_memory();
-		assert!(tree.nodes.capacity() < 256);
-		assert!(tree.get(1).is_some());
-		assert_eq!(tree.nodes.len(), 1);
-	}
-}
+mod memory_tests;
