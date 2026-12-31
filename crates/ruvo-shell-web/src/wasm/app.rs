@@ -3,8 +3,8 @@
 use ruvo_engine::{EditCommand, Engine, Motion, NativePage, SelectionEnd};
 use ruvo_platform::msg;
 use ruvo_platform::{
-	AutoFill, Capitalize, EnterKey, Event, InputHints, Point, Renderer, ScriptError, TextInput,
-	TextInputKind, TextSelection, Viewport,
+	AutoFill, Capitalize, EnterKey, Event, InputHints, Lifecycle, Point, Renderer, ScriptError,
+	TextInput, TextInputKind, TextSelection, Viewport,
 };
 #[cfg(not(feature = "packaged"))]
 use ruvo_protocol::{EngineMessage, ServerMessage};
@@ -96,6 +96,13 @@ impl App {
 
 	/// 入力や状態の変化を渡す。Engine かアプリが処理したら true を返す。
 	pub fn handle(&mut self, event: Event) -> bool {
+		if matches!(
+			event,
+			Event::Lifecycle(Lifecycle::Background) | Event::MemoryWarning
+		) {
+			self.renderer.trim();
+		}
+
 		self.engine.handle(event)
 	}
 
@@ -178,8 +185,7 @@ impl App {
 
 	/// ブラウザのスクロールの中に置く面を描く。
 	fn draw_native(&mut self, page: NativePage) {
-		// 上下の余分。大きいほど描き直しは減り、1回の描画は重くなる。
-		let margin = (page.rect.height * 0.5).ceil();
+		let margin = page.margin;
 		let Some(scene) = self.engine.native_scene(page, margin) else {
 			return;
 		};

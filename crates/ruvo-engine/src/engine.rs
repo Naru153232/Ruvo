@@ -357,6 +357,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 作り直せるものを捨てる。画面に見せているものは残す。
 	fn release_caches(&mut self) {
+		self.release_layer();
 		self.remote_images.forget();
 		// 表示中の `svg` 要素が使っている結果だけを残す。
 		self.svg_cache
@@ -397,6 +398,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if background != self.background {
 			self.background = background;
+
+			if background {
+				self.release_layer();
+			}
 
 			if background && let Err(error) = self.location.pause(&mut self.platform, &mut self.js)
 			{

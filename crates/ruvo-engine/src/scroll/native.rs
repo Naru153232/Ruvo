@@ -23,6 +23,28 @@ const MAIN_AREA: f32 = 0.4;
 /// 枠の位置の比較で許すずれ。
 const SLACK: f32 = 0.5;
 
+/// RGBA8 の中身は最大 32 MiB、そのうち余白は上下合わせて最大 4 MiB とする。
+const MAX_CONTENT_PIXELS: f32 = 8.0 * 1024.0 * 1024.0;
+const MAX_MARGIN_PIXELS: f32 = 512.0 * 1024.0;
+
+/// 余白を物理画素の整数倍に揃える。すぐに描き直すほど余白が狭くなる画面では別面を使わない。
+fn scroll_margin(rect: Rect, scale: f32) -> Option<f32> {
+	let width = (rect.width * scale).ceil();
+	let height = (rect.height * scale).ceil();
+
+	if !(width > 0.0 && height > 0.0) {
+		return None;
+	}
+
+	let remaining = (MAX_CONTENT_PIXELS / width).floor() - height;
+	let margin = (height * 0.5)
+		.ceil()
+		.min((MAX_MARGIN_PIXELS / width).floor())
+		.min((remaining * 0.5).floor());
+
+	(margin >= height / 32.0).then_some(margin / scale)
+}
+
 /// ホストのスクロールに任せる要素。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NativePage {
@@ -33,6 +55,8 @@ pub struct NativePage {
 	pub top: f32,
 	/// 中身全体の高さ。
 	pub height: f32,
+	/// 上下それぞれに描く余白。物理画素数に応じて上限を設ける。
+	pub margin: f32,
 	/// 中身の下に敷く色。
 	pub background: Color,
 }
@@ -249,6 +273,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			rect,
 			top: node.layout.scroll.y,
 			height: rect.height + range.max.y,
+			margin: scroll_margin(rect, self.viewport.scale)?,
 			background: backdrop_color(tree, id)?,
 		})
 	}

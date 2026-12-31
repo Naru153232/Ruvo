@@ -148,3 +148,54 @@ fn scroll_layer_matches_a_full_redraw() {
 		}
 	}
 }
+
+/// 警告と背面への移動で、描き直せる命令をその場で手放す。再描画時には下地も更新する。
+#[test]
+fn memory_pressure_drops_cached_commands_and_repaints_at_the_current_position() {
+	use ruvo_platform::Lifecycle;
+	use std::rc::Rc;
+
+	for event in [
+		Event::MemoryWarning,
+		Event::Lifecycle(Lifecycle::Background),
+	] {
+		let mut full = list(1.0, "");
+		let mut cached = list(1.0, "");
+
+		cached.draw().unwrap();
+
+		for _ in 0..2 {
+			wheel(&mut full, 30.0);
+			wheel(&mut cached, 30.0);
+			cached.draw().unwrap();
+		}
+
+		let content = Rc::downgrade(&cached.engine.scroll_layer().unwrap().content);
+
+		cached.engine.handle(event);
+		assert!(content.upgrade().is_none());
+		cached.engine.handle(Event::Lifecycle(Lifecycle::Active));
+		let expected = full.renderer.draw(full.engine.frame());
+
+		assert!(cached.draw().unwrap().pixels == expected.pixels);
+		assert!(cached.engine.scroll_layer().is_none());
+	}
+}
+
+/// 高密度の表示では余白に確保する画素を抑え、余白の取れない大画面では別面を使わない。
+#[test]
+fn bounds_the_physical_size_of_the_extra_rows() {
+	let mut app = list(3.0, "height:844px");
+
+	app.engine
+		.handle(Event::Viewport(Viewport::new(390.0, 844.0, 3.0)));
+	app.engine.frame();
+	let page = app.engine.native_page().unwrap();
+	let extra = 2.0 * page.margin * 3.0 * 1170.0;
+
+	assert!(page.margin > 0.0 && extra <= 1024.0 * 1024.0);
+	app.engine
+		.handle(Event::Viewport(Viewport::new(1200.0, 844.0, 3.0)));
+	app.engine.frame();
+	assert!(app.engine.native_page().is_none());
+}

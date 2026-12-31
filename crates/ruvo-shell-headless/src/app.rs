@@ -20,6 +20,7 @@ use crate::host::{HeadlessPlatform, Requests};
 use crate::picture::write_png;
 
 #[cfg(test)]
+#[path = "app/scroll_tests.rs"]
 mod scroll_tests;
 
 /// 描画の間隔。

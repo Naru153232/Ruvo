@@ -84,10 +84,14 @@ export class NativeScroll {
 	/** 画面全体の描画面に戻す。 */
 	hide() {
 		this.root.hidden = true;
+		// hidden だけでは描画面の画素を保持する。次の layout の直後に寸法を設定し直す。
+		this.canvas.width = 1;
+		this.canvas.height = 1;
 	}
 
 	/** 枠を外す。 */
 	dispose() {
+		this.hide();
 		this.root.remove?.();
 	}
 }

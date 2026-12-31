@@ -118,8 +118,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		true
 	}
 
-	/// 使い回しをやめる。
+	/// 再利用をやめ、中身を描く命令を手放す。古い下地だけを再表示しないようにする。
+	pub(super) fn release_layer(&mut self) {
+		self.dirty |= self.layers.moved || self.layers.current.is_some();
+		self.forget_layer();
+	}
+
+	/// 次の全体描画で使い回しをやめる。
 	fn forget_layer(&mut self) {
+		self.layers.moved = false;
 		self.layers.warm = false;
 		self.layers.page = None;
 		self.layers.current = None;
@@ -137,7 +144,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return false;
 		}
 
-		let margin = (page.rect.height * 0.5).ceil();
+		let margin = page.margin;
 		let kept = (self.layers.current.as_ref())
 			.filter(|_| (top - self.layers.built_top).abs() <= margin)
 			.map(|layer| (layer.key, layer.content.clone()));

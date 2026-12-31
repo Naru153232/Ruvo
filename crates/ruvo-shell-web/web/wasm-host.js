@@ -130,6 +130,7 @@ export class WasmHost {
 		this.images.dispose();
 		this.fonts.dispose();
 		this.accessibility.dispose();
+		this.trim();
 		this.native.dispose();
 		this.elements.dispose();
 	}
@@ -217,6 +218,12 @@ export class WasmHost {
 		}
 	}
 
+	/** 命令の送り先にかかわらず、画面とスクロール両方の作業用の面を手放す。 */
+	trim() {
+		this.renderer.trim();
+		this.pageRenderer?.trim();
+	}
+
 	/** 読み上げ情報の更新を、スクロールが落ち着くまで待つ。 */
 	deferSemantics() {
 		if (this.hasFailed) {
@@ -289,7 +296,10 @@ export class WasmHost {
 			native_layout: (x, y, width, view, height, top, margin) => {
 				this.native.layout({ x, y, width, view, height, top, margin });
 			},
-			native_end: () => this.native.hide(),
+			native_end: () => {
+				this.pageRenderer?.trim();
+				this.native.hide();
+			},
 			draw_target: (target) => {
 				if (target === 0) {
 					this.drawing = this.renderer;
@@ -381,7 +391,7 @@ export class WasmHost {
 		/** @type {ImportTable} */
 		const table = {
 			draw_resize: (width, height) => this.drawing.resize(width, height),
-			draw_trim: () => this.drawing.trim(),
+			draw_trim: () => this.trim(),
 			draw_begin: (scale, background) => {
 				this.drawing.begin(scale, background);
 			},
