@@ -5,7 +5,7 @@
  * macOS と Linux 用。通信はしない。
  */
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 
@@ -30,21 +30,54 @@ function place(name: string, version: string): void {
 }
 
 /** 更新を 1 回実行し、標準出力と標準エラーを返す。 */
-function update(): { stdout: string; stderr: string } {
+function update(source = join(work, "no-source"), success = true): { stdout: string; stderr: string } {
 	const result = spawnSync(ruvo, ["update", "--package-manager", "npm"], {
 		cwd: app,
 		encoding: "utf8",
 		env: {
 			...process.env,
 			PATH: `${bin}${delimiter}${process.env.PATH}`,
-			RUVO_SOURCE: join(work, "no-source"),
+			RUVO_SOURCE: source,
 			RUVO_LANG: "en",
 			RUVO_NO_UPDATE: "1",
 		},
 	});
 
-	expect(result.status === 0, `update が失敗しました\n${result.stdout}${result.stderr}`);
+	expect(result.status === (success ? 0 : 1), `終了状態が違います\n${result.stdout}${result.stderr}`);
 	return result;
+}
+
+/** クローンでの更新は、SDK と同じ文字列を使う他の値や既存の管理キーを壊さない。 */
+function checkClone(npm: string): void {
+	const source = join(work, "clone");
+	const path = join(app, "package.json");
+	const sdk = new URL("../packages/ruvo/package.json", import.meta.url);
+	const { version } = JSON.parse(readFileSync(sdk, "utf8"));
+	const original = JSON.stringify({
+		version: "0.0.1", dependencies: { ruvo: "0.0.1", kept: "0.0.1" }, ruvoSdk: "manual",
+	});
+
+	mkdirSync(join(source, ".git"), { recursive: true });
+	mkdirSync(join(source, "packages/ruvo/src"), { recursive: true });
+	writeFileSync(join(source, "packages/ruvo/package.json"), JSON.stringify({ version }));
+	writeFileSync(path, original);
+	update(source);
+
+	const text = readFileSync(path, "utf8");
+	const manifest = JSON.parse(text);
+
+	expect(manifest.version === "0.0.1" && manifest.dependencies.kept === "0.0.1", "他の版を変更しました");
+	expect(manifest.dependencies.ruvo === "npm:@ruvodev/core@<=" + version, "SDK 指定が違います");
+	expect(manifest.ruvoSdk === "cli" && text.match(/"ruvoSdk"/g)?.length === 1, "管理キーが重複しました");
+
+	// 準備後に npm が失敗したとき、元の指定を戻し、大量のログは末尾の診断だけを残す。
+	writeFileSync(path, original);
+	writeFileSync(npm, "#!/bin/sh\necho first-line\nprintf '%080000d' 0\necho last-line >&2\nexit 1\n");
+	const failed = update(source, false);
+
+	expect(readFileSync(path, "utf8") === original, "失敗後に書き換えが残りました");
+	expect(!failed.stderr.includes("first-line") && failed.stderr.includes("last-line"), "ログの末尾が不正です");
+	expect(failed.stderr.length < 70_000, "ログが上限を超えています");
 }
 
 try {
@@ -76,6 +109,7 @@ try {
 	const second = update();
 
 	expect(second.stdout.trim() === "No packages were updated", `表示が違います: ${second.stdout}`);
+	checkClone(npm);
 	console.log("ok");
 } finally {
 	rmSync(work, { recursive: true, force: true });

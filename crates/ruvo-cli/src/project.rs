@@ -502,17 +502,13 @@ pub fn update(root: &Path, source: &Path) -> Result<()> {
 	let _ = crate::pnp::link(&root);
 	let before = crate::updates::installed(&root);
 	let types_before = fs::read(&marker).ok();
-	// 手元にも SDK がなければ、SDK は黙って今のままにする。
-	let sdk_ready = legacy || crate::deps::prepare_sdk(&root, source)?;
-
-	// 依存の更新に失敗しても SDK は更新し、失敗は最後に返す。
-	let packages = crate::updates::update_all(&root);
 
 	if legacy {
+		crate::updates::update_all(&root)?;
 		write_sdk(&root, LEGACY_DIR)?;
 		crate::pnp::link(&root)?;
-	} else if sdk_ready {
-		crate::deps::upgrade_sdk(&root, source)?;
+	} else {
+		crate::deps::update_packages(&root, source)?;
 	}
 
 	let changed = crate::updates::changes(&before, &crate::updates::installed(&root));
@@ -525,8 +521,6 @@ pub fn update(root: &Path, source: &Path) -> Result<()> {
 	if types_changed {
 		println!("Updated types/ruvo to SDK {}", env!("CARGO_PKG_VERSION"));
 	}
-
-	packages?;
 
 	if changed.is_empty() && !types_changed {
 		println!("No packages were updated");
