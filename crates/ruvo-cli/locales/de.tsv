@@ -652,3 +652,4 @@ Cannot run java. Install a JDK	java kann nicht ausgeführt werden. Installieren 
 Upload failed. The app must first be created in Play Console, and the service account needs release permission	Upload fehlgeschlagen. Legen Sie zuerst die App in der Play Console an und geben Sie dem Dienstkonto die Release-Berechtigung
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Setzen Sie signing.ios.identity und signing.ios.provisioningProfile beide, oder keines für die automatische Signierung
 No answer was entered	Es wurde nichts eingegeben
+Checking packages	Pakete werden geprüft

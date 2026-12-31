@@ -655,3 +655,4 @@ Cannot run java. Install a JDK	java を実行できません。JDK をインス�
 Upload failed. The app must first be created in Play Console, and the service account needs release permission	送信に失敗しました。先に Play Console でアプリを作り、サービスアカウントにリリースの権限を付けてください
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	signing.ios.identity と signing.ios.provisioningProfile は両方指定するか、自動署名のために両方省いてください
 No answer was entered	何も入力されませんでした
+Checking packages	パッケージを確認しています
