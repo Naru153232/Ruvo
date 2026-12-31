@@ -197,6 +197,38 @@ mod tests {
 		}
 	}
 
+	/// 同じコンパイラに値を設定し直せば、ソースを編集しなくても参照箇所だけを更新する。
+	#[test]
+	fn changing_public_env_invalidates_embedded_values() {
+		let dir = tempfile::tempdir().unwrap();
+		let root = dir.path();
+		let entry = "import {label} from './label'; console.log(label);";
+
+		fs::write(root.join("app.ts"), entry).unwrap();
+
+		for body in [
+			"export const label = import.meta.env.RUVO_PUBLIC_LABEL;",
+			"import {RUVO_PUBLIC_LABEL} from 'ruvo/env'; export const label = RUVO_PUBLIC_LABEL;",
+		] {
+			fs::write(root.join("label.ts"), body).unwrap();
+			let value = |text: &str| {
+				PublicEnv::from([("RUVO_PUBLIC_LABEL".to_owned(), Some(text.to_owned()))])
+			};
+			let mut compiler = Compiler::new(root, "app.ts").with_public_env(value("first"));
+
+			compiler.build_all().unwrap();
+			compiler = compiler.with_public_env(value("second"));
+			let update = compiler.apply_changes(&[]).unwrap();
+
+			assert_eq!(update.modules.len(), 1);
+			assert_eq!(update.modules[0].id, "label.ts");
+			assert!(update.modules[0].code.contains("second"));
+			compiler = compiler.with_public_env(PublicEnv::new());
+			assert!(compiler.apply_changes(&[]).is_err());
+		}
+	}
+
+	/// 利用できる公開名と、秘密値を示す名前を区別する。
 	#[test]
 	fn names() {
 		assert!(check_public_name("RUVO_PUBLIC_API_URL").is_ok());

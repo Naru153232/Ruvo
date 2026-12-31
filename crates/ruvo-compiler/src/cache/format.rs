@@ -1,10 +1,11 @@
 //! 保存ファイルの形式。先頭の 3 行で形式、コンパイラの版、本体の検査値を示し、
 //! 本体は「バイト数、改行、内容、改行」の並びにして、エスケープなしで読み書きする。
 
+use crate::barrel::Unsplit;
 use crate::script::{Import, Script};
 use crate::{UiCounts, WidgetDefinition};
 
-const MAGIC: &str = "ruvo-compiler-cache 3";
+const MAGIC: &str = "ruvo-compiler-cache 4";
 
 /// 変換結果を決める入力。保存した値と完全に一致したときだけ再利用する。
 pub(super) struct Input<'a> {
@@ -72,6 +73,18 @@ pub(super) fn encode(input: &Input<'_>, script: &Script) -> Vec<u8> {
 		}
 	}
 
+	field(&mut body, &script.unsplit.len().to_string());
+
+	for group in &script.unsplit {
+		field(&mut body, &group.id);
+		field(&mut body, if group.namespace { "1" } else { "0" });
+		field(&mut body, &group.names.len().to_string());
+
+		for name in &group.names {
+			field(&mut body, name);
+		}
+	}
+
 	field(&mut body, &script.widgets.len().to_string());
 
 	for widget in &script.widgets {
@@ -115,6 +128,41 @@ impl<'a> Reader<'a> {
 
 		self.rest = &rest[1..];
 		std::str::from_utf8(value).ok()
+	}
+
+	/// 分割しなかった公開名の記録。件数が残りのバイト数に収まることを確かめる。
+	fn unsplit(&mut self) -> Option<Vec<Unsplit>> {
+		let count: usize = self.field()?.parse().ok()?;
+
+		if count > self.rest.len() / 11 {
+			return None;
+		}
+
+		let mut groups = Vec::with_capacity(count);
+
+		for _ in 0..count {
+			let id = self.field()?.to_string();
+			let namespace = self.flag()?;
+			let count: usize = self.field()?.parse().ok()?;
+
+			if count == 0 || count > self.rest.len() / 3 {
+				return None;
+			}
+
+			let mut names = Vec::with_capacity(count);
+
+			for _ in 0..count {
+				names.push(self.field()?.to_string());
+			}
+
+			groups.push(Unsplit {
+				id,
+				names,
+				namespace,
+			});
+		}
+
+		Some(groups)
 	}
 
 	/// "1" か "0" の項目を読む。
@@ -189,6 +237,7 @@ pub(super) fn decode(bytes: &[u8], input: &Input<'_>) -> Option<Script> {
 		});
 	}
 
+	let unsplit = reader.unsplit()?;
 	let count: usize = reader.field()?.parse().ok()?;
 
 	// 1 件は 3 項目で 9 バイト以上になる。
@@ -214,6 +263,7 @@ pub(super) fn decode(bytes: &[u8], input: &Input<'_>) -> Option<Script> {
 		uses_public_env: false,
 		ui,
 		widgets,
+		unsplit,
 		code,
 		map: has_map.then(|| map.to_string()),
 		imports,
@@ -246,6 +296,11 @@ mod tests {
 				specifier: "./b".to_string(),
 				id: "src/b.ts".to_string(),
 				exported: None,
+			}],
+			unsplit: vec![Unsplit {
+				id: "node_modules/items/index.js".to_string(),
+				namespace: true,
+				names: vec!["add".to_owned(), "all".to_owned()],
 			}],
 			widgets: vec![WidgetDefinition {
 				name: "today".to_string(),
@@ -291,6 +346,8 @@ mod tests {
 		assert_eq!(script.imports[0].specifier, "./b");
 		assert_eq!(script.imports[0].id, "src/b.ts");
 		assert_eq!(script.imports[0].exported, None);
+		assert!(script.unsplit[0].namespace);
+		assert_eq!(script.unsplit[0].names, ["add", "all"]);
 		assert_eq!(script.widgets.len(), 1);
 		assert_eq!(script.widgets[0].name, "today");
 		assert_eq!(script.widgets[0].title, "今日");
