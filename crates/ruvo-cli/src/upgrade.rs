@@ -98,7 +98,8 @@ pub fn before_update(source: &Path) {
 		return;
 	}
 
-	if !source.join(".git").exists() {
+	// 空の場所は、今いるアプリの git を指してしまうので除く。
+	if !deps::is_clone(source) {
 		return;
 	}
 

@@ -77,7 +77,7 @@ fn managed(package: &Value) -> bool {
 }
 
 /// git のクローンにあるソースか。その SDK は、公開されていない変更も含めて CLI と組になる。
-fn is_clone(source: &Path) -> bool {
+pub fn is_clone(source: &Path) -> bool {
 	!source.as_os_str().is_empty() && source.join(".git").exists()
 }
 
