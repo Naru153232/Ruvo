@@ -137,7 +137,7 @@ test("同じキーで内容を更新しながら進んでも、行の操作が�
 		queryObjects(Tail);
 		await new Promise((resolve) => setImmediate(resolve));
 
-		return queryObjects(Tail);
+		return queryObjects(Tail, { format: "count" });
 	}
 
 	assert.equal(await retained(), 1);
