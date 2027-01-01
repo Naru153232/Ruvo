@@ -360,6 +360,50 @@ fn boxed(texts: [&str; 3], width: f32, align: InlineAlign) -> Paragraph {
 	result
 }
 
+/// 飾り線のない書式や文中の余白を挟んでも、下線と影が隣の文字に移らない。
+#[test]
+fn decorations_and_shadows_keep_their_style_index() {
+	let Some(mut text) = text_system() else {
+		return;
+	};
+
+	for nested in [false, true] {
+		let mut words = boxed(["aa", "bb", "cc"], 3.0, InlineAlign::Baseline);
+
+		if !nested {
+			words.boxes.clear();
+		}
+
+		words.spans[1].style.decorations = vec![Decoration::new(LinePlace::Under)];
+		words.spans[2].style.shadows = vec![TextShadow {
+			x: 1.0,
+			y: 2.0,
+			blur: 0.0,
+			color: Color::BLACK,
+		}];
+		let layout = text.layout(&words, None);
+		let mut commands = Vec::new();
+
+		layout.draw(Point::default(), &mut commands);
+		let lines: Vec<_> = commands
+			.iter()
+			.filter_map(|command| match command {
+				Command::Fill { shape, .. } => Some(shape.rect),
+				_ => None,
+			})
+			.collect();
+
+		assert_eq!(lines.len(), 1);
+		assert!(lines[0].x >= layout.caret(2).x - 0.1);
+		assert!(lines[0].x + lines[0].width <= layout.caret(4).x + 0.1);
+		let shadows = commands
+			.iter()
+			.filter(|item| matches!(item, Command::PushTransform(_)));
+
+		assert_eq!(shadows.count(), 1);
+	}
+}
+
 /// 文中の要素の余白は幅を増やし、位置の数え方と改行できる所を変えない。
 #[test]
 fn inline_boxes_take_space() {
