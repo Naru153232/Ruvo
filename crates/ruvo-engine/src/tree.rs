@@ -215,7 +215,7 @@ pub struct Tree {
 	pub sticky: BTreeSet<NodeId>,
 	/// 動きの途中の要素。
 	pub moving: BTreeSet<NodeId>,
-	/// 次の配置で並びが確定する行。再配置の前後で表示位置を合わせる。
+	/// 次の配置で並びが確定する行と仮想一覧。再配置の前後で表示位置を合わせる。
 	pub reordering: Vec<NodeId>,
 	/// 継続中の動きを最後に進めた時刻。
 	pub motion_time: Option<ruvo_platform::Time>,

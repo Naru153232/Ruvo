@@ -291,6 +291,63 @@ test("ReorderableList は末尾を越えて進まず、未反映の移動を離�
 	assert.deepEqual(moves, [[3, 6]]);
 });
 
+test("ReorderableList は描画に合わせて進み、離した後の予約を取り消す", async () => {
+	const frames = new Set<(time: number) => void>();
+	/** Engine と同じく、処理中の次回予約は次の描画に回す。 */
+	const paint = (time: number) => {
+		for (const callback of [...frames]) {
+			frames.delete(callback);
+			callback(time);
+		}
+	};
+	/** 次の描画までに離されたら予約を取り消す。 */
+	engine.beforeFrame = (callback: (time: number) => void) => {
+		frames.add(callback);
+		return () => frames.delete(callback);
+	};
+
+	try {
+		render(jsx(ScrollView, {
+			children: jsx(ReorderableList, {
+				data: Array.from({ length: 20 }, (_, i) => i),
+				keyExtractor: (item: number) => item,
+				renderItem: String,
+				onMove: () => {},
+			}),
+		}));
+		await drawn();
+
+		const grip = all("ruvo-reorder-grip")[0]!.id;
+		const scroller = all("ruvo-scroll-view")[0]!.id;
+		/** 下の端へ向けて動かす。 */
+		const finger = (type: string, y: number) => host.emit(grip, `pointer${type}`, {
+			pointerId: 1, pointerType: "mouse", x: 0, y, offsetX: 0, offsetY: 0, pressure: 0.5,
+		});
+		/** これまでに要求されたスクロール位置。 */
+		const targets = () => calls.filter((op) => op[2] === "scrollTo").map((op) => op[4]);
+
+		host.emit(scroller, "scroll", { left: 0, top: 0 });
+		calls = [];
+		finger("down", 20);
+		await drawn();
+		answer((id) => id === scroller ? { pageY: 0, height: 300 } : { pageY: 0, height: 880 });
+		finger("move", 290);
+		assert.deepEqual(targets(), []);
+		paint(16);
+		host.emit(scroller, "scroll", { left: 0, top: 10 });
+		paint(24);
+		host.emit(scroller, "scroll", { left: 0, top: 15 });
+		assert.deepEqual(targets(), [10, 15]);
+		assert.equal(frames.size, 1);
+		finger("up", 290);
+		assert.equal(frames.size, 0);
+		paint(32);
+		assert.deepEqual(targets(), [10, 15]);
+	} finally {
+		delete engine.beforeFrame;
+	}
+});
+
 test("ReorderableList は height を指定すると、一部の行だけを作る", async () => {
 	render(jsx(ReorderableList, {
 		data: Array.from({ length: 2000 }, (_, index) => index),

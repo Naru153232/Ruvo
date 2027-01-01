@@ -66,6 +66,8 @@ export type Engine = {
 	viewport?: Partial<Viewport>;
 	/** requestAnimationFrame で受け取る時刻と同じ起点の現在時刻。 */
 	frameTime?(): number;
+	/** 次の Engine 描画で、配置を決める直前に1回実行する。戻り値で取り消せる。 */
+	beforeFrame?(callback: (time: number) => void): () => void;
 	/** 開発時だけ、モジュール直下で作成された購読と状態を記録する。 */
 	onDispose?(cleanup: () => void): void;
 	useStateKey?(key: string): void;

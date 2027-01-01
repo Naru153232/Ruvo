@@ -62,7 +62,7 @@ enum Progress {
 
 impl NodeMotion {
 	/// 並べ替えは元へ戻る動きではないため、遷移の反転で時間を短くしない。
-	pub(crate) fn settle_y(&mut self, base: &Style, offset: f32, now: Time) -> bool {
+	pub(crate) fn settle_y(&mut self, base: &Style, shown: &Style, offset: f32, now: Time) -> bool {
 		let mut specs = base.motion.transitions.iter().rev();
 		let Some(spec) = specs.find(|spec| covers(&spec.property, "transform")) else {
 			return false;
@@ -79,9 +79,23 @@ impl NodeMotion {
 		let transitions = &mut self.active.get_or_insert_default().transitions;
 		transitions.retain(|item| item.property != index);
 
-		if offset != 0.0 || !base.paint.transform.is_empty() {
-			let shift = TransformOp::Translate(Length::ZERO, Length::px(offset), 0.0);
-			let from = Value::Transform(vec![shift]);
+		let mut ops = shown.paint.transform.clone();
+
+		// X、奥行き、回転などはアプリの指定をそのまま引き継ぎ、縦の差だけを外側に足す。
+		if let [TransformOp::Translate(x, y, z)] = ops.as_mut_slice() {
+			y.px += offset;
+			if *x == Length::ZERO && *y == Length::ZERO && *z == 0.0 {
+				ops.clear();
+			}
+		} else if offset != 0.0 {
+			ops.insert(
+				0,
+				TransformOp::Translate(Length::ZERO, Length::px(offset), 0.0),
+			);
+		}
+
+		if ops != base.paint.transform {
+			let from = Value::Transform(ops);
 
 			transitions.push(Running {
 				property: index,
