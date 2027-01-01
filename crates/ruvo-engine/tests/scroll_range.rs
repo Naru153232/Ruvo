@@ -2,6 +2,8 @@
 //! 期待する値は、同じ指定を Chromium で表示した結果と合わせてある。
 
 mod common;
+#[path = "scroll_range/native.rs"]
+mod native;
 
 use common::App;
 use ruvo_platform::{Event, PointerKind, PointerPhase, WheelEvent};
