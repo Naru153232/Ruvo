@@ -1,6 +1,7 @@
 //! 行の大きさを SDK に知らせ、先の行の大きさが変わっても見えている位置を保つ。
 //!
 //! `data-ruvo-measure` を持つ要素は、配置した大きさが変わると `measure` で通知する。
+//! 値が `content` の入れ物では、枠と余白の内側に行を置ける大きさを通知する。
 //! `data-ruvo-anchor`(`x` か `y`)を持つスクロール要素は、見えている先頭の行を同じ位置に残す。
 //! SDK の VirtualList が使う。`onLayout` を持つ要素には、位置と大きさを `layout` で通知する。
 
@@ -163,11 +164,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			.retain(|id, _| nodes.contains_key(id));
 
 		for (&id, node) in nodes {
-			if prop(node, "data-ruvo-measure").is_none() {
+			let Some(mode) = prop(node, "data-ruvo-measure") else {
 				continue;
-			}
-
-			let size = (node.layout.rect.width, node.layout.rect.height);
+			};
+			let rect = node.layout.rect;
+			let measured = match mode.as_str() {
+				Some("content") => crate::paint::content_rect(node, rect),
+				_ => rect,
+			};
+			let size = (measured.width, measured.height);
 
 			// 非表示の中の行は配置されない。大きさ 0 と伝えると、SDK が全件を作ってしまう。
 			if size == (0.0, 0.0) {
@@ -211,16 +216,16 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		for id in sizes {
 			// 前の通知を受けたアプリが、消していることがある。
-			let Some(node) = self.tree.get(id) else {
+			if self.tree.get(id).is_none() {
+				continue;
+			}
+
+			// 通知前に再配置を挟んだときも、変化の判定に使った最後の値を送る。
+			let Some(&(width, height)) = self.measures.reported.get(&id) else {
 				continue;
 			};
-			let rect = node.layout.rect;
 
-			self.emit(
-				id,
-				"measure",
-				json!({ "width": rect.width, "height": rect.height }),
-			);
+			self.emit(id, "measure", json!({ "width": width, "height": height }));
 		}
 
 		for id in std::mem::take(&mut self.measures.moved) {

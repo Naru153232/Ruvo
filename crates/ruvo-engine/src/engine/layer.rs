@@ -69,7 +69,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 使い回せる主なスクロールを返す。
 	fn layer_page(&self) -> Option<NativePage> {
-		let page = self.native_page()?;
+		let page = self.scroll_page()?;
 		let usable = self.top.commands.is_empty()
 			&& self.front.is_none()
 			&& !persistent_bar(&self.tree, page.id)

@@ -14,7 +14,7 @@ import { VirtualList } from "ruvo/list";
 import type { VirtualListProps } from "ruvo/list";
 import { builtinLabel } from "ruvo/locale";
 import { PanResponder } from "ruvo/pan-responder";
-import type { PanResponderInstance } from "ruvo/pan-responder";
+import type { PanResponderGestureState, PanResponderInstance } from "ruvo/pan-responder";
 import { computed } from "ruvo/reactive";
 import { runtime } from "ruvo/runtime";
 import { publish, useContext, useEffect, useMemo, useRef, useState } from "ruvo/state";
@@ -62,6 +62,8 @@ type Auto = {
 	scroller: Scroller | null;
 	/** つまみか行が指の操作を引き受けた後は、離した位置も PanResponder から受け取る。 */
 	responding: boolean;
+	/** 行の本文を長押ししたときの指の高さ。つまみでは触れた時点から操作を受け持つ。 */
+	longPressY?: number;
 	/** 持ち上げたときのスクロールの位置。 */
 	start: number;
 	/** まだ通知の届いていない scrollTo の移動元と移動先。 */
@@ -69,8 +71,9 @@ type Auto = {
 	/** 指の移動量と、端へ近いほど大きい速さ。 */
 	dy: number;
 	speed: number;
-	/** 入れ物の見える範囲と、持ち上げたときの一覧の位置。 */
-	area: Span | null;
+	/** 入れ物の見える範囲。高さには画面の外にある部分も含む。 */
+	area: (Span & { height: number }) | null;
+	/** 外の入れ物でスクロールするときの、持ち上げた時点の一覧の位置。 */
 	list: Span | null;
 	cancel?: () => void;
 	last?: number;
@@ -101,6 +104,11 @@ function nextStep(state: Auto, tick: (scale: number) => void): void {
 	}
 }
 
+/** 本文では最初の移動で操作を受け持つ。そのときにゼロに戻る移動量に、長押しからの分を足す。 */
+function travel(state: Auto, gesture: PanResponderGestureState): number {
+	return gesture.dy + (state.longPressY === undefined ? 0 : gesture.y0 - state.longPressY);
+}
+
 /** 通知が届く前でも、同じ描画で実行するスクロールを指の移動量に含める。 */
 function dragged(state: Auto, dy = state.dy): number {
 	const top = state.scroller?.top ?? 0;
@@ -126,18 +134,17 @@ type Handlers = { row: PanResponderInstance; grip: PanResponderInstance };
 type Actions = {
 	disabled?: boolean;
 	held: { current: Drag | null };
-	lift(key: Key, responding: boolean): void;
-	follow(dy: number, y: number): void;
-	drop(dy: number): void;
+	lift(key: Key): void;
+	follow(gesture: PanResponderGestureState): void;
+	drop(gesture: PanResponderGestureState): void;
 	show(next: Drag | null): void;
 };
 
 /** 行ごとの操作にはキーと一覧共通の参照だけを残し、行を作った時点の配列は保持しない。 */
 function respond(key: Key, actions: { current: Actions }): Handlers {
 	const shared = {
-		onPanResponderMove: (_: unknown, { dy, moveY }: { dy: number; moveY: number }) =>
-			actions.current.follow(dy, moveY),
-		onPanResponderRelease: (_: unknown, { dy }: { dy: number }) => actions.current.drop(dy),
+		onPanResponderMove: (_: unknown, gesture: PanResponderGestureState) => actions.current.follow(gesture),
+		onPanResponderRelease: (_: unknown, gesture: PanResponderGestureState) => actions.current.drop(gesture),
 		onPanResponderTerminate: () => actions.current.show(null),
 		onPanResponderTerminationRequest: () => false,
 	};
@@ -151,7 +158,7 @@ function respond(key: Key, actions: { current: Actions }): Handlers {
 		grip: PanResponder.create({
 			...shared,
 			onStartShouldSetPanResponder: () => !actions.current.disabled,
-			onPanResponderGrant: () => actions.current.lift(key, true),
+			onPanResponderGrant: () => actions.current.lift(key),
 		}),
 	};
 }
@@ -306,7 +313,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		}
 	}
 
-	const own = useRef<Scroller & { limit?: number }>({ element: null, top: 0 });
+	const own = useRef<Scroller & { total?: number; extent?: number }>({ element: null, top: 0 });
 	const attach = useMemo(() => shareRef(own.current, ref), [ref]);
 	const auto = useRef<Auto | null>(null);
 	const stop = useStopScrolling(auto);
@@ -322,18 +329,18 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	};
 
 	/** 持ち上げたときに、入れ物の見える範囲と一覧の位置を調べる。 */
-	const watch = (responding: boolean): void => {
+	const watch = (longPressY?: number): void => {
 		const { height: ownHeight, outer: around, screen } = latest.current;
 		const scroller = ownHeight === undefined ? around?.current ?? null : own.current;
 		const state: Auto = {
 			scroller, start: scroller?.top ?? 0, dy: 0, speed: 0, area: null, list: null,
-			responding,
+			responding: longPressY === undefined, longPressY,
 		};
 
 		stop();
 		auto.current = state;
 		scroller?.element?.measureInWindow((_, y, __, size) => {
-			state.area = { top: Math.max(y, 0), bottom: Math.min(y + size, screen) };
+			state.area = { top: Math.max(y, 0), bottom: Math.min(y + size, screen), height: size };
 		});
 
 		// 外でスクロールする一覧は、入れ物の中での位置も必要。
@@ -345,12 +352,12 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	};
 
 	/** 行を持ち上げる。 */
-	const lift = (key: Key, responding = false): void => {
+	const lift = (key: Key, longPressY?: number): void => {
 		// 引いている間は、別の指で触れた行を持ち上げない。
 		if (!held.current && !latest.current.disabled && latest.current.keys.includes(key)) {
 			pending.current = null;
 			show({ key, dy: 0 });
-			watch(responding);
+			watch(longPressY);
 		}
 	};
 
@@ -363,7 +370,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	};
 
 	/** 指を離したら、動いていれば知らせる。 */
-	const drop = (dy?: number): void => {
+	const drop = (gesture?: PanResponderGestureState): void => {
 		const now = held.current;
 		const state = auto.current;
 
@@ -374,6 +381,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 				state.scroll = undefined;
 			}
 
+			const dy = state && gesture ? travel(state, gesture) : undefined;
 			const point = state ? { key: now.key, dy: dragged(state, dy) } : now;
 			const { from, to } = place(point);
 
@@ -439,9 +447,12 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			delta = speed < 0
 				? Math.min(0, Math.max(delta, list.top - moved - area.top))
 				: Math.max(0, Math.min(delta, list.bottom - moved - area.bottom));
-		} else if (speed > 0 && scroller === own.current && own.current.limit !== undefined) {
-			// 持ち上げた行のはみ出しを余白と数えない。仮想一覧自身が計算した末尾で止める。
-			delta = Math.max(0, Math.min(delta, own.current.limit - scroller.top));
+		} else if (speed > 0 && scroller === own.current && own.current.total !== undefined) {
+			// 指の判定には画面内の範囲、末尾の判定には一覧自体の内側の高さを使う。
+			const extent = own.current.extent ?? area.height;
+			const left = own.current.total - extent - scroller.top;
+
+			delta = Math.max(0, Math.min(delta, left));
 		}
 
 		if (delta !== 0) {
@@ -455,8 +466,8 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		apply();
 	};
 
-	/** 持ち上げた行を指に合わせて動かす。`y` は指の画面上の高さ。 */
-	const follow = (dy: number, y: number): void => {
+	/** 持ち上げた行を指に合わせて動かす。端までの距離は画面上の指の位置から求める。 */
+	const follow = (gesture: PanResponderGestureState): void => {
 		const state = auto.current;
 
 		if (!held.current || !state) {
@@ -464,8 +475,8 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		}
 
 		state.responding = true;
-		state.dy = dy;
-		state.speed = state.area ? edgeSpeed(y, state.area) : 0;
+		state.dy = travel(state, gesture);
+		state.speed = state.area ? edgeSpeed(gesture.moveY, state.area) : 0;
 		apply();
 
 		if (state.speed !== 0 && !state.cancel) {
@@ -531,12 +542,12 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			top += heights.current.get(keys[old]!) ?? 44;
 		}
 
-		const { element, top: at } = own.current;
+		const { element, top: at, extent = height } = own.current;
 
 		if (top < at) {
 			element?.scrollTo({ y: top });
-		} else if (top + size > at + height) {
-			element?.scrollTo({ y: top + size - height });
+		} else if (top + size > at + extent) {
+			element?.scrollTo({ y: top + size - extent });
 		}
 	};
 
@@ -604,7 +615,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			onLayout: (event: LayoutEvent) => heights.current.set(key, event.height),
 			onLongPress: (event: ClickEvent) => {
 				event.preventDefault();
-				lift(key);
+				lift(key, event.y);
 			},
 			// 長押しの後、動かさずに離したとき。別の指で触れたほかの行は数えない。
 			onPointerUp: (_: PointerEvent) => {
@@ -643,6 +654,8 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		role: "list" as const,
 		...rest,
 		disabled,
+		// つまみと長押しのどちらでも、指を動かす前に縦のドラッグを受け取れるようにする。
+		ruvoVerticalDrag: !disabled && data.length > 0 ? true : undefined,
 		class: ["ruvo-reorder", className ?? given].filter(Boolean).join(" "),
 	};
 

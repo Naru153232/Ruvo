@@ -291,6 +291,53 @@ test("ReorderableList は末尾を越えて進まず、未反映の移動を離�
 	assert.deepEqual(moves, [[3, 6]]);
 });
 
+// 10行で440px、実際に見える高さは300px。指定より縮んでも伸びても残り4pxで止める。
+for (const [height, y, to] of [[360, 277, 9], [240, 274, 8]] as const) {
+	test(`ReorderableList は指定高${height}pxでも実測した下端で止まり、その位置で確定する`,
+		async (context) => {
+			const moves: number[][] = [];
+
+			render(jsx(ReorderableList, {
+				height,
+				data: Array.from({ length: 10 }, (_, i) => i),
+				keyExtractor: (item: number) => item,
+				renderItem: String,
+				onMove: (from: number, to: number) => moves.push([from, to]),
+			}, height));
+			await drawn();
+
+			const scroller = host.root!.id;
+			const grip = all("ruvo-reorder-grip")[5]!.id;
+			/** 5番の行の下寄りをつかみ、下端へ引く。 */
+			const finger = (type: string, y: number) => host.emit(grip, `pointer${type}`, {
+				pointerId: 1, pointerType: "mouse", x: 0, y, offsetX: 0, offsetY: 0, pressure: 0.5,
+			});
+			/** 一覧に要求したスクロール位置。 */
+			const targets = () => calls.filter((op) => op[2] === "scrollTo").map((op) => op[4]);
+
+			host.emit(scroller, "scroll", { left: 0, top: 136 });
+			calls = [];
+			finger("down", 125);
+			await drawn();
+			answer(() => ({ pageY: 0, height: 300 }));
+			context.mock.timers.enable({ apis: ["setTimeout"] });
+			finger("move", y);
+			context.mock.timers.tick(16);
+
+			const [top] = targets();
+
+			if (typeof top === "number") {
+				host.emit(scroller, "scroll", { left: 0, top });
+			}
+
+			context.mock.timers.tick(16);
+			finger("up", y);
+
+			// 4pxを加えた156pxなら末尾の半分（154px）を越え、153pxなら越えない。
+			assert.deepEqual({ targets: targets(), moves }, { targets: [140], moves: [[5, to]] });
+		});
+}
+
 test("ReorderableList は描画に合わせて進み、離した後の予約を取り消す", async () => {
 	const frames = new Set<(time: number) => void>();
 	/** Engine と同じく、処理中の次回予約は次の描画に回す。 */
@@ -505,6 +552,22 @@ test("ReorderableList は離した位置と各行の高さで決め、並びが�
 	assert.ok(rows.every((row) => row.props.style === undefined));
 	await draw(["a", "c", "d", "b"]);
 	assert.ok(rows.every((row) => row.props.ruvoReorder === undefined));
+});
+
+test("ReorderableList は長押しした位置を基準に、初回の移動と離した位置を数える", async () => {
+	const { moves, send } = await reorderable(["a", "b", "c", "d"]);
+	const row = all("ruvo-reorder-row")[1]!.id;
+
+	send(row, "down", 60);
+	host.emit(row, "longpress", { x: 0, y: 62 });
+	send(row, "move", 99);
+	await drawn();
+	const lifted = all("ruvo-reorder-lifted")[0]!;
+
+	assert.equal(lifted.id, row);
+	assert.equal(lifted.props.style, "transform: translateY(37px)");
+	send(row, "up", 127);
+	assert.deepEqual(moves, [[1, 3]]);
 });
 
 test("ReorderableList は親が後で並べ替えても先に元へ戻さない", async (context) => {

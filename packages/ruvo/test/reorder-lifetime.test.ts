@@ -131,9 +131,16 @@ test("同じキーで内容を更新しながら進んでも、行の操作が�
 		draw(index);
 	}
 
-	await new Promise((resolve) => setImmediate(resolve));
-	assert.equal(queryObjects(Tail), 1);
+	/** 描画直後の一時的な参照を回収し、別のターンでも残る値を数える。 */
+	async function retained(): Promise<number> {
+		await new Promise((resolve) => setImmediate(resolve));
+		queryObjects(Tail);
+		await new Promise((resolve) => setImmediate(resolve));
+
+		return queryObjects(Tail, { format: "count" });
+	}
+
+	assert.equal(await retained(), 1);
 	render(null);
-	await new Promise((resolve) => setImmediate(resolve));
-	assert.equal(queryObjects(Tail), 0);
+	assert.equal(await retained(), 0);
 });
