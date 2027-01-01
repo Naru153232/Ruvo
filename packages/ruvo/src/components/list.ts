@@ -92,6 +92,42 @@ type Measured = { indices: number[]; extra: number[] };
 
 type MeasureEvent = { width: number; height: number; stopPropagation(): void };
 
+type ListLayout<T> = {
+	items: readonly T[];
+	horizontal: boolean;
+	inverted: boolean;
+	rowOffset(index: number, viewPosition: number): number;
+};
+
+/** 外に渡す操作から最初の描画の配列を保持せず、最後に確定した配置だけを参照する。 */
+function useListHandle<T>(
+	ref: VirtualListProps<T>["ref"], box: { current: ListLayout<T> },
+): { current: ElementHandle | null } {
+	return useForwardedHandle<ElementHandle, VirtualListHandle<T>>(ref, (element) => {
+		/** 現在の方向と反転の指定をスクロール先に反映する。 */
+		function move(offset: number, animated?: boolean): void {
+			const { horizontal, inverted } = box.current;
+			const to = inverted ? -offset : offset;
+
+			element.scrollTo(horizontal ? { x: to, animated } : { y: to, animated });
+		}
+
+		return {
+			...element,
+			scrollToOffset: ({ offset, animated }) => move(offset, animated),
+			scrollToIndex: ({ index, animated, viewPosition = 0, viewOffset = 0 }) =>
+				move(box.current.rowOffset(index, viewPosition) - viewOffset, animated),
+			scrollToItem: ({ item, animated, viewPosition = 0 }) => {
+				const index = box.current.items.indexOf(item);
+
+				if (index >= 0) {
+					move(box.current.rowOffset(index, viewPosition), animated);
+				}
+			},
+		};
+	});
+}
+
 /** 行数と距離のどちらで判定しても、同じ件数の末尾は一度だけ知らせる。 */
 function useEndReached(length: number, near: boolean, notify?: () => void): void {
 	const notified = useRef<number | null>(null);
@@ -582,29 +618,7 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		}
 	}, [layout]);
 
-	const attach = useForwardedHandle<ElementHandle, VirtualListHandle<T>>(ref, (element) => {
-		/** 現在の方向と反転の指定をスクロール先に反映する。 */
-		function move(offset: number, animated?: boolean): void {
-			const { horizontal, inverted } = box.current;
-			const to = inverted ? -offset : offset;
-
-			element.scrollTo(horizontal ? { x: to, animated } : { y: to, animated });
-		}
-
-		return {
-			...element,
-			scrollToOffset: ({ offset, animated }) => move(offset, animated),
-			scrollToIndex: ({ index, animated, viewPosition = 0, viewOffset = 0 }) =>
-				move(box.current.rowOffset(index, viewPosition) - viewOffset, animated),
-			scrollToItem: ({ item, animated, viewPosition = 0 }) => {
-				const index = box.current.items.indexOf(item);
-
-				if (index >= 0) {
-					move(box.current.rowOffset(index, viewPosition), animated);
-				}
-			},
-		};
-	});
+	const attach = useListHandle(ref, box);
 
 	// 最初の位置は一度だけ指定する。
 	const [startAt] = useState(() => {

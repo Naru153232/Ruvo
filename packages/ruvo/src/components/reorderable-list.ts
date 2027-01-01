@@ -115,6 +115,52 @@ export function edgeSpeed(y: number, area: Span): number {
 
 type Handlers = { row: PanResponderInstance; grip: PanResponderInstance };
 
+type Actions = {
+	disabled?: boolean;
+	held: { current: Drag | null };
+	lift(key: Key, responding: boolean): void;
+	follow(dy: number, y: number): void;
+	drop(dy: number): void;
+	show(next: Drag | null): void;
+};
+
+/** 行ごとの操作にはキーと一覧共通の参照だけを残し、行を作った時点の配列は保持しない。 */
+function respond(key: Key, actions: { current: Actions }): Handlers {
+	const shared = {
+		onPanResponderMove: (_: unknown, { dy, moveY }: { dy: number; moveY: number }) =>
+			actions.current.follow(dy, moveY),
+		onPanResponderRelease: (_: unknown, { dy }: { dy: number }) => actions.current.drop(dy),
+		onPanResponderTerminate: () => actions.current.show(null),
+		onPanResponderTerminationRequest: () => false,
+	};
+
+	return {
+		// 行は、長押しで持ち上げた後の動きだけを受け持ち、それまではスクロールに任せる。
+		row: PanResponder.create({
+			...shared,
+			onMoveShouldSetPanResponderCapture: () => actions.current.held.current !== null,
+		}),
+		grip: PanResponder.create({
+			...shared,
+			onStartShouldSetPanResponder: () => !actions.current.disabled,
+			onPanResponderGrant: () => actions.current.lift(key, true),
+		}),
+	};
+}
+
+/** 破棄時まで残る後片付けが、最初に描いた一覧を参照しないようにする。 */
+function useStopScrolling(auto: { current: Auto | null }): () => void {
+	/** 自動スクロールを止める。 */
+	const stop = (): void => {
+		auto.current?.cancel?.();
+		auto.current = null;
+	};
+
+	useEffect(() => stop, []);
+
+	return stop;
+}
+
 /**
  * 1 行。引いている間は一覧が何度も描き直るので、部品の props、番号、ずれが同じ行は作り直さない。
  */
@@ -255,14 +301,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	const own = useRef<Scroller & { limit?: number }>({ element: null, top: 0 });
 	const attach = useMemo(() => shareRef(own.current, ref), [ref]);
 	const auto = useRef<Auto | null>(null);
-
-	/** 自動スクロールを止める。 */
-	const stop = (): void => {
-		auto.current?.cancel?.();
-		auto.current = null;
-	};
-
-	useEffect(() => stop, []);
+	const stop = useStopScrolling(auto);
 
 	/** 動かしている状態を変える。 */
 	const show = (next: Drag | null): void => {
@@ -415,29 +454,12 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		}
 	};
 
-	/** 行と、そのつまみの指の操作。 */
-	const respond = (key: Key): Handlers => {
-		const shared = {
-			onPanResponderMove: (_: unknown, { dy, moveY }: { dy: number; moveY: number }) =>
-				follow(dy, moveY),
-			onPanResponderRelease: (_: unknown, { dy }: { dy: number }) => drop(dy),
-			onPanResponderTerminate: () => show(null),
-			onPanResponderTerminationRequest: () => false,
-		};
+	const handlers = { held, disabled, lift, follow, drop, show };
+	const actions = useRef(handlers);
 
-		return {
-			// 行は、長押しで持ち上げた後の動きだけを受け持ち、それまではスクロールに任せる。
-			row: PanResponder.create({
-				...shared,
-				onMoveShouldSetPanResponderCapture: () => held.current !== null,
-			}),
-			grip: PanResponder.create({
-				...shared,
-				onStartShouldSetPanResponder: () => !latest.current.disabled,
-				onPanResponderGrant: () => lift(key, true),
-			}),
-		};
-	};
+	publish(() => {
+		actions.current = handlers;
+	});
 
 	// 引いている行が消えるか、無効になったら、動かさずに終える。
 	const from = useMemo(() => drag ? keys.indexOf(drag.key) : -1, [keys, drag?.key]);
@@ -592,7 +614,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		index,
 		offset: target ? shift(index) : undefined,
 		lifted: moving?.from === index,
-		connect: () => respond(keys[index]!),
+		connect: () => respond(keys[index]!, actions),
 		build: (pan: Handlers) => build(item, index, pan),
 	}, keys[index]!);
 
