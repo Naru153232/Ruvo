@@ -35,6 +35,28 @@ fn number_of_lines_limits_the_height() {
 	assert!(free > 20.0);
 }
 
+/// 色の指定がなくても、隣り合う文字列の全体を標準色で選択できる。
+#[test]
+fn default_selection_covers_the_whole_paragraph() {
+	let ops = "['create',1,'text'],['text',2,'前半 '],['text',3,'後半'],
+		['insert',1,2,null],['insert',1,3,null],['root',1]";
+	let mut app = App::with_ops(ops, "");
+
+	app.engine.frame();
+	app.engine.edit(EditCommand::SelectAll);
+	let selected = app.engine.frame().commands.iter().any(|command| {
+		matches!(command, Command::Fill { brush: Brush::Solid(color), .. }
+			if color.b > color.r && color.a > 0.0)
+	});
+
+	assert!(selected);
+	assert_eq!(
+		app.boxes(),
+		[[0.0, 0.0, 30.0, 20.0], [30.0, 0.0, 20.0, 20.0]]
+	);
+	assert_eq!(app.engine.selected_text().as_deref(), Some("前半 後半"));
+}
+
 /// 入れ子の `text` の `selectionColor` は、その部分の選択だけに使うことを確認する。
 #[test]
 fn nested_text_keeps_its_selection_color() {

@@ -328,7 +328,7 @@ impl StyleSet {
 		&self,
 		element: E,
 		hints: &[Declaration],
-		inline: &Rc<[Declaration]>,
+		inline: &[Declaration],
 		parent: &Style,
 		root_font_size: Option<f32>,
 		viewport: &Viewport,
@@ -348,9 +348,8 @@ impl StyleSet {
 		root_font_size: Option<f32>,
 		viewport: &Viewport,
 	) -> Option<(String, Style)> {
-		let none: Rc<[Declaration]> = Rc::from([]);
 		let hints = &self.inline_display;
-		let declarations = self.collect(element, Some(which), hints, &none, parent, viewport);
+		let declarations = self.collect(element, Some(which), hints, &[], parent, viewport);
 		let value = (declarations.iter().rev())
 			.find(|found| &*found.declaration.name == "content")?
 			.declaration
@@ -441,7 +440,7 @@ impl StyleSet {
 		element: E,
 		generated: Option<usize>,
 		hints: &'a [Declaration],
-		inline: &'a Rc<[Declaration]>,
+		inline: &'a [Declaration],
 		parent: &Style,
 		viewport: &Viewport,
 	) -> Vec<Found<'a>> {

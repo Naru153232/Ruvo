@@ -8,6 +8,7 @@ const CSS: &str = "view{width:20px;height:20px}
 	.a,.t{position:absolute;left:0;background:red}
 	.a{animation:k 1s linear infinite}
 	.once{animation:k 1s linear both}
+	.end{animation:k 1s linear forwards}
 	.late{animation-delay:100ms}
 	.p{animation-play-state:paused}
 	.t{transition:left 1s linear}
@@ -82,6 +83,22 @@ fn animations_paused_during_the_delay_stay_idle() {
 	next(&mut app);
 	app.advance(150.0);
 	assert_eq!(left(&mut app), Some(10));
+}
+
+/// 動きが終わっても、別の属性の変更やメモリ警告で `forwards` の最終位置を失わない。
+#[test]
+fn finished_animations_keep_their_fill_until_removed() {
+	let mut app = app("a end", 2, &["a end c", "a end", ""]);
+
+	app.advance(1500.0);
+	assert_eq!(left(&mut app), Some(100));
+	app.engine.handle(ruvo_platform::Event::MemoryWarning);
+	next(&mut app);
+	assert_eq!(left(&mut app), Some(100));
+	next(&mut app);
+	assert_eq!(left(&mut app), Some(100));
+	next(&mut app);
+	assert_eq!(left(&mut app), None);
 }
 
 /// 遷移を何度逆向きにしても、残りの距離に合う速さで動く。

@@ -122,7 +122,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			let element = self.tree.get_mut(old).and_then(|node| node.element_mut());
 			let props = &mut element.expect("確認済み").props;
 
-			props.insert("value".to_owned(), Value::String(text.clone()));
+			props.insert("value", Value::String(text.clone()));
 			self.emit(old, "input", json!({ "value": text }));
 		}
 
@@ -176,9 +176,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if clears && !editor.read_only && !editor.text().is_empty() {
 			editor.set_text("");
-			element
-				.props
-				.insert("value".to_owned(), Value::String(String::new()));
+			element.props.insert("value", Value::String(String::new()));
 			self.tree.mark_layout(id);
 			self.emit(id, "input", json!({ "value": "" }));
 		} else if selects {
@@ -346,7 +344,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			let element = self.tree.get_mut(id).and_then(|node| node.element_mut());
 			let props = &mut element.expect("確認済み").props;
 
-			props.insert("value".to_owned(), Value::String(text.clone()));
+			props.insert("value", Value::String(text.clone()));
 
 			if is_multiline {
 				self.tree.mark_layout(id);

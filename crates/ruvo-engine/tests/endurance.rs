@@ -354,3 +354,40 @@ fn detector_reports_a_deliberate_leak() {
 
 	measure("leak", &mut app, |app, _| press(app, "増やす"));
 }
+
+/// 仮想化しない1万行の初期表示で増えた Rust の確保量を調べ、画面外の行も読み上げられると確かめる。
+#[test]
+#[ignore = "単独のプロセスでメモリを計測する"]
+fn first_plain_list() {
+	let _serial = SERIAL.lock().unwrap_or_else(|error| error.into_inner());
+	let source = r#"import { Text, View } from "ruvo";
+		import "./App.css";
+		export default function App() {
+			const items = Array.from({ length: 10000 }, (_, i) => "項目 " + i);
+			return <View className="list">{items.map((label, i) =>
+				<Text className="row" key={i}>{label}</Text>)}</View>;
+		}"#;
+	let css = ".list{height:300px;overflow:auto}.row{height:40px;flex-shrink:0}";
+	let update = compile(source, css);
+	let mut app = App::new();
+	let start = LIVE.load(Ordering::Relaxed);
+
+	app.engine.apply_update(update);
+	app.engine.frame();
+	forget_host_records(&mut app);
+	let after = LIVE.load(Ordering::Relaxed);
+	let nodes = app.engine.semantics();
+
+	assert_eq!(nodes.len(), 10_000);
+	assert_eq!(nodes[0].label, "項目 0");
+	assert_eq!(nodes[9_999].label, "項目 9999");
+	drop(nodes);
+	let cleaned = sample(&mut app, 1).rust;
+
+	println!(
+		"1万行の Rust 確保量の増分は初回 {} バイト、メモリ警告後 {} バイト",
+		after - start,
+		cleaned - start
+	);
+	assert_eq!(app.engine.semantics()[9_999].label, "項目 9999");
+}
