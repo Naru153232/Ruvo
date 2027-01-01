@@ -16,6 +16,7 @@ import { builtinLabel } from "ruvo/locale";
 import { PanResponder } from "ruvo/pan-responder";
 import type { PanResponderInstance } from "ruvo/pan-responder";
 import { computed } from "ruvo/reactive";
+import { runtime } from "ruvo/runtime";
 import { publish, useContext, useEffect, useMemo, useRef, useState } from "ruvo/state";
 import { SwipeActions } from "ruvo/swipe-actions";
 import { clock } from "ruvo/timer";
@@ -71,8 +72,26 @@ type Auto = {
 	/** 入れ物の見える範囲と、持ち上げたときの一覧の位置。 */
 	area: Span | null;
 	list: Span | null;
-	timer: number | undefined;
+	cancel?: () => void;
+	last?: number;
 };
+
+/** スクロールと行の移動を同じ描画で実行し、直前に指が離れたら両方とも取り消す。 */
+function nextStep(state: Auto, tick: (scale: number) => void): void {
+	if (runtime.engine?.beforeFrame) {
+		state.cancel = runtime.engine.beforeFrame((time) => {
+			// 高リフレッシュレートでも、1秒に進む距離は増やさない。
+			const elapsed = state.last === undefined ? TICK : time - state.last;
+
+			state.last = time;
+			tick(elapsed > 0 ? Math.min(1, elapsed / TICK) : 1);
+		});
+	} else {
+		const timer = clock.setTimeout(() => tick(1), TICK);
+
+		state.cancel = () => clock.clearTimeout(timer);
+	}
+}
 
 /** 通知が届く前でも、同じ描画で実行するスクロールを指の移動量に含める。 */
 function dragged(state: Auto, dy = state.dy): number {
@@ -239,10 +258,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 
 	/** 自動スクロールを止める。 */
 	const stop = (): void => {
-		if (auto.current?.timer !== undefined) {
-			clock.clearTimeout(auto.current.timer);
-		}
-
+		auto.current?.cancel?.();
 		auto.current = null;
 	};
 
@@ -264,7 +280,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		const scroller = ownHeight === undefined ? around?.current ?? null : own.current;
 		const state: Auto = {
 			scroller, start: scroller?.top ?? 0, dy: 0, speed: 0, area: null, list: null,
-			timer: undefined, responding,
+			responding,
 		};
 
 		stop();
@@ -306,7 +322,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 
 		if (now) {
 			// 次の描画に予約しただけのスクロールを、指を離した後に進めない。
-			if (state?.scroll && state.scroller?.top === state.scroll.from) {
+			if (!runtime.engine?.beforeFrame && state?.scroll && state.scroller?.top === state.scroll.from) {
 				state.scroller.element?.scrollTo({ y: state.scroll.from });
 				state.scroll = undefined;
 			}
@@ -340,14 +356,14 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	};
 
 	/** 指が端の近くにある間、一覧の先が見えるまで入れ物を少しずつ進める。 */
-	const tick = (): void => {
+	const tick = (scale: number): void => {
 		const state = auto.current;
 
 		if (!state) {
 			return;
 		}
 
-		state.timer = undefined;
+		state.cancel = undefined;
 		state.scroll = undefined;
 
 		const { scroller, speed, area, list, start } = state;
@@ -358,7 +374,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		}
 
 		const moved = scroller.top - start;
-		let delta = Math.max(-scroller.top, speed);
+		let delta = Math.max(-scroller.top, speed * scale);
 
 		if (list) {
 			delta = speed < 0
@@ -374,7 +390,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 
 			state.scroll = { from: scroller.top, to };
 			scroller.element.scrollTo({ y: to });
-			state.timer = clock.setTimeout(tick, TICK);
+			nextStep(state, tick);
 		}
 
 		apply();
@@ -393,8 +409,9 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		state.speed = state.area ? edgeSpeed(y, state.area) : 0;
 		apply();
 
-		if (state.speed !== 0 && state.timer === undefined) {
-			state.timer = clock.setTimeout(tick, TICK);
+		if (state.speed !== 0 && !state.cancel) {
+			state.last = undefined;
+			nextStep(state, tick);
 		}
 	};
 
