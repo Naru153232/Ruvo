@@ -13,18 +13,19 @@ fn auto_scroll_ends_at_the_measured_content_box() {
 
 		/** CSS で高さを制限し、枠と上下の異なる余白を持たせる。 */
 		export default function App() {
-			return <ReorderableList
+			return <View><ReorderableList
 				height={300}
 				data={rows.value}
 				keyExtractor={item => item}
 				itemLabel={item => "grip-" + item}
 				renderItem={() => <View style={{ height: 28 }} />}
 				onScroll={event => console.log("at-" + event.top)}
+				onLayout={event => console.log("height-" + event.height)}
 				onMove={(from, to) => {
 					console.log("move-" + from + "-" + to);
 					rows.value = moveItem(rows.value, from, to);
 				}}
-			/>;
+			/></View>;
 		}
 	"#;
 	let css = ".ruvo-reorder {
@@ -33,6 +34,14 @@ fn auto_scroll_ends_at_the_measured_content_box() {
 	let mut app = fixture(ruvo_js_quickjs::QuickJsEngine::new().unwrap(), source, css);
 	let held = grip(&app, "0");
 	let x = held.x + 20.0;
+
+	assert!(
+		app.record
+			.borrow()
+			.logs
+			.iter()
+			.any(|line| line == "height-200")
+	);
 
 	app.pointer(PointerKind::Mouse, PointerPhase::Down, x, held.y + 18.0);
 	app.advance(16.0);
