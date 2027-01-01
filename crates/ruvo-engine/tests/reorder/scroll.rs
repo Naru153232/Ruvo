@@ -1,7 +1,71 @@
 //! 並べ替え中の自動スクロールと、その後の高さ変更による補正を検査する。
 
 use super::{fixture, grip};
-use ruvo_platform::{Event, PointerKind, PointerPhase, WheelEvent};
+use ruvo_platform::{Event, PointerKind, PointerPhase, Viewport, WheelEvent};
+
+/// つまみや長押しを受ける一覧がある枠だけ、タッチ画面で縦の操作を Engine に残す。
+#[test]
+fn touch_drag_keeps_the_scroll_gesture_in_the_engine() {
+	let source = r#"
+		import { ReorderableList, ScrollView, View } from "ruvo";
+		import "./App.css";
+
+		/** 仮想一覧とスクロール枠の中の一覧を同じ高さで比べる。 */
+		export default function App() {
+			const list = <ReorderableList
+				height={HEIGHT}
+				disabled={DISABLED}
+				data={Array.from({ length: 14 }, (_, i) => String(i))}
+				keyExtractor={item => item}
+				itemLabel={item => "grip-" + item}
+				renderItem={() => <View style={{ height: 28 }} />}
+				onMove={() => console.log("moved")}
+			/>;
+
+			return <View>{HEIGHT ? list : <ScrollView style={{ height: 250 }}>{list}</ScrollView>}</View>;
+		}
+	"#;
+
+	for height in ["250", "undefined"] {
+		for disabled in [false, true] {
+			let source = source
+				.replace("HEIGHT", height)
+				.replace("DISABLED", &disabled.to_string());
+			// 枠が半透明なら操作に関係なく Engine が描くので、見た目を揃える。
+			let css = ".ruvo-reorder:disabled { opacity: 1; }";
+			let mut app = fixture(ruvo_js_quickjs::QuickJsEngine::new().unwrap(), &source, css);
+			let mut screen = Viewport::new(400.0, 300.0, 1.0);
+
+			assert!(app.engine.native_page().is_some(), "{height} {disabled}");
+			screen.touch = true;
+			app.engine.handle(Event::Viewport(screen));
+			app.advance(16.0);
+			assert_eq!(app.engine.native_page().is_some(), disabled, "{height}");
+
+			if !disabled {
+				// 本文をすぐになぞれば、押した行を持ち上げずにスクロールできる。
+				let start = grip(&app, "3").y;
+
+				app.pointer(PointerKind::Touch, PointerPhase::Down, 50.0, 166.0);
+				app.advance(16.0);
+				app.pointer(PointerKind::Touch, PointerPhase::Move, 50.0, 125.0);
+				app.advance(16.0);
+				app.pointer(PointerKind::Touch, PointerPhase::Move, 50.0, 90.0);
+				app.pointer(PointerKind::Touch, PointerPhase::Up, 50.0, 90.0);
+				app.advance(16.0);
+				assert!(grip(&app, "3").y < start, "{height}");
+				assert!(
+					app.record
+						.borrow()
+						.logs
+						.iter()
+						.all(|entry| entry != "moved")
+				);
+			}
+			assert!(app.errors().is_empty(), "{:?}", app.errors());
+		}
+	}
+}
 
 /// 末尾に着いた後は、行を外へ引いても枠や余白の分だけ行き過ぎたり戻ったりしない。
 #[test]

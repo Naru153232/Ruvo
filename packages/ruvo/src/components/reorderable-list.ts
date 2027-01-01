@@ -647,6 +647,8 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		role: "list" as const,
 		...rest,
 		disabled,
+		// つまみと長押しのどちらでも、指を動かす前に縦のドラッグを受け取れるようにする。
+		ruvoVerticalDrag: !disabled && data.length > 0 ? true : undefined,
 		class: ["ruvo-reorder", className ?? given].filter(Boolean).join(" "),
 	};
 

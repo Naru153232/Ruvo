@@ -237,6 +237,8 @@ pub struct Tree {
 	pub hears_press: bool,
 	/// 指の操作をスクロールより先に受け持ちうる要素が、一度でもあったか。
 	pub has_responders: bool,
+	/// ホストの縦スクロールと同じ方向に指で引ける要素。行ごとには記録しない。
+	pub vertical_drags: BTreeSet<NodeId>,
 	/// CSSで読めなかった `style` 属性の説明。
 	pub warnings: Vec<String>,
 	/// 深すぎる要素があることを、すでに知らせたか。
@@ -550,6 +552,15 @@ impl Tree {
 		let Some(element) = self.nodes.get_mut(&id).and_then(|node| node.element_mut()) else {
 			return;
 		};
+		// 操作の受け渡しにだけ使い、スタイルや配置の再計算は起こさない。
+		if name == "ruvoVerticalDrag" {
+			if value.as_bool() == Some(true) {
+				self.vertical_drags.insert(id);
+			} else {
+				self.vertical_drags.remove(&id);
+			}
+			return;
+		}
 		let text = value.as_str().unwrap_or_default();
 
 		// 図形はスタイルにも配置にも影響しない。大きくなりうるので、元の文字列は残さない。
@@ -793,6 +804,7 @@ impl Tree {
 
 			self.out_of_flow.remove(&id);
 			self.surfaces.remove(&id);
+			self.vertical_drags.remove(&id);
 			self.sticky.remove(&id);
 			self.moving.remove(&id);
 			self.revealed.remove(&id);

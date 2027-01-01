@@ -88,17 +88,23 @@ fn subtree(tree: &Tree, id: NodeId) -> impl Iterator<Item = NodeId> + '_ {
 	})
 }
 
-/// OS の表示を重ねる候補から、この枠の中にあり、途中で非表示になっていないものを返す。
-fn surfaces(tree: &Tree, root: NodeId) -> impl Iterator<Item = NodeId> + '_ {
-	tree.surfaces.iter().copied().filter(move |&child| {
-		tree.path(child)
-			.take_while(|id| {
-				let node = &tree.nodes[id];
+/// 枠自身かその子孫で、途中で非表示になっていないかを調べる。
+fn inside(tree: &Tree, root: NodeId, child: NodeId) -> bool {
+	tree.path(child)
+		.take_while(|id| {
+			let node = &tree.nodes[id];
 
-				node.element().is_some() && node.style.layout.display != Display::None
-			})
-			.any(|id| id == root)
-	})
+			node.element().is_some() && node.style.layout.display != Display::None
+		})
+		.any(|id| id == root)
+}
+
+/// この枠の中で OS の表示を重ねる候補を返す。
+fn surfaces(tree: &Tree, root: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+	tree.surfaces
+		.iter()
+		.copied()
+		.filter(move |&child| inside(tree, root, child))
 }
 
 /// 見えている要素の、画面の中の枠。
@@ -212,6 +218,22 @@ fn backdrop_color(tree: &Tree, id: NodeId) -> Option<Color> {
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// ホストの標準のスクロールに任せられる、画面の主なスクロールを返す。
 	pub fn native_page(&self) -> Option<NativePage> {
+		let page = self.scroll_page()?;
+
+		// ブラウザは触れた時点で縦スクロールを許すか決める。つまみを引き始めてから
+		// 切り替えると操作が取り消されるので、一覧の中では最初から Engine が指を受ける。
+		let custom = self.viewport.touch
+			&& self
+				.tree
+				.vertical_drags
+				.iter()
+				.any(|&child| inside(&self.tree, page.id, child));
+
+		(!custom).then_some(page)
+	}
+
+	/// 入力を誰が扱うかにかかわらず、描いた中身をずらして見せられる枠を返す。
+	pub(crate) fn scroll_page(&self) -> Option<NativePage> {
 		// 動きの途中やモーダルがある間は、Engine がまとめて描く。
 		if !self.tree.moving.is_empty() || !self.tree.modals.is_empty() {
 			return None;
