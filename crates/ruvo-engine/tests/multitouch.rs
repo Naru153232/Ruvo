@@ -123,6 +123,38 @@ fn reused_pointer_id_cancels_before_new_press() {
 	assert_eq!(app.record.borrow().logs, ["2/11/touch/18", "click"]);
 }
 
+/// 2本目だけが拡大と回転の開始を試み、操作に使う指の取り消しは番号順に届く。
+#[test]
+fn two_fingers_are_claimed_in_pointer_order() {
+	for claim in [true, false] {
+		let mut app = App::new();
+		let code = format!(
+			"const v = globalThis.__ruvo;
+			v.commit([['create',1,'view'],['root',1]]);
+			v.onEvent((id, type, data) => {{
+				if (type === 'pointercancel') console.log(String(data.pointerId));
+				if (type === 'gesturestart') {{ console.log(type); return {claim}; }}
+			}});"
+		);
+
+		app.update(
+			vec![common::module("src/App.tsx", &code)],
+			"view{height:100px}",
+		);
+		touch(&mut app, 9, Down, 10.0);
+		assert!(app.record.borrow().logs.is_empty());
+		touch(&mut app, 3, Down, 30.0);
+		touch(&mut app, 5, Down, 50.0);
+		if claim {
+			assert_eq!(app.record.borrow().logs, ["gesturestart", "3", "9"]);
+		} else {
+			assert_eq!(app.record.borrow().logs, ["gesturestart"]);
+			app.engine.handle(Event::WindowFocus(false));
+			assert_eq!(app.record.borrow().logs, ["gesturestart", "3", "5", "9"]);
+		}
+	}
+}
+
 /// 同じ描画周期に別のボタンの当たり判定を行っても、押下の背景を描き忘れない。
 #[test]
 fn pending_style_survives_second_hit_test() {

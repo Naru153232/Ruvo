@@ -142,6 +142,34 @@ fn the_cascade_orders_declarations() {
 	assert_eq!(inline(".a{color:red !important}"), RED);
 }
 
+/// タグと複数のクラスから同じルールを見付けても、宣言の順と詳細度が優先される。
+#[test]
+fn indexed_selectors_preserve_specificity_and_source_order() {
+	let css = "text, .a, .b { color:red } text { color:green } .b { color:blue }";
+
+	assert_eq!(rgb(&compute(css, &one("text"))), [0, 128, 0, 255]);
+	assert_eq!(rgb(&compute(css, &one("text.a"))), RED);
+	assert_eq!(rgb(&compute(css, &one("text.b.a.b"))), BLUE);
+}
+
+/// 優先度が同じ宣言の順と、`em`、`lh`、変数が参照する値を確認する。
+#[test]
+fn declarations_keep_their_order_with_line_height_and_variables() {
+	let tree = one("text.a");
+	let css = "view { --space: 2lh; --step: var(--space); line-height: 1.75 }
+		.a { padding:var(--step); padding-left:1em; line-height:2; color:red;
+			font-size:16px; line-height:1.5 !important; font-size:20px; color:blue }
+		.a { line-height:3 }";
+	let style = compute(css, &tree);
+
+	assert_eq!(style.text.font.line_height, Some(30.0));
+	assert_eq!(
+		style.layout.padding.map(|side| side.px),
+		[60.0, 60.0, 60.0, 20.0]
+	);
+	assert_eq!(rgb(&style), BLUE);
+}
+
 /// :where() は要素の照合と再計算には参加するが、引数の詳細度は加算しない。
 #[test]
 fn where_matches_without_specificity() {

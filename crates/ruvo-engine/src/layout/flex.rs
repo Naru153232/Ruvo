@@ -351,7 +351,7 @@ impl Layouter<'_> {
 
 		// ブロックには `order` が効かない。すでに順番通りなら安定ソートの作業領域も不要。
 		if !flow.block && !children.is_sorted_by_key(|child| child.style.layout.order) {
-			children.sort_by_key(|child| child.style.layout.order);
+			crate::sort::by_key(&mut children, |child| child.style.layout.order);
 		}
 
 		children

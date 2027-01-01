@@ -129,7 +129,7 @@ fn children(tree: &Tree, id: NodeId) -> Vec<NodeId> {
 		.collect();
 
 	if matches!(node.style.layout.display, Display::Flex | Display::Grid) {
-		children.sort_by_key(|child| order(&tree.nodes[child].style));
+		crate::sort::by_key(&mut children, |child| order(&tree.nodes[child].style));
 	}
 
 	children
@@ -178,10 +178,10 @@ impl<'a> Stacking<'a> {
 		}
 
 		// `out_of_flow` は番号の順なので、同じ `z-index` の間では後に作った要素が手前になる。
-		stacking.top.sort_by_key(|layer| layer.z);
+		crate::sort::by_key(&mut stacking.top, |layer| layer.z);
 
 		for group in stacking.fixed.values_mut() {
-			group.sort_by_key(|id| tree.nodes[id].style.paint.z_index.unwrap_or(0));
+			crate::sort::by_key(group, |id| tree.nodes[id].style.paint.z_index.unwrap_or(0));
 		}
 
 		stacking
@@ -327,7 +327,7 @@ impl<'a> Stacking<'a> {
 
 		self.collect(id, &mut layers);
 		// 同じ `z-index` の間では、書かれた順を保つ。
-		layers.sort_by_key(|layer| layer.z);
+		crate::sort::by_key(&mut layers, |layer| layer.z);
 
 		if Some(id) == self.tree.root {
 			layers.extend(self.top.iter().cloned());
