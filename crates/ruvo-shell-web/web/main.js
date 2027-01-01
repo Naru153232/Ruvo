@@ -4,7 +4,6 @@
 
 import { Connection } from "./connection.js";
 import { showDiagnostic } from "./diagnostics.js";
-import { compileEngine } from "./engine.js";
 import { openPath } from "./entry-path.js";
 import { createEvaluator } from "./evaluate.js";
 import { createMediaImports } from "./media.js";
@@ -25,7 +24,7 @@ async function start() {
 	// 有効な開発セッションだけで、描画や入力の部品と Engine を同時に読み込む。
 	const loading = new AbortController();
 	const [module, { mount }] = await Promise.all([
-		compileEngine(loading.signal),
+		import("./engine.js").then(({ compileEngine }) => compileEngine(loading.signal)),
 		import("./surface.js"),
 	]).catch((error) => {
 		loading.abort();
