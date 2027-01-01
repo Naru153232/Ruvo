@@ -156,6 +156,8 @@ body {
 #ruvo-accessibility {
 	position: absolute;
 	inset: 0;
+	/* 長い一覧を合成用に予約せず、配置の計算をここで区切る。切り抜きは外側の固定枠が行う。 */
+	contain: layout style size;
 }
 
 #ruvo-accessibility > * {
