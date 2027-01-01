@@ -48,7 +48,13 @@ test("起動と診断の JS が届かなくても、停止して再読み込み�
 
 	assert.equal(target.hidden, false);
 	assert.match(text.textContent, /engine\.js/);
-	assert.equal(request.mock.calls[0].arguments[1].signal.aborted, true);
+	const calls = request.mock.calls.map((call) => call.arguments);
+
+	assert.deepEqual(calls.map(([url]) => url.pathname.split("/").pop()), [
+		"ruvo-shell-web.wasm",
+		"resources.json",
+	]);
+	assert.ok(calls.every(([, options]) => options.signal.aborted));
 	retry.dispatchEvent(new Event("click"));
 	assert.equal(reload.mock.callCount(), 1);
 });

@@ -11,8 +11,17 @@
  * @returns {Promise<WebAssembly.Module>} インスタンス化する前の Engine
  */
 export async function compileEngine(signal, url = new URL("ruvo-shell-web.wasm", import.meta.url)) {
-	const response = await fetch(url, { signal });
+	return compileResponse(await fetch(url, { signal }), url);
+}
 
+/**
+ * 入口がすでに取得を始めた場合も、応答の確認とコンパイルを共通にする。
+ *
+ * @param {Response} response 本文の読み出しを始めていない応答
+ * @param {string | URL} url 取得を頼んだ場所
+ * @returns {Promise<WebAssembly.Module>} コンパイルされた Engine
+ */
+export function compileResponse(response, url) {
 	if (!response.ok) {
 		const message = navigator.language.startsWith("ja")
 			? `Engine を取得できません（${response.status}）: ${url}`

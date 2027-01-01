@@ -3,6 +3,21 @@
  */
 
 /**
+ * 小さい起動用の JS が届くより先に、大きい Wasm の転送を始める。
+ *
+ * @param {AbortSignal} signal 起動の中断を伝える
+ */
+async function loadEngine(signal) {
+	const url = new URL("ruvo-shell-web.wasm", import.meta.url);
+	const [response, { compileResponse }] = await Promise.all([
+		fetch(url, { signal }),
+		import("./engine.js"),
+	]);
+
+	return compileResponse(response, url);
+}
+
+/**
  * Engine の取得中に素材の本文まで読み終える。
  *
  * @param {AbortSignal} signal 起動の中断を伝える
@@ -57,7 +72,7 @@ async function start() {
 
 	try {
 		const [module, initial, { mount }, { imports }, { openPath }] = await Promise.all([
-			import("./engine.js").then(({ compileEngine }) => compileEngine(loading.signal)),
+			loadEngine(loading.signal),
 			loadResources(loading.signal),
 			import("./surface.js"),
 			import("./features.js"),
