@@ -229,7 +229,8 @@ export class Accessibility {
 	editor(low, high) {
 		this.flush();
 		const id = (BigInt(high >>> 0) << 32n) | BigInt(low >>> 0);
-		const element = /** @type {HTMLInputElement | undefined} */ (this.elements.get("textbox-" + id));
+		const field = this.elements.get("textbox-" + id) ?? this.elements.get("textbox+" + id);
+		const element = /** @type {HTMLInputElement | undefined} */ (field);
 
 		return element && !element.disabled ? element : null;
 	}
@@ -365,9 +366,10 @@ export class Accessibility {
 				continue;
 			}
 
-			// 同じ番号の文字に押下処理を付け外ししたら、タグと通知先も切り替える。
-			const button = item.pressable && item.role !== "slider" && item.role !== "textbox";
-			const key = item.role + (button ? "+" : "-") + item.id;
+			// 同じ番号でも、入力欄の行数や文字の押下処理が変わればタグと通知先を替える。
+			const alternate = item.role === "textbox" ? item.multiline
+				: item.pressable && item.role !== "slider";
+			const key = item.role + (alternate ? "+" : "-") + item.id;
 			const previous = this.elements.get(key);
 			const element = previous ?? this.create(item);
 

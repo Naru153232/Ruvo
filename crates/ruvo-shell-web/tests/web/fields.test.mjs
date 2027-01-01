@@ -79,12 +79,15 @@ class Field extends Element {
 
 class Button extends Element {}
 
+/** 1行の入力欄から種類が切り替わったかを見分ける。 */
+class Multiline extends Field {}
+
 /** テスト専用の DOM と通知先を用意する。終了時に既存の環境を復元する。 */
 function setup(t) {
 	const page = Object.assign(new EventTarget(), {
 		body: new Element(), activeElement: null, hasFocus: () => true,
 		/** 要素の種類に対応する代役を返す。 */
-		createElement: (type) => type === "input" ? new Field()
+		createElement: (type) => type === "input" ? new Field() : type === "textarea" ? new Multiline()
 			: type === "button" ? new Button() : new Element(),
 	});
 	const environment = { HTMLInputElement: Field, HTMLButtonElement: Button, document: page };
@@ -123,6 +126,29 @@ function setup(t) {
 function field(id, label, value = "") {
 	return { id, label, value, role: "textbox", disabled: false, focused: false, bounds: [1, 2, 300, 50] };
 }
+
+test("同じ番号の入力欄で改行の可否が変わったときだけ欄を取り替える", (t) => {
+	const { access, actions } = setup(t);
+	const item = field("7", "メモ", "短い文");
+
+	access.render([item]);
+	const single = access.editor(7, 0);
+	const long = { ...item, multiline: true, value: "長い文\nの続き" };
+
+	access.render([long]);
+	const multiline = access.editor(7, 0);
+
+	assert.ok(multiline instanceof Multiline);
+	assert.equal(multiline.value, long.value);
+	assert.equal(single.isConnected, false);
+	access.render([{ ...long, label: "長いメモ" }]);
+	assert.equal(access.editor(7, 0), multiline);
+	access.render([item]);
+	assert.equal(multiline.isConnected, false);
+	assert.equal(access.editor(7, 0).constructor, Field);
+	multiline.dispatchEvent(new Event("focus"));
+	assert.deepEqual(actions, []);
+});
 
 test("直接フォーカスした欄を再利用し、64 ビットの番号と未確定の入力を保つ", async (t) => {
 	const { access, input, edits, actions } = setup(t);
