@@ -72,6 +72,7 @@ impl Driver for Web {
 			"device.js",
 			"diagnostics.js",
 			"elements.js",
+			"engine.js",
 			"entry-path.js",
 			"fonts.js",
 			"host.css",

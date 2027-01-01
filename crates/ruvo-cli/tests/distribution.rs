@@ -17,6 +17,7 @@ const FILES: &[&str] = &[
 	"device.js",
 	"diagnostics.js",
 	"elements.js",
+	"engine.js",
 	"entry-path.js",
 	"features.js",
 	"fonts.js",

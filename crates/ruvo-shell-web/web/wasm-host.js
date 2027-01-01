@@ -12,6 +12,7 @@ import { Accessibility } from "./accessibility.js";
 import { CanvasRenderer } from "./canvas-renderer.js";
 import { Device } from "./device.js";
 import { showDiagnostic } from "./diagnostics.js";
+import { compileEngine } from "./engine.js";
 import { Fonts } from "./fonts.js";
 import { Images } from "./images.js";
 import { NativeScroll } from "./native-scroll.js";
@@ -92,19 +93,16 @@ export class WasmHost {
 	}
 
 	/**
-	 * Engine を読み込む。
+	 * 先にコンパイルした Engine をこの画面に接続する。単独での起動時だけここで読み込む。
 	 *
-	 * @param {string | URL} url wasm の場所
+	 * @param {WebAssembly.Module | string | URL} [source] 用意した Engine または wasm の場所
 	 */
-	async load(url) {
-		const response = await fetch(url, { signal: this.signal });
-
-		if (!response.ok) {
-			throw new Error((navigator.language.startsWith("ja") ? `Engine を取得できません（${response.status}）: ${url}` : `Cannot fetch the engine (${response.status}): ${url}`));
-		}
-
+	async load(source) {
+		const module = source instanceof WebAssembly.Module
+			? source
+			: await compileEngine(this.signal, source);
 		const imports = { ruvo: { ...this.createImports(), ...this.createDrawImports() } };
-		const { instance } = await WebAssembly.instantiateStreaming(response, imports);
+		const instance = await WebAssembly.instantiate(module, imports);
 
 		/** @type {any} */
 		this.exports = instance.exports;
