@@ -1,6 +1,7 @@
 // 仮想化した並べ替えで、操作中に調べる範囲と行の操作を保持する期間を確かめる。
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import { queryObjects } from "node:v8";
 import type { Engine } from "ruvo/runtime";
 import { installMockHost } from "./mock-host.ts";
 
@@ -103,4 +104,36 @@ test("仮想一覧から外れた行の操作を手放し、戻った行で再�
 	finger(current, "move", 65);
 	finger(current, "up", 65);
 	assert.deepEqual(moves, [[0, 1]]);
+});
+
+test("同じキーで内容を更新しながら進んでも、行の操作が古い配列を保持しない", async () => {
+	// 画面外の末尾にだけ置く。古い配列が残っていれば、その数だけこの値も残る。
+	class Tail {
+		id = 99;
+	}
+
+	/** 更新ごとに別の行が1つずつ画面内に入るようにする。 */
+	function draw(index: number): void {
+		const data = Array.from({ length: 99 }, (_, id) => ({ id }));
+
+		data.push(new Tail());
+		render(jsx(ReorderableList<{ id: number }>, {
+			data,
+			height: 300,
+			keyExtractor: (item: { id: number }) => item.id,
+			renderItem: (item: { id: number }) => String(item.id),
+			onMove: () => {},
+		}));
+		host.emit(host.root!.id, "scroll", { left: 0, top: index * 44 });
+	}
+
+	for (let index = 0; index < 20; index++) {
+		draw(index);
+	}
+
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.equal(queryObjects(Tail), 1);
+	render(null);
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.equal(queryObjects(Tail), 0);
 });
