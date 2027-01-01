@@ -78,6 +78,30 @@ fn nested_text_keeps_its_selection_color() {
 	assert_eq!(app.boxes().len(), 2);
 }
 
+/// メモリ警告で幅の履歴を手放しても、現在の選択と元の幅に戻したときの折り返しが変わらない。
+#[test]
+fn resizing_after_memory_warning_keeps_wrapping_and_selection() {
+	let ops = "['create',1,'view'],['create',2,'text'],['text',3,'aa bb cc dd ee ff'],
+		['insert',2,3,null],['insert',1,2,null],['root',1]";
+	let mut app = App::with_ops(ops, "");
+	let resize = |app: &mut App, width| {
+		app.engine
+			.handle(Event::Viewport(Viewport::new(width, 300.0, 1.0)));
+		(app.texts(), app.boxes(), app.engine.selected_text())
+	};
+
+	app.engine.frame();
+	app.engine.edit(EditCommand::SelectAll);
+	let narrow = resize(&mut app, 65.0);
+	let wide = resize(&mut app, 300.0);
+
+	assert!(narrow.0.len() > wide.0.len());
+	assert_eq!(wide.2.as_deref(), Some("aa bb cc dd ee ff"));
+	app.engine.handle(Event::MemoryWarning);
+	assert_eq!(resize(&mut app, 300.0), wide);
+	assert_eq!(resize(&mut app, 65.0), narrow);
+}
+
 /// `allowFontScaling={false}` は、1 未満の OS の倍率も反映しないことを確認する。
 #[test]
 fn disabled_font_scaling_ignores_small_scales() {

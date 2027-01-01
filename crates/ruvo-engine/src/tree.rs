@@ -406,9 +406,15 @@ impl Tree {
 		}
 
 		for node in self.nodes.values_mut() {
+			node.layout.cache.release_spare_memory();
+
 			// 隠した親は再配置まで古い段落を持つ。作り直す印のあるものは使わない。
 			if node.layout.cache.items.is_none() {
 				node.layout.runs = Vec::new();
+			} else {
+				for run in &mut node.layout.runs {
+					run.release_spare_memory();
+				}
 			}
 
 			// 頻繁に更新する短い文字列には、次の書き換えに使える容量を残す。

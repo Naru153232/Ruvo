@@ -94,6 +94,14 @@ struct Layouter<'a> {
 }
 
 impl LayoutCache {
+	/// メモリ警告時も今の配置と子の並びを残し、ほかの条件で測った履歴だけを手放す。
+	pub fn release_spare_memory(&mut self) {
+		if let Some(sizes) = &mut self.sizes {
+			sizes.widths = Vec::new();
+			sizes.measured = Vec::new();
+		}
+	}
+
 	/// 大きさに関する結果を捨てる。
 	pub fn clear(&mut self) {
 		if let Some(sizes) = &mut self.sizes {

@@ -98,6 +98,16 @@ struct Pieces<'a> {
 const KEPT_LAYOUTS: usize = 4;
 
 impl Run {
+	/// メモリ警告時に、表示中の段落を残して別の幅で配置した結果を手放す。
+	pub fn release_spare_memory(&mut self) {
+		self.layouts.retain(|(_, layout)| {
+			self.shown
+				.as_ref()
+				.is_some_and(|shown| Rc::ptr_eq(shown, layout))
+		});
+		self.layouts.shrink_to_fit();
+	}
+
 	/// 段落を `max_width` で配置する。同じ幅の結果は使い回す。
 	pub fn layout(
 		&mut self,

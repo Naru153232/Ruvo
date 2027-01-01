@@ -10,7 +10,7 @@ mod rss;
 
 use common::App;
 use ruvo_compiler::Compiler;
-use ruvo_platform::Event;
+use ruvo_platform::{Event, Viewport};
 use ruvo_protocol::Update;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::fs;
@@ -389,5 +389,30 @@ fn first_plain_list() {
 		after - start,
 		cleaned - start
 	);
+	assert_eq!(app.engine.semantics()[9_999].label, "項目 9999");
+
+	// 画面の幅を何度か変え、現在は使っていない幅の配置が回収されることを確認する。
+	for width in [380.0, 420.0, 360.0] {
+		app.engine
+			.handle(Event::Viewport(Viewport::new(width, 300.0, 1.0)));
+		app.engine.frame();
+	}
+
+	let visible = app.texts();
+
+	forget_host_records(&mut app);
+	let resized = LIVE.load(Ordering::Relaxed);
+	let trimmed = sample(&mut app, 2).rust;
+
+	println!(
+		"リサイズ後の増分は {} バイト、メモリ警告後 {} バイト",
+		resized - start,
+		trimmed - start
+	);
+	assert!(
+		trimmed <= cleaned + RUST_LIMIT,
+		"古い幅の配置が残っています"
+	);
+	assert_eq!(visible, app.texts());
 	assert_eq!(app.engine.semantics()[9_999].label, "項目 9999");
 }
