@@ -108,10 +108,10 @@ export class CanvasRenderer {
 	 */
 	begin(scale, background) {
 		this.context = this.parents[0] ?? this.context;
-		this.parents = [];
-		this.clips = [];
-		this.filters = [];
-		this.projections = [];
+		this.parents.length = 0;
+		this.clips.length = 0;
+		this.filters.length = 0;
+		this.projections.length = 0;
 		const { context, canvas } = this;
 
 		// reset() は古い Safari にないため、大きさの代入で状態のスタックごと初期化する。
@@ -121,8 +121,12 @@ export class CanvasRenderer {
 			canvas.width = canvas.width;
 		}
 
-		context.fillStyle = "#fff";
-		context.fillRect(0, 0, canvas.width, canvas.height);
+		// 0xRRGGBBAA の背景が全面を覆い隠すときは、白の下塗りを省ける。
+		if ((background & 0xff) !== 0xff) {
+			context.fillStyle = "#fff";
+			context.fillRect(0, 0, canvas.width, canvas.height);
+		}
+
 		context.fillStyle = this.color(background);
 		context.fillRect(0, 0, canvas.width, canvas.height);
 		context.setTransform(scale, 0, 0, scale, 0, 0);
@@ -155,14 +159,29 @@ export class CanvasRenderer {
 	 * @param {Float32Array} shape x、y、幅、高さ、左上から時計回りの角ごとの横と縦の半径
 	 */
 	addShape(shape) {
-		const [x, y, width, height, ...radii] = shape;
+		const x = shape[0];
+		const y = shape[1];
+		const width = shape[2];
+		const height = shape[3];
+		const radius = shape[4];
 
-		if (radii.every((radius) => radius === 0)) {
+		// 縦横や角ごとに半径が違うときだけ、左上から時計回りに 4 点を作る。
+		for (let index = 5; index < shape.length; index++) {
+			if (shape[index] !== radius) {
+				this.context.roundRect(x, y, width, height, [
+					{ x: radius, y: shape[5] },
+					{ x: shape[6], y: shape[7] },
+					{ x: shape[8], y: shape[9] },
+					{ x: shape[10], y: shape[11] },
+				]);
+				return;
+			}
+		}
+
+		if (radius === 0) {
 			this.context.rect(x, y, width, height);
 		} else {
-			const corners = [0, 2, 4, 6].map((at) => ({ x: radii[at], y: radii[at + 1] }));
-
-			this.context.roundRect(x, y, width, height, corners);
+			this.context.roundRect(x, y, width, height, radius);
 		}
 	}
 
