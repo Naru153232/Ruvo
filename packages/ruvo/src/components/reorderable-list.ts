@@ -62,10 +62,11 @@ type Span = { top: number; bottom: number };
 /** 引いている間の、自動スクロールの状態。 */
 type Auto = {
 	scroller: Scroller | null;
-	/** つまみか行が指の操作を引き受けた後は、離した位置も PanResponder から受け取る。 */
+	/** 指の番号がないときは、操作を受け持った後の解放を PanResponder から受け取る。 */
 	responding: boolean;
 	/** 行の本文を長押ししたときの指の高さ。つまみでは触れた時点から操作を受け持つ。 */
 	longPressY?: number;
+	/** 本文を長押しした指の番号。つまみと、番号を送らないホストでは未指定。 */
 	pointerId?: number;
 	/** 持ち上げたときのスクロールの位置。 */
 	start: number;
