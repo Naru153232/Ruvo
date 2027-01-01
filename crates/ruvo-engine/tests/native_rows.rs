@@ -124,3 +124,36 @@ fn changes_require_the_regular_update() {
 	app.engine.frame();
 	assert_eq!(app.engine.semantics()[0].label, "更新");
 }
+
+/// 行の中の複数の要素と、その内側のボタンも同じ量だけ動く。
+#[test]
+fn nested_content_and_buttons_keep_their_order_and_activation() {
+	let mut app = list(
+		r#"
+		for (let i = 0; i < 70; i++) {
+			const id = 300 + 5 * i;
+			ops.push(["create", id, "view"], ["create", id + 1, "text"],
+				["text", id + 2, "項目 " + i], ["insert", id + 1, id + 2, null],
+				["insert", id, id + 1, null], ["create", id + 3, "button"],
+				["text", id + 4, "開く " + i], ["insert", id + 3, id + 4, null],
+				["insert", id, id + 3, null], ["insert", 4, id, null]);
+		}
+		"#,
+		"",
+	);
+	let mut initial = app.engine.semantics();
+	let (range, start) = app.engine.native_text_rows(&initial).unwrap();
+
+	assert_eq!(range, 1..241);
+	assert_eq!(initial[239].label, "項目 69");
+	assert!(initial[240].pressable);
+	assert_eq!(initial[240].label, "開く 69");
+	app.engine.native_scroll_to(2249.5);
+	let offset = start - app.engine.native_text_position().unwrap();
+
+	for item in &mut initial[range] {
+		item.bounds.y += offset;
+	}
+
+	assert_eq!(app.engine.semantics(), initial);
+}

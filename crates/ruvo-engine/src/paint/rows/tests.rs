@@ -131,3 +131,60 @@ fn rejects_reordering_and_separate_layers_and_invalidates_early() {
 	tree.insert(1, 151, Some(2));
 	assert!(tree.simple_rows(1).is_none());
 }
+
+/// はみ出す孫やひ孫も手前で当たり、そのタップ範囲が変わったら配置前に索引を外す。
+#[test]
+fn nested_rows_keep_overflowing_buttons_and_invalidate_on_touch_changes() {
+	let mut tree = list();
+
+	tree.create(200, "view");
+	tree.insert(78, 200, None);
+	tree.get_mut(200).unwrap().layout.rect = Rect::new(0.0, -85.5, 150.0, 25.0);
+	tree.create(201, "button");
+	tree.insert(200, 201, None);
+	tree.get_mut(201).unwrap().layout.rect = Rect::new(0.0, -54.75, 100.0, 20.0);
+	tree.needs_layout = false;
+
+	// 絵とボタンは画面内だが、行そのものは画面外。
+	tree.get_mut(1).unwrap().layout.scroll.y = 1090.0;
+	let point = Point { x: 15.0, y: 20.0 };
+	let target = hit(&tree, point);
+
+	assert_eq!(target, Some(201));
+	tree.index_rows(1);
+	let rows = tree.simple_rows(1).unwrap();
+	let clip = Rect::new(0.0, 0.0, 180.0, 100.0);
+	let visible = rows.candidates(
+		&tree,
+		&tree.nodes[&1].children,
+		Window::Paint(-1090.0, Some(clip)),
+	);
+
+	assert!(visible.contains(&78));
+	assert_eq!(hit(&tree, point), target);
+	tree.set_prop(201, "hitSlop", &json!("16 0 0 0"));
+	assert!(tree.simple_rows(1).is_none());
+	tree.index_rows(1);
+	assert!(tree.simple_rows(1).is_none());
+}
+
+/// 孫の位置指定や、内側のスクロールと固定表示を見落とさない。
+#[test]
+fn nested_layers_never_use_the_index() {
+	let mut tree = list();
+
+	tree.create(200, "view");
+	tree.insert(24, 200, None);
+	tree.needs_layout = false;
+	let inner = tree.get_mut(200).unwrap();
+
+	Rc::make_mut(&mut inner.style).layout.overflow_y = Overflow::Scroll;
+	tree.index_rows(1);
+	assert!(tree.simple_rows(1).is_none());
+	let inner = &mut Rc::make_mut(&mut tree.get_mut(200).unwrap().style).layout;
+
+	inner.overflow_y = Overflow::Visible;
+	inner.position = Position::Fixed;
+	tree.index_rows(1);
+	assert!(tree.simple_rows(1).is_none());
+}

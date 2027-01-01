@@ -321,7 +321,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		result
 	}
 
-	/// ホストに任せた一覧で、読み上げの順と通常の行が一対一で並ぶ部分と、今の位置を返す。
+	/// ホストに任せた一覧で、読み上げの順と同じ並びの範囲と、今の位置を返す。
 	/// 固定部分の多い画面、並べ替え、編集欄、親の枠で読み上げる文中の要素は通常の更新を使う。
 	pub fn native_text_rows(
 		&self,
@@ -330,39 +330,22 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let id = self.native?;
 		let top = self.native_text_position()?;
 		let children = &self.tree.nodes[&id].children;
+		let inside = |node: &SemanticsNode| self.tree.path(node.id).skip(1).any(|at| at == id);
+		let start = nodes.iter().take(33).position(inside)?;
+		let mut end = start;
 
-		if nodes.len().checked_sub(children.len())? > 32 {
-			return None;
+		for &child in children {
+			end = match_row(&self.tree, child, nodes, end)?;
 		}
 
-		let first = *children.first()?;
-		let start = nodes.iter().position(|node| node.id == first)?;
-		let range = start..start + children.len();
-		let rows = nodes.get(range.clone())?;
-		let matches = rows.iter().zip(children).all(|(node, child)| {
-			node.id == *child
-				&& node.role == Role::Text
-				&& !node.pressable
-				&& self.tree.get(*child).is_some_and(|child| {
-					let rect = child.layout.rect;
-
-					rect.width > 0.0 || rect.height > 0.0
-				})
-		});
-		let mut other = nodes[..start].iter().chain(&nodes[range.end..]);
-
-		if !matches
-			|| other.any(|node| {
-				node.role == Role::TextInput
-					|| self
-						.tree
-						.get(node.id)
-						.is_none_or(|node| node.parent == Some(id))
+		if nodes.len() - (end - start) > 32
+			|| nodes[..start].iter().chain(&nodes[end..]).any(|node| {
+				node.role == Role::TextInput || self.tree.get(node.id).is_none() || inside(node)
 			}) {
 			return None;
 		}
 
-		Some((range, top))
+		Some((start..end, top))
 	}
 
 	/// 通知に応じた画面の変更がなく、同じ一覧の位置だけを反映できる場合に限り位置を返す。
@@ -489,4 +472,31 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			},
 		}
 	}
+}
+
+/// 索引のある浅い行だけをたどり、各行に1件以上の文字かボタンが順に並ぶことを確かめる。
+fn match_row(tree: &Tree, id: NodeId, nodes: &[SemanticsNode], start: usize) -> Option<usize> {
+	let node = &tree.nodes[&id];
+
+	if node.tag() == "view" {
+		let mut end = start;
+
+		for &child in &node.children {
+			if tree.nodes[&child].element().is_some() {
+				end = match_row(tree, child, nodes, end)?;
+			}
+		}
+
+		return (end > start).then_some(end);
+	}
+
+	let item = nodes.get(start)?;
+	let rect = node.layout.rect;
+	let matches = match node.tag() {
+		"text" => item.role == Role::Text && !item.pressable,
+		"button" => item.role == Role::Button && item.pressable,
+		_ => false,
+	};
+
+	(matches && item.id == id && (rect.width > 0.0 || rect.height > 0.0)).then_some(start + 1)
 }

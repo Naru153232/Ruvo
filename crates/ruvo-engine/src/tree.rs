@@ -634,7 +634,8 @@ impl Tree {
 		) {
 			element.touch.get_or_insert_default().set(name, value);
 			self.limits_touch |= name == "pointerEvents";
-			// 見た目には影響しない。
+			// 配置を変えずに当たり判定だけが行の外へ広がることがある。
+			self.check_row(id, None);
 			return;
 		}
 

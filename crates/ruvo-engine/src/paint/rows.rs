@@ -13,6 +13,9 @@ use crate::tree::{Node, Tree};
 /// 短い並びでは、通常の調べ方だけを使う。
 const MIN_ROWS: usize = 64;
 
+/// 深い木は通常の探索を使う。属性が変わったときも同じ段数だけ祖先を調べればよい。
+const MAX_DEPTH: usize = 8;
+
 /// 全行の描画と操作が収まる、各行の上端を基準にした範囲。
 pub(crate) struct Rows {
 	top: f32,
@@ -47,11 +50,22 @@ impl Tree {
 
 		let node = &self.nodes[&id];
 
-		if let Some(parent) = node.parent.filter(|id| self.rows.contains_key(id))
-			&& (!simple(self, id, node)
-				|| old.is_some_and(|old| spill(old) != spill(&node.style.paint)))
-		{
-			self.rows.remove(&parent);
+		if simple(self, id, node) && old.is_none_or(|old| spill(old) == spill(&node.style.paint)) {
+			return;
+		}
+
+		let mut parent = node.parent;
+
+		for _ in 0..MAX_DEPTH {
+			let Some(id) = parent else {
+				break;
+			};
+
+			if self.rows.remove(&id).is_some() {
+				// 行の中に別のスクロール枠はない。
+				break;
+			}
+			parent = self.nodes[&id].parent;
 		}
 	}
 
@@ -66,35 +80,75 @@ impl Tree {
 }
 
 impl Rows {
-	/// 上端が単調に並び、文字列以外の子を持たないことを確かめ、文字や影のはみ出しも含める。
+	/// 行の上端が単調に並ぶことを確かめ、入れ子の要素や影のはみ出しも含める。
 	fn inspect(tree: &Tree, children: &[NodeId]) -> Option<Self> {
 		let mut last = f32::NEG_INFINITY;
-		let mut top = 0.0_f32;
-		let mut bottom = 0.0_f32;
+		let mut rows = Self {
+			top: 0.0,
+			bottom: 0.0,
+		};
 
 		for &id in children {
-			let node = &tree.nodes[&id];
-			let rect = node.layout.rect;
+			let y = tree.nodes[&id].layout.rect.y;
 
-			if !rect.y.is_finite() || rect.y < last || !simple(tree, id, node) {
+			if !y.is_finite() || y < last {
 				return None;
 			}
 
-			last = rect.y;
-			let by = spill(&node.style.paint);
-
-			top = top.min(-by);
-			bottom = bottom.max(-by + (rect.height + 2.0 * by)).max(rect.height);
-
-			for run in &node.layout.runs {
-				let bounds = run_bounds(tree, run);
-
-				top = top.min(bounds.y).min(run.rect.y);
-				bottom = bottom.max(bounds.bottom()).max(run.rect.bottom());
-			}
+			last = y;
+			rows.include(tree, id, MAX_DEPTH, 0.0, 0.0)?;
 		}
 
-		Some(Self { top, bottom })
+		// 子の位置を足す描画と、逆に引く当たり判定の両方で丸めがあっても、候補から外さない。
+		let margin = 1.0 + rows.bottom.max(-rows.top) * (MAX_DEPTH * 4) as f32 * f32::EPSILON;
+
+		rows.top -= margin;
+		rows.bottom += margin;
+		Some(rows)
+	}
+
+	/// 逆向きのずれを相殺せず、行から上下それぞれに届きうる最大距離を集める。
+	fn include(&mut self, tree: &Tree, id: NodeId, depth: usize, up: f32, down: f32) -> Option<()> {
+		let node = &tree.nodes[&id];
+
+		if depth == 0 || !simple(tree, id, node) {
+			return None;
+		}
+
+		let by = spill(&node.style.paint);
+		let height = node.layout.rect.height;
+
+		self.top = self.top.min(up - by);
+		self.bottom = self
+			.bottom
+			.max(down + (-by + (height + 2.0 * by)).max(height));
+
+		for run in &node.layout.runs {
+			let bounds = run_bounds(tree, run);
+
+			self.top = self.top.min(up + bounds.y.min(run.rect.y));
+			self.bottom = self
+				.bottom
+				.max(down + bounds.bottom().max(run.rect.bottom()));
+		}
+
+		for &child in &node.children {
+			let inner = &tree.nodes[&child];
+
+			if inner.element().is_none() {
+				continue;
+			}
+
+			let y = inner.layout.rect.y;
+
+			if !y.is_finite() {
+				return None;
+			}
+
+			self.include(tree, child, depth - 1, up + y.min(0.0), down + y.max(0.0))?;
+		}
+
+		Some(())
 	}
 
 	/// 通常の判定と同じ順で座標を足し引きする。境界ちょうどの行は残し、通常の判定に任せる。
@@ -125,7 +179,7 @@ impl Rows {
 fn simple(tree: &Tree, id: NodeId, node: &Node) -> bool {
 	let (style, layout) = (&node.style, &node.layout);
 
-	matches!(node.tag(), "view" | "text")
+	matches!(node.tag(), "view" | "text" | "button" | "image")
 		&& !matches!(style.layout.display, Display::None | Display::Contents)
 		&& !style.layout.scrolls()
 		&& style.layout.order == 0
@@ -136,10 +190,6 @@ fn simple(tree: &Tree, id: NodeId, node: &Node) -> bool {
 		&& layout.stuck.is_none()
 		&& layout.offset() == Point::default()
 		&& layout.stretch == Point::default()
-		&& node
-			.children
-			.iter()
-			.all(|id| tree.nodes[id].element().is_none())
 }
 
 #[cfg(test)]
