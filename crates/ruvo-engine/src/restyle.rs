@@ -374,7 +374,7 @@ impl Restyler<'_> {
 			None => self.styles.compute(
 				element,
 				&data.hints,
-				&data.inline,
+				data.inline.as_deref().unwrap_or_default(),
 				&parent,
 				root_size,
 				self.viewport,

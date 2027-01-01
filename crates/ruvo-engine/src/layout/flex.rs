@@ -695,7 +695,7 @@ impl Layouter<'_> {
 			return false;
 		};
 
-		if let Some(known) = self.tree.nodes[&id].layout.cache.uses_height {
+		if let Some(known) = self.sizes(id).uses_height {
 			return known;
 		}
 
@@ -718,7 +718,7 @@ impl Layouter<'_> {
 				|| self.uses_height(*item)
 		});
 
-		self.node(id).layout.cache.uses_height = Some(found);
+		self.sizes(id).uses_height = Some(found);
 		found
 	}
 

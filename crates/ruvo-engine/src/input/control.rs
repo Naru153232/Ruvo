@@ -90,7 +90,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 					"onMoveShouldSetResponderCapture",
 				]
 				.iter()
-				.any(|name| element.props.contains_key(*name))
+				.any(|name| element.props.contains_key(name))
 			})
 		};
 

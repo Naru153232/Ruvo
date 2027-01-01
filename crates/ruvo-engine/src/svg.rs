@@ -376,16 +376,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			let Some(element) = self.tree.get_mut(id).and_then(Node::element_mut) else {
 				continue;
 			};
-			let image = element.image.get_or_insert_with(|| ImageState {
-				id: 0,
-				source: String::new(),
-				size: None,
-				vector: None,
-				shown: None,
-				frame: None,
-				keeps_ratio: false,
-				title: None,
-			});
+			let image = element
+				.image
+				.get_or_insert_with(|| Box::new(ImageState::new(0, "")));
 
 			image.title = title;
 
@@ -772,7 +765,7 @@ impl Writer<'_> {
 	fn attributes(&self, element: &ElementData) -> BTreeMap<String, String> {
 		let mut found = BTreeMap::new();
 
-		for (name, value) in &element.props {
+		for (name, value) in element.props.iter() {
 			let Some(name) = attribute_name(name) else {
 				continue;
 			};
