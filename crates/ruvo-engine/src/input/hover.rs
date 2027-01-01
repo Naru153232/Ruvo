@@ -37,7 +37,16 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			(found.and_then(|hit| hit.text)).is_some_and(|at| can_start_selection(&self.tree, at));
 		let old = std::mem::replace(&mut self.tree.interaction.hover, id);
 
-		self.tree.mark_changed_state(old, id, &[State::Hover]);
+		// スクロール中、マウスの下を行が通るたびに不要な描画を予約しない。
+		// ホバーの記録、アプリへの出入りの通知、カーソルの変更は常に行う。
+		if self
+			.tree
+			.outer
+			.as_ref()
+			.is_none_or(|outer| outer.uses_hover)
+		{
+			self.tree.mark_changed_state(old, id, &[State::Hover]);
+		}
 		self.report_hover(old, id);
 		// 通知を受けたアプリが、消していることがある。
 		let id = id.filter(|id| self.tree.get(*id).is_some());
@@ -155,6 +164,27 @@ impl Tree {
 mod tests {
 	use super::*;
 	use crate::css::cascade::StyleSet;
+
+	/// 自身、祖先、擬似要素と入れ子の条件を含め、シートの差し替えごとに調べ直す。
+	#[test]
+	fn tracks_hover_in_nested_selectors_and_replaced_sheets() {
+		let mut styles = StyleSet::default();
+
+		for selector in [
+			"view:hover",
+			".a:where(:not(:hover)) + text",
+			"text:hover::before",
+			"view:active",
+		] {
+			let warnings = styles.replace(vec![ruvo_protocol::Style {
+				id: "app.css".into(),
+				css: format!("{selector} {{ color: red }}"),
+			}]);
+
+			assert!(warnings.is_empty(), "{warnings:?}");
+			assert_eq!(styles.outer_names().uses_hover, selector.contains(":hover"));
+		}
+	}
 
 	/// 別の状態に兄弟セレクターがあっても、押下のたびに全画面を計算し直さない。
 	#[test]

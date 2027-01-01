@@ -73,6 +73,8 @@ pub struct OuterNames {
 	pub classes: HashSet<String>,
 	pub attributes: HashSet<String>,
 	pub states: HashSet<State>,
+	/// 自分自身も含め、どこかに `:hover` の条件があるか。
+	pub uses_hover: bool,
 }
 
 /// id、クラス、タグの数。左から順に比べる。
@@ -577,8 +579,12 @@ impl Selector {
 
 			for simple in compound {
 				match simple {
-					Simple::State(state) if outer => {
-						found.states.insert(*state);
+					Simple::State(state) => {
+						found.uses_hover |= *state == State::Hover;
+
+						if outer {
+							found.states.insert(*state);
+						}
 					}
 					Simple::Class(class) if outer => {
 						found.classes.insert(class.to_string());

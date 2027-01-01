@@ -106,12 +106,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		}
 
 		self.after_layout();
-		self.settle();
 
+		// 呼び出し元がこの場で全体を描く場合、次のフレームを重ねて予約しない。
 		if !self.only_scrolled() || self.needs_frame() {
 			return None;
 		}
 
+		self.settle();
 		let top = self.tree.get(page.id)?.layout.scroll.y;
 
 		Some(NativePage { top, ..page })
