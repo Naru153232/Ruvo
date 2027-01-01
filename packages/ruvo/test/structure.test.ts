@@ -513,6 +513,10 @@ test("ReorderableList は取り消しと動きの軽減で親の反映を待た�
 	} finally {
 		host.emit(0, "viewport", { width: 1000, height: 800, reducedMotion: false });
 	}
+
+	// 後から設定を戻しても、拒否された移動を再び表示しない。
+	await drawn();
+	assert.ok(rows.every((row) => row.props.style === undefined));
 });
 
 test("ReorderableList は引いている間に項目が増減しても、引いた行を動かす", async () => {
