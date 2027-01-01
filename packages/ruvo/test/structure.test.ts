@@ -500,7 +500,7 @@ test("RefreshView の中の並べ替えも、端の近くで先へ進む", async
 });
 
 /** 40px の行を並べ、指の操作と、値の差し替えを返す。 */
-async function reorderable(first: string[]) {
+async function reorderable(first: string[], pointerType: "mouse" | "touch" = "mouse") {
 	const moves: number[][] = [];
 	const draw = async (data: string[], disabled = false) => {
 		render(jsx(ReorderableList, {
@@ -520,7 +520,7 @@ async function reorderable(first: string[]) {
 	}
 
 	const send = (id: number, type: string, y: number, pointerId = 1) => host.emit(id, `pointer${type}`, {
-		pointerId, pointerType: "mouse", x: 0, y, offsetX: 0, offsetY: 0, pressure: 0.5,
+		pointerId, pointerType, x: 0, y, offsetX: 0, offsetY: 0, pressure: 0.5,
 	});
 
 	return { moves, draw, send };
@@ -568,6 +568,122 @@ test("ReorderableList は長押しした位置を基準に、初回の移動と�
 	assert.equal(lifted.props.style, "transform: translateY(37px)");
 	send(row, "up", 127);
 	assert.deepEqual(moves, [[1, 3]]);
+});
+
+test("ReorderableList は長押し後に移動の通知がなくても離した位置で確定する", async () => {
+	for (const [end, to] of [[41, 0], [123, 3]] as const) {
+		const { moves, send } = await reorderable(["a", "b", "c", "d"], "touch");
+		const row = all("ruvo-reorder-row")[1]!.id;
+
+		send(row, "down", 60);
+		host.emit(row, "longpress", { x: 0, y: 62 });
+		send(row, "up", end);
+		assert.deepEqual(moves, [[1, to]]);
+	}
+});
+
+test("ReorderableList は長押しだけのときや取り消したときには並べ替えない", async () => {
+	const { moves, send } = await reorderable(["a", "b", "c"], "touch");
+	const row = all("ruvo-reorder-row")[1]!.id;
+
+	// 長押しが成立する前に離した指の位置は、並べ替えには使わない。
+	send(row, "down", 60);
+	send(row, "up", 110);
+	assert.deepEqual(moves, []);
+
+	for (const [type, end] of [["up", 62], ["up", 82], ["cancel", 110]] as const) {
+		send(row, "down", 60);
+		host.emit(row, "longpress", { x: 0, y: 62 });
+		send(row, type, end);
+		await drawn();
+		assert.deepEqual(moves, []);
+		assert.equal(all("ruvo-reorder-lifted").length, 0);
+		assert.ok(all("ruvo-reorder-row").every((item) => item.props.style === undefined));
+	}
+});
+
+test("ReorderableList は長押しした行から別の指を離しても確定しない", async () => {
+	const { moves, send } = await reorderable(["a", "b", "c"], "touch");
+	const row = all("ruvo-reorder-row")[1]!.id;
+
+	send(row, "down", 60);
+	host.emit(row, "longpress", { x: 0, y: 60, pointerId: 1 });
+	send(row, "down", 70, 2);
+	send(row, "up", 110, 2);
+	send(row, "down", 70, 3);
+	send(row, "cancel", 110, 3);
+	await drawn();
+	assert.deepEqual(moves, []);
+	assert.equal(all("ruvo-reorder-lifted").length, 1);
+	send(row, "up", 20);
+	assert.deepEqual(moves, [[1, 0]]);
+});
+
+test("ReorderableList は後から触れた指でも、先に長押しが成立した指の移動だけを数える", async () => {
+	const { moves, send } = await reorderable(["a", "b", "c"], "touch");
+	const row = all("ruvo-reorder-row")[1]!.id;
+
+	send(row, "down", 60);
+	send(row, "down", 70, 2);
+	host.emit(row, "longpress", { x: 0, y: 70, pointerId: 2 });
+	send(row, "move", 110);
+	send(row, "up", 110);
+	await drawn();
+	assert.deepEqual(moves, []);
+	assert.equal(all("ruvo-reorder-lifted")[0]!.props.style, "transform: translateY(0px)");
+	send(row, "up", 30, 2);
+	assert.deepEqual(moves, [[1, 0]]);
+});
+
+test("ReorderableList は移動中も長押しした指だけを追い、ほかの指が残っていても確定する", async () => {
+	const { moves, send } = await reorderable(["a", "b", "c", "d"], "touch");
+	const row = all("ruvo-reorder-row")[1]!.id;
+	const other = all("ruvo-reorder-row")[3]!.id;
+
+	send(row, "down", 60);
+	host.emit(row, "longpress", { x: 0, y: 60, pointerId: 1 });
+	send(row, "move", 95);
+	send(other, "down", 140, 2);
+	send(other, "move", 20, 2);
+	await drawn();
+	assert.equal(all("ruvo-reorder-lifted")[0]!.props.style, "transform: translateY(35px)");
+	send(row, "move", 110);
+	send(other, "up", 25, 2);
+	await drawn();
+	assert.deepEqual(moves, []);
+	assert.equal(all("ruvo-reorder-lifted")[0]!.props.style, "transform: translateY(50px)");
+
+	send(other, "down", 140, 3);
+	send(row, "up", 125);
+	assert.deepEqual(moves, [[1, 3]]);
+	send(other, "up", 20, 3);
+	assert.deepEqual(moves, [[1, 3]]);
+});
+
+test("ReorderableList は別の指が取り消されても続け、長押しした指の取り消しでは戻す", async () => {
+	const { moves, send } = await reorderable(["a", "b", "c"], "touch");
+	const row = all("ruvo-reorder-row")[1]!.id;
+
+	for (const end of ["cancel", "up"]) {
+		send(row, "down", 60);
+		host.emit(row, "longpress", { x: 0, y: 60, pointerId: 1 });
+		send(row, "move", 100);
+		send(row, "down", 70, 2);
+		send(row, "cancel", 70, 2);
+		await drawn();
+		assert.equal(all("ruvo-reorder-lifted")[0]!.props.style, "transform: translateY(40px)");
+
+		if (end === "cancel") {
+			send(row, "move", 30);
+			await drawn();
+			assert.equal(all("ruvo-reorder-lifted")[0]!.props.style, "transform: translateY(-30px)");
+		}
+
+		send(row, end, 20);
+		await drawn();
+		assert.equal(all("ruvo-reorder-lifted").length, 0);
+		assert.deepEqual(moves, end === "cancel" ? [] : [[1, 0]]);
+	}
 });
 
 test("ReorderableList は親が後で並べ替えても先に元へ戻さない", async (context) => {
