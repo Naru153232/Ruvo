@@ -509,10 +509,7 @@ impl Restyler<'_> {
 			self.tree.visual_only = old.text.hidden == shown.text.hidden && (!moved || decoration);
 		}
 
-		// 配置を変えない影や重なり順も、行からはみ出す範囲を変えうる。
-		if let Some(parent) = node.parent {
-			self.tree.rows.remove(&parent);
-		}
+		self.tree.check_row(id, Some(&old.paint));
 
 		if old.paint.backgrounds != shown.paint.backgrounds || old.paint.mask != shown.paint.mask {
 			let mut urls = old

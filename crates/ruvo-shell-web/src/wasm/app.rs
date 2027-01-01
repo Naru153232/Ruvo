@@ -230,7 +230,9 @@ impl App {
 		self.engine.native_scroll_to(top);
 
 		if (top - page.top).abs() <= page.margin * 0.6 && !self.engine.native_surface_visible() {
-			self.sync_semantics();
+			if !self.engine.native_hover_pending() {
+				self.sync_semantics();
+			}
 		} else if let Some(page) = self.engine.native_refill(page) {
 			self.draw_native(page);
 			self.sync_semantics();

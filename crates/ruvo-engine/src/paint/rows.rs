@@ -7,7 +7,7 @@ use ruvo_platform::{NodeId, Point, Rect};
 
 use super::stacking::forms_layer;
 use super::visible::{run_bounds, spill};
-use crate::css::style::Display;
+use crate::css::style::{Display, PaintStyle};
 use crate::tree::{Node, Tree};
 
 /// 短い並びでは、通常の調べ方だけを使う。
@@ -35,6 +35,23 @@ impl Tree {
 			&& let Some(rows) = Rows::inspect(self, children)
 		{
 			self.rows.insert(id, rows);
+		}
+	}
+
+	/// ホバーで色だけ変わった行は同じ範囲を使える。重ね方や影が変わる行は通常の探索に戻す。
+	/// 段落の形や文字の影、行の位置が変わる場合は、再配置で全体を調べ直す。
+	pub(crate) fn check_row(&mut self, id: NodeId, old: Option<&PaintStyle>) {
+		if self.rows.is_empty() {
+			return;
+		}
+
+		let node = &self.nodes[&id];
+
+		if let Some(parent) = node.parent.filter(|id| self.rows.contains_key(id))
+			&& (!simple(self, id, node)
+				|| old.is_some_and(|old| spill(old) != spill(&node.style.paint)))
+		{
+			self.rows.remove(&parent);
 		}
 	}
 

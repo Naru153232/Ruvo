@@ -522,13 +522,6 @@ impl Tree {
 
 	/// 属性を変える。`null` は削除する。
 	pub fn set_prop(&mut self, id: NodeId, name: &str, value: &Value) {
-		// 重ねる種類やタップ範囲は、スタイルの再計算を待たずに変わる。
-		if !self.rows.is_empty()
-			&& let Some(parent) = self.get(id).and_then(|node| node.parent)
-		{
-			self.rows.remove(&parent);
-		}
-
 		if name == "defaultValue" {
 			self.set_default_value(id, value);
 		}
@@ -683,6 +676,8 @@ impl Tree {
 			element.hints = crate::hints::style_hints(element);
 		}
 
+		// 重ねる種類やタップ範囲は、スタイルの再計算を待たずに変わる。
+		self.check_row(id, None);
 		self.touch_svg(id);
 
 		// 他の要素の条件に使わない変化は、自分から計算し直し、継承する値が変わった子へだけ進む。

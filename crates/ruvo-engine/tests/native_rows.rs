@@ -3,6 +3,7 @@
 mod common;
 
 use common::{App, module};
+use ruvo_platform::{PointerKind, PointerPhase};
 
 /// 固定した見出しと、文字の行がスクロールする画面を作る。
 fn list(extra: &str, handler: &str) -> App {
@@ -24,6 +25,7 @@ fn list(extra: &str, handler: &str) -> App {
 		v.commit(ops);
 		v.onEvent((id, type) => {{
 			if (id === 4 && type === "scroll") {{ {handler} }}
+			if (type === "pointerenter") console.log("enter " + id);
 		}});
 	"#
 	);
@@ -31,7 +33,8 @@ fn list(extra: &str, handler: &str) -> App {
 
 	app.update(
 		vec![module("src/App.tsx", &code)],
-		".list {height:210px;overflow:auto} .list>text {height:18.25px;flex-shrink:0}",
+		".list {height:210px;overflow:auto} .list>text {height:18.25px;flex-shrink:0}
+		.list>text:hover {background: orange}",
 	);
 	assert!(app.errors().is_empty(), "{:?}", app.errors());
 	let page = app.engine.native_page().unwrap();
@@ -39,6 +42,34 @@ fn list(extra: &str, handler: &str) -> App {
 	assert_eq!(page.id, 4);
 	app.engine.set_native_scroll(Some(page.id));
 	app
+}
+
+/// 余分を描き足すまでの小さな移動でも、出入りを一度だけ伝え、色を変えた後も索引を使える。
+#[test]
+fn the_hovered_row_follows_a_stationary_mouse() {
+	let mut app = list(
+		r#"for (let id = 10; id < 210; id += 2) ops.push(["prop", id, "onPointerEnter", true]);"#,
+		"",
+	);
+	let y = app.engine.semantics()[1].bounds.y + 8.0;
+
+	app.pointer(PointerKind::Mouse, PointerPhase::Move, 4.0, y);
+	app.engine.frame();
+	app.record.borrow_mut().logs.clear();
+
+	for (top, id) in [(18.25, 12), (36.5, 14), (18.25, 12)] {
+		app.engine.native_scroll_to(top);
+		assert!(app.engine.native_hover_pending());
+		app.engine.frame();
+		assert!(
+			app.engine
+				.native_text_rows(&app.engine.semantics())
+				.is_some()
+		);
+		assert!(!app.engine.native_hover_pending());
+		assert_eq!(app.record.borrow().logs, [format!("enter {id}")]);
+		app.record.borrow_mut().logs.clear();
+	}
 }
 
 /// 先頭が画面外へ出ても全部の行を残し、見出しは動かさない。

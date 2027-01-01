@@ -12,6 +12,17 @@ use ruvo_platform::{
 };
 
 impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
+	/// 描き足さずにスクロールしたときも、マウスの下を通った行へ出入りを伝える。
+	/// 通知によって描画が必要になったときは、読み上げ位置もその描画で合わせる。
+	pub fn native_hover_pending(&mut self) -> bool {
+		if self.input.mouse.is_some() && self.input.presses.is_empty() && !self.needs_frame() {
+			self.update_hover();
+			self.settle();
+		}
+
+		self.needs_frame()
+	}
+
 	/// 対象の指だけを更新する。ほかの指が同じ要素を押していれば表示が変わらない。
 	pub(super) fn set_active(&mut self, event: &PointerEvent, id: Option<NodeId>) {
 		let active = &mut self.tree.interaction.active;
