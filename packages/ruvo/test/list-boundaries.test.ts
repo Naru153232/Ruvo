@@ -33,7 +33,8 @@ test("並べ替えの確定時だけ先頭の行を追わず、次の実測か�
 
 	const moved = { ...props, data: [1, 2, 3, 0, ...items.slice(4)], ruvoReordered: true };
 	render(jsx(VirtualList<number>, moved));
-	assert.equal(host.root!.props["data-ruvo-anchor"] ?? null, null);
+	assert.equal(host.root!.props["data-ruvo-anchor"], "y");
+	assert.equal(host.root!.props.ruvoReorder, true);
 	assert.equal("ruvoReordered" in host.root!.props, false);
 
 	const row = host.root!.children.find(child => child.props["data-ruvo-measure"]);
@@ -44,6 +45,7 @@ test("並べ替えの確定時だけ先頭の行を追わず、次の実測か�
 
 	render(jsx(VirtualList<number>, { ...props, data: [0] }));
 	assert.equal(range.limit, 0);
+	assert.equal(host.root!.props.ruvoReorder, undefined);
 });
 
 for (const threshold of [0, undefined]) {

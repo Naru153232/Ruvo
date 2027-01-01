@@ -569,11 +569,8 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 
 		return Math.max(headerLength + offsetOf(row) - space, 0);
 	};
-	const layout = { rowOffset, items, horizontal, inverted, drop: ruvoReordered ? props : undefined };
+	const layout = { rowOffset, items, horizontal, inverted };
 	const box = useRef(layout);
-	// 並びを確定する配置で先頭の行を追うと、自動スクロールした位置が1行分戻る。
-	// 同じ props のまま行の実測値や表示範囲を更新するときは、通常の補正に戻す。
-	const keepPosition = ruvoReordered && box.current.drop !== props;
 
 	// 参照を付け直さなくても、最後に表示できた行と向きで移動する。
 	useLayoutEffect(() => {
@@ -663,7 +660,9 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 			}
 		}),
 		// 行の大きさが確定して位置がずれないように、Engine に基準の行を保たせる。
-		"data-ruvo-anchor": itemSize === undefined && !keepPosition ? (horizontal ? "x" : "y") : null,
+		"data-ruvo-anchor": itemSize === undefined ? (horizontal ? "x" : "y") : null,
+		// 今回の配置だけ行を追わない。次の実測が JS の再描画より先でも補正を再開できる。
+		ruvoReorder: ruvoReordered || undefined,
 		onScroll: (event: ScrollEvent) => {
 			// 外側の `ScrollView` が、この一覧の位置を自分の位置と数えないようにする。
 			trackScroll({ element: null, top: 0 }, event);

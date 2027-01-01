@@ -82,7 +82,7 @@ fn row_span(container: &Node, row: &Node, horizontal: bool) -> (f32, f32) {
 }
 
 /// 配置し直す前に、各スクロール要素で見えている先頭の行を覚える。
-pub(crate) fn anchors(tree: &Tree) -> Vec<Anchor> {
+pub(crate) fn anchors(tree: &Tree, reordered: &[NodeId]) -> Vec<Anchor> {
 	let mut anchors = Vec::new();
 
 	for (&container, node) in &tree.nodes {
@@ -92,8 +92,8 @@ pub(crate) fn anchors(tree: &Tree) -> Vec<Anchor> {
 		let horizontal = axis == "x";
 		let scroll = scroll_from_start(node, horizontal);
 
-		// 先頭にいるときは、中身が変わっても先頭を見せる。
-		if scroll <= 0.0 {
+		// 先頭にいるときと、並べ替えで行そのものを移す配置だけは、スクロール量を保つ。
+		if scroll <= 0.0 || reordered.contains(&container) {
 			continue;
 		}
 
