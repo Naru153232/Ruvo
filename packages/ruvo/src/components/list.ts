@@ -194,7 +194,7 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	const { ruvoKeep: keep, ruvoReordered, ruvoScrollRange, ...passed } = others as typeof others & {
 		ruvoKeep?: number;
 		ruvoReordered?: boolean;
-		ruvoScrollRange?: { limit?: number };
+		ruvoScrollRange?: { total?: number; extent?: number };
 	};
 	const rest = scrollAttributes(passed);
 	const items = givenItems ?? data ?? [];
@@ -236,7 +236,9 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 
 	// 以降の番号は行の番号。1行の値は `columns` 件。
 	const count = Math.ceil(items.length / columns);
-	const extent = horizontal ? (width ?? viewport.width) : (height ?? viewport.height);
+	// 並べ替え中は CSS や親による伸縮も反映し、実際の表示範囲を覆うだけの行を作る。
+	const extent = ruvoScrollRange?.extent ??
+		(horizontal ? (width ?? viewport.width) : (height ?? viewport.height));
 
 	/** 行を見分ける値。 */
 	const keyAt = (index: number): Key =>
@@ -444,8 +446,8 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	const along = (size: number) => (horizontal ? { width: size } : { height: size });
 
 	/** 大きさを Engine に知らせてもらう属性。 */
-	const measuring = (set: (size: number) => void) => ({
-		"data-ruvo-measure": true,
+	const measuring = (set: (size: number) => void, mode: true | "content" = true) => ({
+		"data-ruvo-measure": mode,
 		onMeasure: (event: MeasureEvent) => {
 			event.stopPropagation();
 			set(horizontal ? event.width : event.height);
@@ -612,9 +614,9 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	useLayoutEffect(() => {
 		box.current = layout;
 
-		// 持ち上げた行のはみ出しでスクロール範囲が広がっても、行の末尾より先へ進めない。
+		// 持ち上げた行のはみ出しを含まない長さを、表示範囲の実測値と組み合わせる。
 		if (ruvoScrollRange) {
-			ruvoScrollRange.limit = limit;
+			ruvoScrollRange.total = total;
 		}
 	}, [layout]);
 
@@ -664,6 +666,14 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		// 中身が収まっていても、引いて更新できるようにする。
 		...(onRefresh ? { alwaysBounceVertical: !horizontal } : {}),
 		...rest,
+		// 枠線や余白を除いた内側の大きさだけを受け取る。通常の行の計測は変えない。
+		...(ruvoScrollRange && measuring((size) => {
+			ruvoScrollRange.extent = size;
+
+			if (size !== extent) {
+				setMeasured((version) => version + 1);
+			}
+		}, "content")),
 		ref: ref ? attach : undefined,
 		class: names,
 		style: sized,

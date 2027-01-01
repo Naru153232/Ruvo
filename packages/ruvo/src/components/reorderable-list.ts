@@ -69,8 +69,9 @@ type Auto = {
 	/** 指の移動量と、端へ近いほど大きい速さ。 */
 	dy: number;
 	speed: number;
-	/** 入れ物の見える範囲と、持ち上げたときの一覧の位置。 */
-	area: Span | null;
+	/** 入れ物の見える範囲。高さには画面の外にある部分も含む。 */
+	area: (Span & { height: number }) | null;
+	/** 外の入れ物でスクロールするときの、持ち上げた時点の一覧の位置。 */
 	list: Span | null;
 	cancel?: () => void;
 	last?: number;
@@ -306,7 +307,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		}
 	}
 
-	const own = useRef<Scroller & { limit?: number }>({ element: null, top: 0 });
+	const own = useRef<Scroller & { total?: number; extent?: number }>({ element: null, top: 0 });
 	const attach = useMemo(() => shareRef(own.current, ref), [ref]);
 	const auto = useRef<Auto | null>(null);
 	const stop = useStopScrolling(auto);
@@ -333,7 +334,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		stop();
 		auto.current = state;
 		scroller?.element?.measureInWindow((_, y, __, size) => {
-			state.area = { top: Math.max(y, 0), bottom: Math.min(y + size, screen) };
+			state.area = { top: Math.max(y, 0), bottom: Math.min(y + size, screen), height: size };
 		});
 
 		// 外でスクロールする一覧は、入れ物の中での位置も必要。
@@ -439,9 +440,12 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			delta = speed < 0
 				? Math.min(0, Math.max(delta, list.top - moved - area.top))
 				: Math.max(0, Math.min(delta, list.bottom - moved - area.bottom));
-		} else if (speed > 0 && scroller === own.current && own.current.limit !== undefined) {
-			// 持ち上げた行のはみ出しを余白と数えない。仮想一覧自身が計算した末尾で止める。
-			delta = Math.max(0, Math.min(delta, own.current.limit - scroller.top));
+		} else if (speed > 0 && scroller === own.current && own.current.total !== undefined) {
+			// 指の判定には画面内の範囲、末尾の判定には一覧自体の内側の高さを使う。
+			const extent = own.current.extent ?? area.height;
+			const left = own.current.total - extent - scroller.top;
+
+			delta = Math.max(0, Math.min(delta, left));
 		}
 
 		if (delta !== 0) {
@@ -531,12 +535,12 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			top += heights.current.get(keys[old]!) ?? 44;
 		}
 
-		const { element, top: at } = own.current;
+		const { element, top: at, extent = height } = own.current;
 
 		if (top < at) {
 			element?.scrollTo({ y: top });
-		} else if (top + size > at + height) {
-			element?.scrollTo({ y: top + size - height });
+		} else if (top + size > at + extent) {
+			element?.scrollTo({ y: top + size - extent });
 		}
 	};
 

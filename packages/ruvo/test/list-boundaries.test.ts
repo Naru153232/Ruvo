@@ -21,15 +21,18 @@ function scroll(top: number, left = 0): void {
 }
 
 test("並べ替えの確定時だけ先頭の行を追わず、次の実測から位置の補正を戻す", () => {
-	const range = { limit: -1 };
+	const range: { total?: number; extent?: number } = {};
 	const props = {
 		data: items, keyExtractor: (n: number) => n, height: 100, estimatedItemSize: 40, renderItem,
 		ruvoScrollRange: range,
 	};
 	render(jsx(VirtualList<number>, props));
 	assert.equal(host.root!.props["data-ruvo-anchor"], "y");
-	assert.equal(range.limit, 300);
+	assert.equal(range.total, 400);
+	assert.equal(host.root!.props["data-ruvo-measure"], "content");
 	assert.equal("ruvoScrollRange" in host.root!.props, false);
+	host.emit(host.root!.id, "measure", { width: 100, height: 80 });
+	assert.equal(range.extent, 80);
 
 	const moved = { ...props, data: [1, 2, 3, 0, ...items.slice(4)], ruvoReordered: true };
 	render(jsx(VirtualList<number>, moved));
@@ -41,11 +44,32 @@ test("並べ替えの確定時だけ先頭の行を追わず、次の実測か�
 	assert.ok(row);
 	host.emit(row.id, "measure", { width: 100, height: 52 });
 	assert.equal(host.root!.props["data-ruvo-anchor"], "y");
-	assert.equal(range.limit, 312);
+	assert.equal(range.total, 412);
+	assert.equal(range.extent, 80);
 
 	render(jsx(VirtualList<number>, { ...props, data: [0] }));
-	assert.equal(range.limit, 0);
+	assert.equal(range.total, 40);
 	assert.equal(host.root!.props.ruvoReorder, undefined);
+});
+
+test("一覧が指定より伸び縮みしても、内側の実測値に合わせて見える行を作る", () => {
+	const range = {};
+
+	render(jsx(VirtualList<number>, {
+		data: items, height: 40, itemSize: 40, overscan: 0, renderItem, ruvoScrollRange: range,
+	}));
+
+	/** 表示の対象は行だけ。前後の余白は数えない。 */
+	const count = () => host.root!.children.filter(
+		(child) => child.props.class === "ruvo-virtual-list-row",
+	).length;
+	const before = count();
+
+	assert.ok(before < 8);
+	host.emit(host.root!.id, "measure", { width: 100, height: 320 });
+	assert.ok(count() >= 8);
+	host.emit(host.root!.id, "measure", { width: 100, height: 40 });
+	assert.equal(count(), before);
 });
 
 for (const threshold of [0, undefined]) {
