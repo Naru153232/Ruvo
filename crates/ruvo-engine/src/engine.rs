@@ -1015,7 +1015,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.measures.note_scrolls(moved);
 			self.clamp_scroll();
 			self.measure_rows();
-		} else if changed && overflow::update(&mut self.tree) {
+		} else if self.tree.needs_overflow && overflow::update(&mut self.tree) {
 			// 変形が変わると、配置が同じでもスクロールできる範囲が変わる。
 			self.clamp_scroll();
 		}

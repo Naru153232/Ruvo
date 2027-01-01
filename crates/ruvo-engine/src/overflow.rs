@@ -33,8 +33,22 @@ struct Search<'a> {
 	extents: Vec<(NodeId, Bounds)>,
 }
 
+/// 再配置を伴わなくても、範囲の起点、変形、子の投影や固定の基準が変わりうるかを返す。
+pub fn changes(old: &Style, new: &Style) -> bool {
+	let (before, after) = (&old.paint, &new.paint);
+
+	old.text.rtl != new.text.rtl
+		|| before.has_transform()
+		|| after.has_transform()
+		|| before.perspective != after.perspective
+		|| before.perspective_origin != after.perspective_origin
+		|| before.top_layer != after.top_layer
+		|| before.holds_fixed() != after.holds_fixed()
+}
+
 /// スクロールする要素の `extent` を求め直す。1つでも変わったら `true`。
 pub fn update(tree: &mut Tree) -> bool {
+	tree.needs_overflow = false;
 	let Some(root) = tree.root else {
 		return false;
 	};

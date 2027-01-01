@@ -211,6 +211,10 @@ pub struct Tree {
 	pub sticky: BTreeSet<NodeId>,
 	/// 動きの途中の要素。
 	pub moving: BTreeSet<NodeId>,
+	/// 継続中の動きを最後に進めた時刻。
+	pub motion_time: Option<ruvo_platform::Time>,
+	/// 配置を変えずに変形や位置の基準が変わったので、はみ出しを調べ直すか。
+	pub needs_overflow: bool,
 	/// 今回の更新で `display: none` でなくなったか、新しく加わった要素。新しく加わったものは
 	/// `@container` があるときだけ記録する。自分と中の要素は、値の変化を遷移させない。
 	pub revealed: BTreeSet<NodeId>,

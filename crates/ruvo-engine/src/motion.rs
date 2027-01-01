@@ -2,6 +2,7 @@
 
 mod matrix;
 pub(crate) mod property;
+mod tracks;
 
 use std::rc::Rc;
 
@@ -10,6 +11,7 @@ use ruvo_platform::Time;
 pub use matrix::mix_matrix;
 pub use property::{PROPERTIES, covers};
 use property::{Value, mix};
+pub(crate) use tracks::Tracks;
 
 use crate::css::style::{AnimationSpec, Easing, Jump, Style, Timing};
 
@@ -41,15 +43,7 @@ struct Playing {
 	start: Time,
 	/// 止めている間は、止めた時刻。
 	held: Option<Time>,
-	frames: Vec<Frame>,
-}
-
-/// キーフレーム。
-pub struct Frame {
-	pub at: f32,
-	pub style: Style,
-	/// この位置で値が書かれているプロパティの番号。
-	pub properties: Vec<usize>,
+	tracks: Tracks,
 }
 
 /// 進み具合。
@@ -68,6 +62,10 @@ impl NodeMotion {
 	/// スタイルが `old` から `new` に変わったときに、必要な遷移を始める。
 	/// `shown` は直前まで見せていたスタイル。
 	pub fn start_transitions(&mut self, old: &Style, new: &Style, shown: &Style, now: Time) {
+		if self.transitions.is_empty() && new.motion.transitions.is_empty() {
+			return;
+		}
+
 		for (index, property) in PROPERTIES.iter().enumerate() {
 			let to = (property.get)(new);
 
@@ -121,12 +119,12 @@ impl NodeMotion {
 		&mut self,
 		specs: &[AnimationSpec],
 		now: Time,
-		mut frames: impl FnMut(&str) -> Option<Vec<Frame>>,
+		mut tracks: impl FnMut(&str) -> Option<Tracks>,
 	) {
 		let old = std::mem::take(&mut self.animations);
 
 		for spec in specs {
-			if let Some(frames) = frames(&spec.name) {
+			if let Some(tracks) = tracks(&spec.name) {
 				let previous = old.iter().find(|playing| playing.spec.name == spec.name);
 
 				let (mut start, held) =
@@ -140,7 +138,7 @@ impl NodeMotion {
 					spec: spec.clone(),
 					start,
 					held: spec.paused.then(|| held.unwrap_or(now)),
-					frames,
+					tracks,
 				});
 			}
 		}
@@ -197,35 +195,8 @@ impl Playing {
 			Progress::After => return false,
 		};
 
-		for (index, property) in PROPERTIES.iter().enumerate() {
-			let mut frames = self.frames.iter().filter(|f| f.properties.contains(&index));
-
-			if frames.clone().next().is_none() {
-				continue;
-			}
-
-			let before = frames.clone().rfind(|frame| frame.at <= progress);
-			let after = frames.find(|frame| frame.at > progress);
-			let value = |frame: Option<&Frame>| (property.get)(frame.map_or(base, |f| &f.style));
-			let (from, to) = (value(before), value(after));
-			let start = before.map_or(0.0, |frame| frame.at);
-			let end = after.map_or(1.0, |frame| frame.at);
-			let local = match end > start {
-				true => ((progress - start) / (end - start)).clamp(0.0, 1.0),
-				false => 0.0,
-			};
-			let eased = ease(self.spec.timing.easing.clone(), local);
-			let discrete = || {
-				if eased < 0.5 {
-					from.clone()
-				} else {
-					to.clone()
-				}
-			};
-
-			(property.set)(style, mix(&from, &to, eased).unwrap_or_else(discrete));
-		}
-
+		self.tracks
+			.apply(style, base, progress, &self.spec.timing.easing);
 		continues
 	}
 
