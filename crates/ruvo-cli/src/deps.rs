@@ -355,7 +355,8 @@ fn upgrade_sdk(root: &Path, source: &Path) -> Result<()> {
 	}
 
 	// すでに同じ版が入っていれば、通信しない。
-	let current = manifest(root).is_some_and(|package| package["dependencies"]["ruvo"] == sdk_spec())
+	let current = manifest(root)
+		.is_some_and(|package| package["dependencies"]["ruvo"] == sdk_spec())
 		&& manifest(&root.join("node_modules/ruvo"))
 			.is_some_and(|package| package["version"] == VERSION);
 
