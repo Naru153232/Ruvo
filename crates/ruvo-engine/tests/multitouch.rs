@@ -78,6 +78,35 @@ fn same_target_waits_for_last_touch() {
 	assert!(app.boxes().is_empty());
 }
 
+/// 同じ要素で長押しが成立した指と直近の座標を一緒に受け取れる。
+#[test]
+fn long_press_identifies_the_touch_at_its_latest_position() {
+	let mut app = App::new();
+	let code = r#"
+		const v = globalThis.__ruvo;
+		v.commit([['create',1,'view'],['root',1]]);
+		v.onEvent((id, type, data) => {
+			if (type === 'longpress') {
+				console.log([data.pointerId, data.x, data.y].join('/'));
+				return true;
+			}
+		});
+	"#;
+
+	app.update(
+		vec![common::module("src/App.tsx", code)],
+		"view{height:100px}",
+	);
+	touch(&mut app, 9, Down, 10.0);
+	touch(&mut app, 3, Down, 30.0);
+	touch(&mut app, 9, Move, 12.0);
+	touch(&mut app, 3, Up, 30.0);
+	app.advance(800.0);
+	assert_eq!(app.record.borrow().logs, ["9/20/12"]);
+	touch(&mut app, 9, Up, 12.0);
+	assert!(app.errors().is_empty());
+}
+
 /// OS が終了通知を送らなくても、非アクティブ化の時点で各指を一度だけ取り消す。
 #[test]
 fn interrupted_touches_never_fire_after_resume() {
