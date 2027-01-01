@@ -76,3 +76,37 @@ fn reports_transforms_on_named_elements_and_layout_changes() {
 		assert_ne!(before, app.engine.semantics());
 	}
 }
+
+/// 親の遠近や視点が動くと、子自身の変形が一定でも読み上げ位置と幅が変わる。
+#[test]
+fn tracks_parent_perspective_and_origin() {
+	let ops = r#"
+		["create", 1, "view"], ["root", 1],
+		["create", 2, "view"], ["insert", 1, 2, null], ["prop", 2, "class", "stage"],
+		["create", 3, "text"], ["insert", 2, 3, null],
+		["text", 4, "奥行き"], ["insert", 3, 4, null]
+	"#;
+
+	for (name, width) in [("distance", 56.0), ("origin", 84.0)] {
+		let css = format!(
+			".stage {{ position: relative; width: 200px; height: 100px;
+				perspective: 200px; perspective-origin: 0 0; animation: {name} 1s linear }}
+			text {{ position: absolute; left: 60px; width: 42px; height: 25px;
+				transform: translateZ(100px) }}
+			@keyframes distance {{ from {{ perspective: 200px }} to {{ perspective: 600px }} }}
+			@keyframes origin {{ from {{ perspective-origin: 0 0 }}
+				to {{ perspective-origin: 80px 0 }} }}"
+		);
+		let mut app = App::with_ops(ops, &css);
+		let initial = app.engine.semantics()[0].bounds;
+
+		assert_eq!((initial.x, initial.width), (120.0, 84.0));
+		app.advance(500.0);
+		assert!(!app.engine.keeps_semantics(), "{name}");
+
+		let moved = app.engine.semantics()[0].bounds;
+
+		assert!((moved.x - 80.0).abs() < 0.01, "{name}: {moved:?}");
+		assert!((moved.width - width).abs() < 0.01, "{name}: {moved:?}");
+	}
+}

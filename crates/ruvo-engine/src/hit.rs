@@ -421,7 +421,8 @@ fn rect_on_screen(tree: &Tree, id: NodeId, moved: bool) -> Rect {
 		}
 
 		if moved && node.style.paint.has_transform() {
-			placed.transform(&node.style.paint.space(own.width, own.height).flatten());
+			// 描画と当たり判定と同様に、親の遠近と視点も含めて投影する。
+			placed.transform(&depth::projection(tree, id));
 		}
 
 		if is_fixed_to_screen(tree, id) {

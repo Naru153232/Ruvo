@@ -499,7 +499,13 @@ impl Restyler<'_> {
 
 		// 子のない装飾の回転や色だけの動きは、ほかの要素の読み上げ位置を変えない。
 		if self.tree.visual_only {
-			let moved = old.paint.has_transform() || shown.paint.has_transform();
+			// 親の遠近や視点だけが変わっても、奥行きのある子の投影が変わる。
+			let (before, after) = (&old.paint, &shown.paint);
+			let moved = before.has_transform()
+				|| after.has_transform()
+				|| before.perspective != after.perspective
+				|| after.perspective.is_some()
+					&& before.perspective_origin != after.perspective_origin;
 			let decoration = node.children.is_empty()
 				&& node
 					.element()
