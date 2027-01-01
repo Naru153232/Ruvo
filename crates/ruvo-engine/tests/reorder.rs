@@ -157,6 +157,77 @@ fn long_press_counts_the_first_move_in_both_directions() {
 	}
 }
 
+/// 先につかんだ指を動かさず、別の指を行の本文へ置く。
+fn second_touch(y: f32) -> PointerEvent {
+	PointerEvent {
+		id: 2,
+		kind: PointerKind::Touch,
+		phase: PointerPhase::Down,
+		x: 40.0,
+		y,
+		button: Default::default(),
+		modifiers: Default::default(),
+		pen: Default::default(),
+	}
+}
+
+/// つまみを持った指だけで移動し、もう一方が残っていても全行が滑らかに確定する。
+#[test]
+fn grip_tracks_one_touch_until_drop() {
+	for cancel_other in [false, true] {
+		let mut app = list(ruvo_js_quickjs::QuickJsEngine::new().unwrap(), "");
+		let before = grips(&app);
+		let x = before[1].x + 20.0;
+		let start = before[1].y + 20.0;
+		let end = before[3].y + 10.0;
+		let other = second_touch(before[3].y + 20.0);
+		let moved = PointerEvent {
+			phase: PointerPhase::Move,
+			y: before[0].y + 20.0,
+			..other
+		};
+
+		app.pointer(PointerKind::Touch, PointerPhase::Down, x, start);
+		app.advance(16.0);
+		app.engine.handle(Event::Pointer(other));
+		app.engine.handle(Event::Pointer(moved));
+		app.advance(16.0);
+		assert_eq!(grips(&app), before);
+
+		if cancel_other {
+			app.engine.handle(Event::Pointer(PointerEvent {
+				phase: PointerPhase::Cancel,
+				..moved
+			}));
+		}
+
+		app.pointer(PointerKind::Touch, PointerPhase::Move, x, end);
+		app.advance(16.0);
+		let held = grips(&app);
+
+		assert!((held[1].y + 20.0 - end).abs() < 0.1);
+		app.pointer(PointerKind::Touch, PointerPhase::Up, x, end);
+		app.advance(0.0);
+		assert_eq!(grips(&app), held);
+		let mut goal = before.map(|rect| rect.y);
+		let height = goal[1] - goal[0];
+
+		goal[1] = before[3].y;
+		goal[2] -= height;
+		goal[3] -= height;
+		check_frames(&mut app, 1, held.map(|rect| rect.y), goal);
+
+		if !cancel_other {
+			app.engine.handle(Event::Pointer(PointerEvent {
+				phase: PointerPhase::Up,
+				..moved
+			}));
+			app.advance(200.0);
+			assert_eq!(grips(&app).map(|rect| rect.y), goal);
+		}
+	}
+}
+
 /// 移動通知を挟まないときも、長押しした指を離すまで別の指では確定しない。
 #[test]
 fn long_press_uses_the_owning_release_without_a_move() {
@@ -165,16 +236,7 @@ fn long_press_uses_the_owning_release_without_a_move() {
 		let before = grips(&app);
 		let start = before[1].y + 20.0;
 		let end = before[3].y + 20.0;
-		let second = PointerEvent {
-			id: 2,
-			kind: PointerKind::Touch,
-			phase: PointerPhase::Down,
-			x: 40.0,
-			y: start,
-			button: Default::default(),
-			modifiers: Default::default(),
-			pen: Default::default(),
-		};
+		let second = second_touch(start);
 
 		app.pointer(PointerKind::Touch, PointerPhase::Down, 40.0, start);
 		app.advance(800.0);

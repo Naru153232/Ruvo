@@ -817,6 +817,85 @@ test("ReorderableList は別の指がほかの行に触れても、引き続け�
 	assert.deepEqual(moves, [[0, 1]]);
 });
 
+/** 40px ずつの 4 行のうち、2 行目のつまみを最初の指で押す。 */
+async function gripTouches() {
+	const { moves, send } = await reorderable(["a", "b", "c", "d"], "touch");
+	const grip = all("ruvo-reorder-grip")[1]!.id;
+	const other = all("ruvo-reorder-row")[3]!.id;
+
+	send(grip, "down", 60);
+	return { moves, send, grip, other };
+}
+
+test("ReorderableList のつまみは別の指だけが動いてもずれず、確定しない", async () => {
+	const { moves, send, grip, other } = await gripTouches();
+
+	send(other, "down", 140, 2);
+	send(other, "move", 60, 2);
+	await drawn();
+
+	const style = all("ruvo-reorder-lifted")[0]?.props.style;
+
+	send(grip, "up", 60);
+	send(other, "up", 60, 2);
+	assert.deepEqual({ style, moves }, { style: "transform: translateY(0px)", moves: [] });
+});
+
+test("ReorderableList のつまみを離した位置で一度だけ確定し、残った指を待たない", async () => {
+	const { moves, send, grip, other } = await gripTouches();
+
+	send(grip, "move", 95);
+	send(other, "down", 140, 2);
+	send(grip, "up", 125);
+
+	const released = moves.slice();
+
+	send(other, "up", 140, 2);
+	assert.deepEqual(released, [[1, 3]]);
+	assert.deepEqual(moves, released);
+});
+
+test("ReorderableList のつまみは別の指を取り消しても引き続けられる", async () => {
+	const { moves, send, grip, other } = await gripTouches();
+
+	send(grip, "move", 95);
+	send(other, "down", 140, 2);
+	send(other, "cancel", 140, 2);
+	send(grip, "move", 110);
+	await drawn();
+
+	const style = all("ruvo-reorder-lifted")[0]?.props.style;
+
+	send(grip, "up", 110);
+	assert.deepEqual({ style, moves }, { style: "transform: translateY(50px)", moves: [[1, 2]] });
+});
+
+test("ReorderableList のつまみは指の重心だけが端に入っても自動スクロールしない", async (context) => {
+	render(jsx(ScrollView, { children: reorder() }));
+	await drawn();
+
+	const grip = all("ruvo-reorder-grip")[4]!.id;
+	const other = all("ruvo-reorder-row")[6]!.id;
+	const scroller = all("ruvo-scroll-view")[0]!.id;
+	/** 1 本目はつまみ、2 本目は別の行を触る。 */
+	const send = (pointerId: number, type: string, y: number) => host.emit(
+		pointerId === 1 ? grip : other, `pointer${type}`, { pointerId, pointerType: "touch", x: 0, y },
+	);
+
+	calls = [];
+	send(1, "down", 210);
+	await drawn();
+	answer((id) => ({ pageY: 0, height: id === scroller ? 300 : 1760 }));
+	context.mock.timers.enable({ apis: ["setTimeout"] });
+	send(2, "down", 270);
+	send(2, "move", 298);
+	context.mock.timers.tick(16);
+	await new Promise((resolve) => setImmediate(resolve));
+	send(2, "up", 298);
+	send(1, "cancel", 210);
+	assert.ok(!calls.some((op) => op[2] === "scrollTo"));
+});
+
 test("ViewThatFits は子が後から増えても、測り済みの大きさで選ぶ", async () => {
 	const draw = async (names: string[]) => {
 		render(jsx(ViewThatFits, {
