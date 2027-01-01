@@ -15,6 +15,7 @@ import type { VirtualListProps } from "ruvo/list";
 import { builtinLabel } from "ruvo/locale";
 import { PanResponder } from "ruvo/pan-responder";
 import type { PanResponderInstance } from "ruvo/pan-responder";
+import { computed } from "ruvo/reactive";
 import { publish, useContext, useEffect, useMemo, useRef, useState } from "ruvo/state";
 import { SwipeActions } from "ruvo/swipe-actions";
 import { clock } from "ruvo/timer";
@@ -93,6 +94,8 @@ export function edgeSpeed(y: number, area: Span): number {
 	return Math.sign(over) * Math.ceil(Math.min(Math.abs(over) / edge, 1) * SPEED);
 }
 
+type Handlers = { row: PanResponderInstance; grip: PanResponderInstance };
+
 /**
  * 1 行。引いている間は一覧が何度も描き直るので、部品の props、番号、ずれが同じ行は作り直さない。
  */
@@ -101,11 +104,19 @@ type RowProps = {
 	index: number;
 	offset: number | undefined;
 	lifted: boolean;
-	build: () => VNode;
+	connect: () => Handlers;
+	build: (pan: Handlers) => VNode;
 };
 
+/** 行の操作は同じキーの行が残っている間だけ保持し、仮想一覧で画面外へ出たら手放す。 */
+function renderRow(props: RowProps): VNode {
+	const [pan] = useState(props.connect);
+
+	return props.build(pan);
+}
+
 const Row: Component<RowProps> = memo(
-	(props: RowProps) => props.build(),
+	renderRow,
 	(before: RowProps, after: RowProps) => before.source === after.source
 		&& before.index === after.index && before.offset === after.offset
 		&& before.lifted === after.lifted,
@@ -123,20 +134,46 @@ export function moveItem<T>(data: readonly T[], from: number, to: number): T[] {
 
 /** 引いた量と各行の高さから、移り先の番号を返す。隣の行の半分を越えたら入れ替わる。 */
 export function dropIndex(heights: readonly number[], from: number, dy: number): number {
+	return destination(heights.length, (index) => heights[index]!, from, dy);
+}
+
+/** 指が通り過ぎた行と次の1行の高さだけを読む。全行の高さの写しは作らない。 */
+function destination(
+	count: number, size: (index: number) => number, from: number, dy: number,
+): number {
 	let to = from;
 	let passed = 0;
 	const step = dy < 0 ? -1 : 1;
 
-	for (let index = from + step; index >= 0 && index < heights.length; index += step) {
-		if (Math.abs(dy) <= passed + heights[index]! / 2) {
+	for (let index = from + step; index >= 0 && index < count; index += step) {
+		const height = size(index);
+
+		if (Math.abs(dy) <= passed + height / 2) {
 			break;
 		}
 
-		passed += heights[index]!;
+		passed += height;
 		to = index;
 	}
 
 	return to;
+}
+
+/** 通知した並べ替えと同じ結果か、全件の並べ替え用配列を作らずに調べる。 */
+function matchesMove(before: Key[], after: Key[], { from, to }: Move): boolean {
+	const first = Math.min(from, to);
+	const last = Math.max(from, to);
+	const step = from < to ? 1 : -1;
+
+	return before.length === after.length && after.every((key, index) => {
+		if (index === to) {
+			return key === before[from];
+		}
+
+		const previous = index >= first && index <= last ? index + step : index;
+
+		return key === before[previous];
+	});
 }
 
 /** 行を並べ替えられる一覧。件数が多いときは `height` を指定して、見える行だけを作る。 */
@@ -147,7 +184,11 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	} = props as ReorderableListProps<T> & { onScroll?: (event: ScrollEvent) => void };
 	const [drag, setDrag] = useState<Drag | null>(null);
 	const heights = useRef(new Map<Key, number>());
-	const keys = data.map(keyExtractor);
+	// 親が新しい props を渡したら、その並びでキーを取り直す。指の移動だけなら使い回す。
+	// キーの計算が state を読む場合は、その値が変わっても作り直す。
+	const keys = useMemo(() => computed(() => data.map(keyExtractor)),
+		[props, data, data.length, keyExtractor]).value;
+	const byIndex = useMemo(() => (_: T, index: number) => keys[index]!, [keys]);
 	const held = useRef<Drag | null>(null);
 	const pending = useRef<(Move & { dy: number }) | null>(null);
 	const [expired, expire] = useState<Move | null>(null);
@@ -155,15 +196,13 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	const outer = useContext(ScrollerContext);
 	/** 描き直しても同じ受け持ちを使い、最新の値はここから読む。 */
 	const latest = useRef({ keys, onMove, disabled, height, outer, screen: viewport.height });
-	const responders = useRef(new Map<Key, { row: PanResponderInstance; grip: PanResponderInstance }>());
 
 	// 通知と同じ描画で反映する親も、後から反映する親もある。次に順番が変わるまでは待つ。
 	const before = latest.current.keys;
 	const request = pending.current;
-	const changed = request && (before.length !== keys.length ||
+	const changed = request && before !== keys && (before.length !== keys.length ||
 		before.some((key, index) => key !== keys[index]));
-	const accepted = changed && before.length === keys.length &&
-		moveItem(before, request.from, request.to).every((key, index) => key === keys[index]);
+	const accepted = changed && matchesMove(before, keys, request);
 	// 親が次の描画で応じる場合も、先に元の位置へ戻さない。反映がなければ通常の補間で戻す。
 	const waiting = !changed && !disabled && !viewport.reducedMotion && request !== expired
 		? request : null;
@@ -186,15 +225,13 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		return () => clock.clearTimeout(timer);
 	}, [waiting]);
 
-	// 消えた行の指の受け持ちと高さを手放す。
-	if (responders.current.size > keys.length || heights.current.size > keys.length) {
+	// 消えた行の実測値も手放す。
+	if (heights.current.size > keys.length) {
 		const kept = new Set(keys);
 
-		for (const map of [responders.current, heights.current]) {
-			for (const key of map.keys()) {
-				if (!kept.has(key)) {
-					map.delete(key);
-				}
+		for (const key of heights.current.keys()) {
+			if (!kept.has(key)) {
+				heights.current.delete(key);
 			}
 		}
 	}
@@ -258,11 +295,11 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	};
 
 	/** 今の並びでの、動かしている行の番号と移り先。 */
-	const place = ({ key, dy }: Drag, list = latest.current.keys): Move => {
-		const from = list.indexOf(key);
-		const sizes = list.map((item) => heights.current.get(item) ?? 44);
+	const place = ({ key, dy }: Drag, list = latest.current.keys, from = list.indexOf(key)): Move => {
+		/** まだ実測していない行は仮想一覧と同じ高さとみなす。 */
+		const size = (index: number) => heights.current.get(list[index]!) ?? 44;
 
-		return { from, to: from < 0 ? -1 : dropIndex(sizes, from, dy) };
+		return { from, to: from < 0 ? -1 : destination(list.length, size, from, dy) };
 	};
 
 	/** 指を離したら、動いていれば知らせる。 */
@@ -365,38 +402,32 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	};
 
 	/** 行と、そのつまみの指の操作。 */
-	const respond = (key: Key) => {
-		let found = responders.current.get(key);
+	const respond = (key: Key): Handlers => {
+		const shared = {
+			onPanResponderMove: (_: unknown, { dy, moveY }: { dy: number; moveY: number }) =>
+				follow(dy, moveY),
+			onPanResponderRelease: (_: unknown, { dy }: { dy: number }) => drop(dy),
+			onPanResponderTerminate: () => show(null),
+			onPanResponderTerminationRequest: () => false,
+		};
 
-		if (!found) {
-			const shared = {
-				onPanResponderMove: (_: unknown, { dy, moveY }: { dy: number; moveY: number }) =>
-					follow(dy, moveY),
-				onPanResponderRelease: (_: unknown, { dy }: { dy: number }) => drop(dy),
-				onPanResponderTerminate: () => show(null),
-				onPanResponderTerminationRequest: () => false,
-			};
-
-			found = {
-				// 行は、長押しで持ち上げた後の動きだけを受け持ち、それまではスクロールに任せる。
-				row: PanResponder.create({
-					...shared,
-					onMoveShouldSetPanResponderCapture: () => held.current !== null,
-				}),
-				grip: PanResponder.create({
-					...shared,
-					onStartShouldSetPanResponder: () => !latest.current.disabled,
-					onPanResponderGrant: () => lift(key, true),
-				}),
-			};
-			responders.current.set(key, found);
-		}
-
-		return found;
+		return {
+			// 行は、長押しで持ち上げた後の動きだけを受け持ち、それまではスクロールに任せる。
+			row: PanResponder.create({
+				...shared,
+				onMoveShouldSetPanResponderCapture: () => held.current !== null,
+			}),
+			grip: PanResponder.create({
+				...shared,
+				onStartShouldSetPanResponder: () => !latest.current.disabled,
+				onPanResponderGrant: () => lift(key, true),
+			}),
+		};
 	};
 
 	// 引いている行が消えるか、無効になったら、動かさずに終える。
-	const lost = drag !== null && (disabled === true || !keys.includes(drag.key));
+	const from = useMemo(() => drag ? keys.indexOf(drag.key) : -1, [keys, drag?.key]);
+	const lost = drag !== null && (disabled === true || from < 0);
 
 	useEffect(() => {
 		if (lost) {
@@ -404,7 +435,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		}
 	}, [lost]);
 
-	const moving = drag && !lost ? { ...place(drag, keys), dy: drag.dy } : null;
+	const moving = drag && !lost ? { ...place(drag, keys, from), dy: drag.dy } : null;
 	const target = moving ?? waiting;
 
 	/** 動かしている間の、行のずらし方。 */
@@ -434,13 +465,15 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			return;
 		}
 
-		const sizes = keys.map((key) => heights.current.get(key) ?? 44);
-		const size = sizes[from]!;
-		const [moved] = sizes.splice(from, 1);
+		const size = heights.current.get(keys[from]!) ?? 44;
+		let top = 0;
 
-		sizes.splice(to, 0, moved!);
+		for (let index = 0; index < to; index++) {
+			const old = index < from ? index : index + 1;
 
-		const top = sizes.slice(0, to).reduce((sum, value) => sum + value, 0);
+			top += heights.current.get(keys[old]!) ?? 44;
+		}
+
 		const { element, top: at } = own.current;
 
 		if (top < at) {
@@ -462,9 +495,8 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	};
 
 	/** 1 行の中身を作る。 */
-	const build = (item: T, index: number): VNode => {
+	const build = (item: T, index: number, pan: Handlers): VNode => {
 		const key = keys[index]!;
-		const pan = respond(key);
 		const name = itemLabel?.(item, index);
 		const actions = [
 			{ name: "ruvo-up", label: builtinLabel("moveUp") },
@@ -546,7 +578,8 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		index,
 		offset: target ? shift(index) : undefined,
 		lifted: moving?.from === index,
-		build: () => build(item, index),
+		connect: () => respond(keys[index]!),
+		build: (pan: Handlers) => build(item, index, pan),
 	}, keys[index]!);
 
 	const list = {
@@ -562,7 +595,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			ref: attach,
 			height,
 			data,
-			keyExtractor,
+			keyExtractor: byIndex,
 			renderItem: row,
 			ListEmptyComponent,
 			ruvoKeep: target?.from,
