@@ -12,6 +12,20 @@ fn first_resize_after_drop_keeps_the_scroll_anchor() {
 		const rows = state(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]);
 		const expanded = state(false);
 
+		/** 手動で進める描画時刻だけを使い、実行中の実時間に影響されないようにする。 */
+		function expandLater(start: number) {
+			/** 確定後 400 ミリ秒のフレームで読み込みを完了する。 */
+			function check(now: number) {
+				if (now - start < 400) {
+					requestAnimationFrame(check);
+				} else {
+					expanded.value = true;
+				}
+			}
+
+			requestAnimationFrame(check);
+		}
+
 		/** 一覧の外へスクロールした行の中身だけを再配置する。 */
 		function First() {
 			return <View style={{ height: expanded.value ? 68 : 28 }}
@@ -28,7 +42,7 @@ fn first_resize_after_drop_keeps_the_scroll_anchor() {
 				renderItem={item => item === "A" ? <First /> : <View style={{ height: 28 }} />}
 				onMove={(from, to) => {
 					rows.value = moveItem(rows.value, from, to);
-					setTimeout(() => { expanded.value = true; }, 400);
+					requestAnimationFrame(expandLater);
 				}}
 			/>;
 		}
