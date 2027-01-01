@@ -74,6 +74,8 @@ type Auto = {
 	list: Span | null;
 	cancel?: () => void;
 	last?: number;
+	/** 端数は次の描画へ持ち越して、長く動かしても速度を保つ。 */
+	carry?: number;
 };
 
 /** スクロールと行の移動を同じ描画で実行し、直前に指が離れたら両方とも取り消す。 */
@@ -373,8 +375,20 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			return;
 		}
 
+		// ホストへ操作を返すときにスクロール位置が丸められ、行が一度だけずれるのを防ぐ。
+		const distance = speed * scale + (state.carry ?? 0);
+		const pixels = Math.round(distance);
+
+		state.carry = distance - pixels;
+
+		if (pixels === 0) {
+			nextStep(state, tick);
+			apply();
+			return;
+		}
+
 		const moved = scroller.top - start;
-		let delta = Math.max(-scroller.top, speed * scale);
+		let delta = Math.max(-scroller.top, pixels);
 
 		if (list) {
 			delta = speed < 0
@@ -411,6 +425,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 
 		if (state.speed !== 0 && !state.cancel) {
 			state.last = undefined;
+			state.carry = 0;
 			nextStep(state, tick);
 		}
 	};

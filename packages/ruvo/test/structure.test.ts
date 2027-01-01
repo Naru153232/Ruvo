@@ -338,11 +338,17 @@ test("ReorderableList は描画に合わせて進み、離した後の予約を�
 		paint(24);
 		host.emit(scroller, "scroll", { left: 0, top: 15 });
 		assert.deepEqual(targets(), [10, 15]);
+		// 2.5px ずつ進むときも、整数で伝えつつ合計は 5px にする。
+		paint(28);
+		host.emit(scroller, "scroll", { left: 0, top: 18 });
+		paint(32);
+		host.emit(scroller, "scroll", { left: 0, top: 20 });
+		assert.deepEqual(targets(), [10, 15, 18, 20]);
 		assert.equal(frames.size, 1);
 		finger("up", 290);
 		assert.equal(frames.size, 0);
-		paint(32);
-		assert.deepEqual(targets(), [10, 15]);
+		paint(48);
+		assert.deepEqual(targets(), [10, 15, 18, 20]);
 	} finally {
 		delete engine.beforeFrame;
 	}
