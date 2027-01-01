@@ -77,18 +77,22 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		usable.then_some(page)
 	}
 
-	/// スクロール位置のほかに、描き直すものがないかを返す。
-	pub(crate) fn only_scrolled(&self) -> bool {
+	/// スクロールと CSS の動き以外に、描き直すものがないかを返す。
+	pub(super) fn no_other_updates(&self) -> bool {
 		!self.dirty
 			&& !self.background
 			&& !self.js_frame
 			&& !self.tree.needs_layout
 			&& self.tree.restyle.is_empty()
-			&& self.tree.moving.is_empty()
 			&& self.commands.is_empty()
 			&& !self.measures.is_pending()
 			&& self.image_results.is_empty()
 			&& self.focused_input().is_none()
+	}
+
+	/// スクロール位置のほかに、描き直すものがないかを返す。
+	pub(crate) fn only_scrolled(&self) -> bool {
+		self.tree.moving.is_empty() && self.no_other_updates()
 	}
 
 	/// 直前にホストに任せた面を、全体を描き直さず今の位置で描き足せれば返す。

@@ -16,7 +16,7 @@ use crate::tree::{Content, ElementData, Tree};
 mod attributes;
 mod encode;
 
-pub(crate) use attributes::{has_role, is_operable, is_pressable, role_of};
+pub(crate) use attributes::{has_role, is_operable, is_pressable, role_of, shown_role};
 pub use encode::encode_semantics;
 
 /// 一覧を作るときに、外側の要素から引き継ぐもの。

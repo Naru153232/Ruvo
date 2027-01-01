@@ -554,6 +554,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return;
 		}
 
+		self.tree.visual_only = false;
 		self.dirty = true;
 
 		match (kind, text(2)) {
@@ -709,6 +710,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 最新の画面を返す。変わったものがなければ前と同じ結果を返す。
 	pub fn frame(&mut self) -> &Scene {
 		if !self.needs_frame() {
+			self.tree.visual_only = false;
 			return &self.scene;
 		}
 
@@ -724,6 +726,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 入力欄の中の移動は数えない。ホストは、位置だけが変わる間の重い処理を後に回せる。
 	pub fn take_scrolled(&mut self) -> bool {
 		std::mem::take(&mut self.scrolled)
+	}
+
+	/// 各描画の直後に、直前の読み上げ情報を維持できるかを返す。
+	/// スクロールとフォーカスの変化を取り出す前に調べる。
+	pub fn keeps_semantics(&self) -> bool {
+		self.tree.visual_only
+			&& !self.scrolled
+			&& self.semantics_focus == self.tree.interaction.focus
 	}
 
 	/// フォーカスを変えずにスクロールしたときだけ、読み上げ位置の更新を待てる。
@@ -782,6 +792,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 背面では JS のフレーム処理や慣性スクロールを進めず、次の描画も予約しない。
 	pub fn snapshot_frame(&mut self) -> &Scene {
 		let now = self.platform.now();
+
+		// アニメーションだけで始まった描画でも、途中でアプリの更新や配置があれば取り消す。
+		self.tree.visual_only = !self.tree.moving.is_empty()
+			&& self.no_other_updates()
+			&& !self.input.scrolling.is_moving()
+			&& self.input.auto_scroll.is_none()
+			&& !self.has_layer_move()
+			&& !self.scrolled;
 
 		if !self.background {
 			if self.js_frame {
@@ -1003,6 +1021,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.update_svgs();
 
 		if self.tree.needs_layout {
+			self.tree.visual_only = false;
 			let anchors = measure::anchors(&self.tree);
 			let pages = crate::scroll::paged(&self.tree);
 

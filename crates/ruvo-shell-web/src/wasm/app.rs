@@ -164,6 +164,10 @@ impl App {
 		}
 
 		self.sync_native();
+		if self.engine.keeps_semantics() && self.native.is_none() {
+			return;
+		}
+
 		// 全体を描いたときは、直前の行の並びを使い回さない。
 		self.reading_rows = None;
 		self.sync_semantics();

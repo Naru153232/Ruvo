@@ -497,6 +497,18 @@ impl Restyler<'_> {
 		// 色や不透明度だけの変化では、配置済みのスクロール範囲は変わらない。
 		self.tree.needs_overflow |= crate::overflow::changes(&old, &shown);
 
+		// 子のない装飾の回転や色だけの動きは、ほかの要素の読み上げ位置を変えない。
+		if self.tree.visual_only {
+			let moved = old.paint.has_transform() || shown.paint.has_transform();
+			let decoration = node.children.is_empty()
+				&& node
+					.element()
+					.and_then(crate::semantics::shown_role)
+					.is_none();
+
+			self.tree.visual_only = old.text.hidden == shown.text.hidden && (!moved || decoration);
+		}
+
 		// 配置を変えない影や重なり順も、行からはみ出す範囲を変えうる。
 		if let Some(parent) = node.parent {
 			self.tree.rows.remove(&parent);
