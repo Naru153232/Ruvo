@@ -45,6 +45,8 @@ export type ReorderableListProps<T = any> = Omit<ElementProps["view"], "children
  */
 type Drag = { key: Key; dy: number };
 type Move = { from: number; to: number };
+/** 長押しした指の番号は、対応するホストだけが通知に含める。 */
+type LongPress = ClickEvent & { pointerId?: number };
 
 /** 端の近くとみなす幅(px)。 */
 const EDGE = 56;
@@ -60,10 +62,12 @@ type Span = { top: number; bottom: number };
 /** 引いている間の、自動スクロールの状態。 */
 type Auto = {
 	scroller: Scroller | null;
-	/** つまみか行が指の操作を引き受けた後は、離した位置も PanResponder から受け取る。 */
+	/** 指の番号がないときは、操作を受け持った後の解放を PanResponder から受け取る。 */
 	responding: boolean;
 	/** 行の本文を長押ししたときの指の高さ。つまみでは触れた時点から操作を受け持つ。 */
 	longPressY?: number;
+	/** 本文を長押しした指の番号。つまみと、番号を送らないホストでは未指定。 */
+	pointerId?: number;
 	/** 持ち上げたときのスクロールの位置。 */
 	start: number;
 	/** まだ通知の届いていない scrollTo の移動元と移動先。 */
@@ -104,9 +108,18 @@ function nextStep(state: Auto, tick: (scale: number) => void): void {
 	}
 }
 
-/** 本文では最初の移動で操作を受け持つ。そのときにゼロに戻る移動量に、長押しからの分を足す。 */
-function travel(state: Auto, gesture: PanResponderGestureState): number {
-	return gesture.dy + (state.longPressY === undefined ? 0 : gesture.y0 - state.longPressY);
+/** 長押しした指が分かるときは、複数の指の重心ではなく、その指の位置だけを使う。 */
+function travel(state: Auto, event: PointerEvent, gesture?: PanResponderGestureState): number {
+	if (state.longPressY === undefined) {
+		return gesture?.dy ?? state.dy;
+	}
+
+	// 番号のないホストでも、最初に移動を受け持ったときにゼロに戻る分を加える。
+	if (state.pointerId === undefined && gesture) {
+		return gesture.dy + (gesture.y0 - state.longPressY);
+	}
+
+	return event.y - state.longPressY;
 }
 
 /** 通知が届く前でも、同じ描画で実行するスクロールを指の移動量に含める。 */
@@ -131,21 +144,36 @@ export function edgeSpeed(y: number, area: Span): number {
 
 type Handlers = { row: PanResponderInstance; grip: PanResponderInstance };
 
+/** つまみと、長押しに番号を付けないホストでは従来どおり受け付ける。 */
+function owns(state: Auto | null, event: PointerEvent): boolean {
+	return state?.pointerId === undefined || state.pointerId === event.pointerId;
+}
+
 type Actions = {
 	disabled?: boolean;
 	held: { current: Drag | null };
+	auto: { current: Auto | null };
 	lift(key: Key): void;
-	follow(gesture: PanResponderGestureState): void;
-	drop(gesture: PanResponderGestureState): void;
+	follow(event: PointerEvent, gesture: PanResponderGestureState): void;
+	drop(event: PointerEvent, gesture?: PanResponderGestureState): void;
 	show(next: Drag | null): void;
 };
 
 /** 行ごとの操作にはキーと一覧共通の参照だけを残し、行を作った時点の配列は保持しない。 */
 function respond(key: Key, actions: { current: Actions }): Handlers {
 	const shared = {
-		onPanResponderMove: (_: unknown, gesture: PanResponderGestureState) => actions.current.follow(gesture),
-		onPanResponderRelease: (_: unknown, gesture: PanResponderGestureState) => actions.current.drop(gesture),
-		onPanResponderTerminate: () => actions.current.show(null),
+		onPanResponderMove: (event: PointerEvent, gesture: PanResponderGestureState) =>
+			actions.current.follow(event, gesture),
+		onPanResponderRelease: (event: PointerEvent, gesture: PanResponderGestureState) =>
+			actions.current.drop(event, gesture),
+		// 別の指の取り消しでも受け持ちが外れる。長押しした指が動けば再び受け持つ。
+		onPanResponderTerminate: (event: PointerEvent) => {
+			const state = actions.current.auto.current;
+
+			if (state && (event.type !== "pointercancel" || owns(state, event))) {
+				actions.current.show(null);
+			}
+		},
 		onPanResponderTerminationRequest: () => false,
 	};
 
@@ -153,7 +181,8 @@ function respond(key: Key, actions: { current: Actions }): Handlers {
 		// 行は、長押しで持ち上げた後の動きだけを受け持ち、それまではスクロールに任せる。
 		row: PanResponder.create({
 			...shared,
-			onMoveShouldSetPanResponderCapture: () => actions.current.held.current !== null,
+			onMoveShouldSetPanResponderCapture: (event) =>
+				actions.current.held.current?.key === key && owns(actions.current.auto.current, event),
 		}),
 		grip: PanResponder.create({
 			...shared,
@@ -329,12 +358,12 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	};
 
 	/** 持ち上げたときに、入れ物の見える範囲と一覧の位置を調べる。 */
-	const watch = (longPressY?: number): void => {
+	const watch = (press?: LongPress): void => {
 		const { height: ownHeight, outer: around, screen } = latest.current;
 		const scroller = ownHeight === undefined ? around?.current ?? null : own.current;
 		const state: Auto = {
 			scroller, start: scroller?.top ?? 0, dy: 0, speed: 0, area: null, list: null,
-			responding: longPressY === undefined, longPressY,
+			responding: press === undefined, longPressY: press?.y, pointerId: press?.pointerId,
 		};
 
 		stop();
@@ -352,12 +381,12 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	};
 
 	/** 行を持ち上げる。 */
-	const lift = (key: Key, longPressY?: number): void => {
+	const lift = (key: Key, press?: LongPress): void => {
 		// 引いている間は、別の指で触れた行を持ち上げない。
 		if (!held.current && !latest.current.disabled && latest.current.keys.includes(key)) {
 			pending.current = null;
 			show({ key, dy: 0 });
-			watch(longPressY);
+			watch(press);
 		}
 	};
 
@@ -370,19 +399,18 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	};
 
 	/** 指を離したら、動いていれば知らせる。 */
-	const drop = (gesture?: PanResponderGestureState): void => {
+	const drop = (event: PointerEvent, gesture?: PanResponderGestureState): void => {
 		const now = held.current;
 		const state = auto.current;
 
-		if (now) {
+		if (now && owns(state, event)) {
 			// 次の描画に予約しただけのスクロールを、指を離した後に進めない。
 			if (!runtime.engine?.beforeFrame && state?.scroll && state.scroller?.top === state.scroll.from) {
 				state.scroller.element?.scrollTo({ y: state.scroll.from });
 				state.scroll = undefined;
 			}
 
-			const dy = state && gesture ? travel(state, gesture) : undefined;
-			const point = state ? { key: now.key, dy: dragged(state, dy) } : now;
+			const point = state ? { key: now.key, dy: dragged(state, travel(state, event, gesture)) } : now;
 			const { from, to } = place(point);
 
 			pending.current = from !== to ? { from, to, dy: point.dy } : null;
@@ -467,16 +495,18 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	};
 
 	/** 持ち上げた行を指に合わせて動かす。端までの距離は画面上の指の位置から求める。 */
-	const follow = (gesture: PanResponderGestureState): void => {
+	const follow = (event: PointerEvent, gesture: PanResponderGestureState): void => {
 		const state = auto.current;
 
-		if (!held.current || !state) {
+		if (!held.current || !state || !owns(state, event)) {
 			return;
 		}
 
+		const y = state.pointerId === undefined ? gesture.moveY : event.y;
+
 		state.responding = true;
-		state.dy = travel(state, gesture);
-		state.speed = state.area ? edgeSpeed(gesture.moveY, state.area) : 0;
+		state.dy = travel(state, event, gesture);
+		state.speed = state.area ? edgeSpeed(y, state.area) : 0;
 		apply();
 
 		if (state.speed !== 0 && !state.cancel) {
@@ -486,7 +516,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		}
 	};
 
-	const handlers = { held, disabled, lift, follow, drop, show };
+	const handlers = { held, auto, disabled, lift, follow, drop, show };
 	const actions = useRef(handlers);
 
 	publish(() => {
@@ -613,18 +643,20 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			class: moving?.from === index ? "ruvo-reorder-row ruvo-reorder-lifted" : "ruvo-reorder-row",
 			style: target ? { transform: `translateY(${shift(index)}px)` } : undefined,
 			onLayout: (event: LayoutEvent) => heights.current.set(key, event.height),
-			onLongPress: (event: ClickEvent) => {
+			onLongPress: (event: LongPress) => {
 				event.preventDefault();
-				lift(key, event.y);
+				lift(key, event);
 			},
-			// 長押しの後、動かさずに離したとき。別の指で触れたほかの行は数えない。
-			onPointerUp: (_: PointerEvent) => {
-				if (held.current?.key === key && !auto.current?.responding) {
-					drop();
+			// 移動の通知がなかったときも、ほかの指がまだ残っているときも、長押しした指で確定する。
+			onPointerUp: (event: PointerEvent) => {
+				const state = auto.current;
+
+				if (held.current?.key === key && state && (!state.responding || state.pointerId !== undefined)) {
+					drop(event);
 				}
 			},
-			onPointerCancel: (_: PointerEvent) => {
-				if (held.current?.key === key) {
+			onPointerCancel: (event: PointerEvent) => {
+				if (held.current?.key === key && owns(auto.current, event)) {
 					show(null);
 				}
 			},

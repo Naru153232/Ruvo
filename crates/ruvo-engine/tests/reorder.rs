@@ -6,7 +6,7 @@ mod scroll;
 
 use common::App;
 use ruvo_compiler::Compiler;
-use ruvo_platform::{Event, JsEngine, PointerKind, PointerPhase, Rect, Viewport};
+use ruvo_platform::{Event, JsEngine, PointerEvent, PointerKind, PointerPhase, Rect, Viewport};
 
 /// 中央に背の高い行を挟み、並べ替え先と指を離す位置に少し差を付ける。
 fn list(js: impl JsEngine, css: &str) -> App<impl JsEngine> {
@@ -154,6 +154,50 @@ fn long_press_counts_the_first_move_in_both_directions() {
 		app.advance(200.0);
 		assert_eq!(grips(&app)[from].y, before[to].y);
 		assert!(app.errors().is_empty(), "{:?}", app.errors());
+	}
+}
+
+/// 移動通知を挟まないときも、長押しした指を離すまで別の指では確定しない。
+#[test]
+fn long_press_uses_the_owning_release_without_a_move() {
+	for phase in [PointerPhase::Up, PointerPhase::Cancel] {
+		let mut app = list(ruvo_js_quickjs::QuickJsEngine::new().unwrap(), "");
+		let before = grips(&app);
+		let start = before[1].y + 20.0;
+		let end = before[3].y + 20.0;
+		let second = PointerEvent {
+			id: 2,
+			kind: PointerKind::Touch,
+			phase: PointerPhase::Down,
+			x: 40.0,
+			y: start,
+			button: Default::default(),
+			modifiers: Default::default(),
+			pen: Default::default(),
+		};
+
+		app.pointer(PointerKind::Touch, PointerPhase::Down, 40.0, start);
+		app.advance(800.0);
+		app.engine.handle(Event::Pointer(second));
+		app.engine.handle(Event::Pointer(PointerEvent {
+			phase,
+			y: before[0].y + 20.0,
+			..second
+		}));
+		app.advance(16.0);
+		assert_eq!(grips(&app), before);
+		app.pointer(PointerKind::Touch, PointerPhase::Up, 40.0, end);
+		app.advance(0.0);
+		// 移動は描かれていないので、確定フレームでは元の位置を保ってから移動先へ向かう。
+		let released = grips(&app).map(|rect| rect.y);
+		let mut goal = before.map(|rect| rect.y);
+		let height = goal[1] - goal[0];
+
+		assert_eq!(released, goal);
+		goal[1] = before[3].y;
+		goal[2] -= height;
+		goal[3] -= height;
+		check_frames(&mut app, 1, released, goal);
 	}
 }
 

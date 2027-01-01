@@ -348,8 +348,6 @@ export class Accessibility {
 	 */
 	render(items) {
 		this.root.style.transform = "";
-		// 大きな一覧だけ、最初の位置更新で全行の描画状態を作り直さずに済むようにする。
-		this.root.style.willChange = items.length >= 64 ? "transform" : "";
 
 		for (const item of this.pinned) {
 			item.style.transform = "";

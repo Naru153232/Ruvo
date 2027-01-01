@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NativeScroll } from "../../web/native-scroll.js";
+import { watchPointer } from "../../web/pointer-input.js";
 
 const PAGE = { x: 8, y: 16, width: 128, view: 80, height: 880, top: 0, margin: 40 };
 const SCALES = [1, 1.25, 1.5, 2, 2.5, 2.625, 3];
@@ -40,6 +41,7 @@ function setup(t) {
 	const environment = {
 		window: { devicePixelRatio: 1 },
 		document: { createElement: () => new Element() },
+		WheelEvent: { DOM_DELTA_PIXEL: 0, DOM_DELTA_LINE: 1, DOM_DELTA_PAGE: 2 },
 	};
 
 	for (const [key, value] of Object.entries(environment)) {
@@ -63,6 +65,56 @@ function setup(t) {
 	t.after(() => events.abort());
 	return { page, moves };
 }
+
+test("ホイールはページ単位の時だけ枠を測り、内側の要素が受け持つ時だけ標準動作を止める", (t) => {
+	const { page } = setup(t);
+	const sizes = [];
+	const inputs = [];
+	const origin = { getBoundingClientRect: () => ({ left: 3, top: 5 }) };
+	const controller = new AbortController();
+
+	/** 寸法の参照回数と、横と縦の取り違えを確かめる。 */
+	function dimension(name, value) {
+		Object.defineProperty(page.root, name, {
+			get() {
+				sizes.push(name);
+				return value;
+			},
+		});
+	}
+
+	dimension("clientWidth", 192);
+	dimension("clientHeight", 320);
+	watchPointer(page.root, {
+		/** 内側で受け持つ操作を横方向に限定して両方の経路を試す。 */
+		onWheel(input) {
+			inputs.push(input);
+			return input.deltaX !== 0;
+		},
+	}, controller.signal, origin);
+	t.after(() => controller.abort());
+
+	/** 実際のホイールと同じ単位と表示領域内の座標を渡す。 */
+	function wheel(deltaMode, deltaX, deltaY, ctrlKey = false) {
+		const event = new Event("wheel", { cancelable: true });
+
+		Object.assign(event, { clientX: 10, clientY: 13, deltaX, deltaY, deltaMode, ctrlKey });
+		page.root.dispatchEvent(event);
+		return event.defaultPrevented;
+	}
+
+	assert.equal(wheel(WheelEvent.DOM_DELTA_PIXEL, 0, 2.5), false);
+	assert.equal(wheel(WheelEvent.DOM_DELTA_LINE, -1, 2), true);
+	assert.equal(wheel(WheelEvent.DOM_DELTA_PAGE, 0, 1, true), false);
+	assert.deepEqual(sizes, []);
+	assert.equal(wheel(WheelEvent.DOM_DELTA_PAGE, 0.5, -1), true);
+	assert.deepEqual(sizes, ["clientWidth", "clientHeight"]);
+	assert.deepEqual(inputs, [
+		{ x: 7, y: 8, deltaX: 0, deltaY: 2.5 },
+		{ x: 7, y: 8, deltaX: -16, deltaY: 32 },
+		{ x: 7, y: 8, deltaX: 96, deltaY: -320 },
+	]);
+});
 
 /** Canvas 内の余白を除いた先頭が、枠の先頭に置かれているか。 */
 function checkOrigin(page) {

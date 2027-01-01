@@ -326,7 +326,10 @@ test("長い読み上げ一覧の位置だけを変え、固定部分と要素�
 	const before = [...access.root.children];
 	const moves = before.map((element) => element.moves);
 
-	for (const offset of [-71, -48.25, 26]) {
+	// 長く進めたときに全行を移動用のレイヤーとして予約せず、折り返しても同じ要素を保つ。
+	assert.notEqual(access.root.style.willChange, "transform");
+
+	for (const offset of [-71, -48.25, -7200, -19200.5, 26, 9600.75]) {
 		assert.equal(access.shift(2, 102, 104, offset), true);
 		assert.equal(access.root.style.transform, `translateY(${offset}px)`);
 		assert.equal(before[2].style.top, "36px");
