@@ -15,7 +15,7 @@ import type { VirtualListProps } from "ruvo/list";
 import { builtinLabel } from "ruvo/locale";
 import { PanResponder } from "ruvo/pan-responder";
 import type { PanResponderInstance } from "ruvo/pan-responder";
-import { useContext, useEffect, useMemo, useRef, useState } from "ruvo/state";
+import { publish, useContext, useEffect, useMemo, useRef, useState } from "ruvo/state";
 import { SwipeActions } from "ruvo/swipe-actions";
 import { clock } from "ruvo/timer";
 
@@ -42,12 +42,15 @@ export type ReorderableListProps<T = any> = Omit<ElementProps["view"], "children
  * 引いている間も項目は増減するので、番号ではなく key で覚える。
  */
 type Drag = { key: Key; dy: number };
+type Move = { from: number; to: number };
 
 /** 端の近くとみなす幅(px)。 */
 const EDGE = 56;
 /** 1回に進む量の最大(px)と、その間隔(ミリ秒)。 */
 const SPEED = 12;
 const TICK = 16;
+/** 既定の .ruvo-reorder-row と同じ補間時間。 */
+const DURATION = 150;
 
 /** 上端と下端(画面の位置)。 */
 type Span = { top: number; bottom: number };
@@ -55,8 +58,12 @@ type Span = { top: number; bottom: number };
 /** 引いている間の、自動スクロールの状態。 */
 type Auto = {
 	scroller: Scroller | null;
+	/** つまみか行が指の操作を引き受けた後は、離した位置も PanResponder から受け取る。 */
+	responding: boolean;
 	/** 持ち上げたときのスクロールの位置。 */
 	start: number;
+	/** まだ通知の届いていない scrollTo の移動元と移動先。 */
+	scroll?: Move;
 	/** 指の移動量と、端へ近いほど大きい速さ。 */
 	dy: number;
 	speed: number;
@@ -65,6 +72,14 @@ type Auto = {
 	list: Span | null;
 	timer: number | undefined;
 };
+
+/** 通知が届く前でも、同じ描画で実行するスクロールを指の移動量に含める。 */
+function dragged(state: Auto, dy = state.dy): number {
+	const top = state.scroller?.top ?? 0;
+	const at = state.scroll?.from === top ? state.scroll.to : top;
+
+	return dy + at - state.start;
+}
 
 /** 指の高さから、1回に進む量を決める。端の外へ出ても最大の量にする。 */
 export function edgeSpeed(y: number, area: Span): number {
@@ -134,13 +149,42 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	const heights = useRef(new Map<Key, number>());
 	const keys = data.map(keyExtractor);
 	const held = useRef<Drag | null>(null);
+	const pending = useRef<(Move & { dy: number }) | null>(null);
+	const [expired, expire] = useState<Move | null>(null);
 	const viewport = useViewport();
 	const outer = useContext(ScrollerContext);
 	/** 描き直しても同じ受け持ちを使い、最新の値はここから読む。 */
 	const latest = useRef({ keys, onMove, disabled, height, outer, screen: viewport.height });
 	const responders = useRef(new Map<Key, { row: PanResponderInstance; grip: PanResponderInstance }>());
 
-	latest.current = { keys, onMove, disabled, height, outer, screen: viewport.height };
+	// 通知と同じ描画で反映する親も、後から反映する親もある。次に順番が変わるまでは待つ。
+	const before = latest.current.keys;
+	const request = pending.current;
+	const changed = request && (before.length !== keys.length ||
+		before.some((key, index) => key !== keys[index]));
+	const accepted = changed && before.length === keys.length &&
+		moveItem(before, request.from, request.to).every((key, index) => key === keys[index]);
+	// 親が次の描画で応じる場合も、先に元の位置へ戻さない。反映がなければ通常の補間で戻す。
+	const waiting = !changed && !disabled && !viewport.reducedMotion && request !== expired
+		? request : null;
+
+	publish(() => {
+		latest.current = { keys, onMove, disabled, height, outer, screen: viewport.height };
+
+		if (changed || disabled || request === expired) {
+			pending.current = null;
+		}
+	});
+
+	useEffect(() => {
+		if (!waiting) {
+			return;
+		}
+
+		const timer = clock.setTimeout(() => expire(waiting), DURATION);
+
+		return () => clock.clearTimeout(timer);
+	}, [waiting]);
 
 	// 消えた行の指の受け持ちと高さを手放す。
 	if (responders.current.size > keys.length || heights.current.size > keys.length) {
@@ -155,7 +199,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		}
 	}
 
-	const own = useRef<Scroller>({ element: null, top: 0 });
+	const own = useRef<Scroller & { limit?: number }>({ element: null, top: 0 });
 	const attach = useMemo(() => shareRef(own.current, ref), [ref]);
 	const auto = useRef<Auto | null>(null);
 
@@ -181,12 +225,12 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	};
 
 	/** 持ち上げたときに、入れ物の見える範囲と一覧の位置を調べる。 */
-	const watch = (): void => {
+	const watch = (responding: boolean): void => {
 		const { height: ownHeight, outer: around, screen } = latest.current;
 		const scroller = ownHeight === undefined ? around?.current ?? null : own.current;
 		const state: Auto = {
 			scroller, start: scroller?.top ?? 0, dy: 0, speed: 0, area: null, list: null,
-			timer: undefined,
+			timer: undefined, responding,
 		};
 
 		stop();
@@ -195,7 +239,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			state.area = { top: Math.max(y, 0), bottom: Math.min(y + size, screen) };
 		});
 
-		// 中でスクロールする一覧は、Engine が端で止める。
+		// 外でスクロールする一覧は、入れ物の中での位置も必要。
 		if (ownHeight === undefined) {
 			own.current.element?.measureInWindow((_, y, __, size) => {
 				state.list = { top: y, bottom: y + size };
@@ -204,17 +248,17 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	};
 
 	/** 行を持ち上げる。 */
-	const lift = (key: Key): void => {
+	const lift = (key: Key, responding = false): void => {
 		// 引いている間は、別の指で触れた行を持ち上げない。
 		if (!held.current && !latest.current.disabled && latest.current.keys.includes(key)) {
+			pending.current = null;
 			show({ key, dy: 0 });
-			watch();
+			watch(responding);
 		}
 	};
 
 	/** 今の並びでの、動かしている行の番号と移り先。 */
-	const place = ({ key, dy }: Drag): { from: number; to: number } => {
-		const list = latest.current.keys;
+	const place = ({ key, dy }: Drag, list = latest.current.keys): Move => {
 		const from = list.indexOf(key);
 		const sizes = list.map((item) => heights.current.get(item) ?? 44);
 
@@ -222,12 +266,21 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	};
 
 	/** 指を離したら、動いていれば知らせる。 */
-	const drop = (): void => {
+	const drop = (dy?: number): void => {
 		const now = held.current;
+		const state = auto.current;
 
 		if (now) {
-			const { from, to } = place(now);
+			// 次の描画に予約しただけのスクロールを、指を離した後に進めない。
+			if (state?.scroll && state.scroller?.top === state.scroll.from) {
+				state.scroller.element?.scrollTo({ y: state.scroll.from });
+				state.scroll = undefined;
+			}
 
+			const point = state ? { key: now.key, dy: dragged(state, dy) } : now;
+			const { from, to } = place(point);
+
+			pending.current = from !== to ? { from, to, dy: point.dy } : null;
 			show(null);
 
 			if (from !== to) {
@@ -245,7 +298,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			return;
 		}
 
-		const dy = state.dy + (state.scroller?.top ?? 0) - state.start;
+		const dy = dragged(state);
 
 		if (dy !== now.dy) {
 			show({ key: now.key, dy });
@@ -261,23 +314,36 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		}
 
 		state.timer = undefined;
-		apply();
+		state.scroll = undefined;
 
 		const { scroller, speed, area, list, start } = state;
 
 		if (!scroller?.element || !area || speed === 0) {
+			apply();
 			return;
 		}
 
 		const moved = scroller.top - start;
-		const reached = speed < 0
-			? scroller.top <= 0 || (list !== null && list.top - moved >= area.top)
-			: list !== null && list.bottom - moved <= area.bottom;
+		let delta = Math.max(-scroller.top, speed);
 
-		if (!reached) {
-			scroller.element.scrollTo({ y: Math.max(scroller.top + speed, 0) });
+		if (list) {
+			delta = speed < 0
+				? Math.min(0, Math.max(delta, list.top - moved - area.top))
+				: Math.max(0, Math.min(delta, list.bottom - moved - area.bottom));
+		} else if (speed > 0 && scroller === own.current && own.current.limit !== undefined) {
+			// 持ち上げた行のはみ出しを余白と数えない。仮想一覧自身が計算した末尾で止める。
+			delta = Math.max(0, Math.min(delta, own.current.limit - scroller.top));
+		}
+
+		if (delta !== 0) {
+			const to = scroller.top + delta;
+
+			state.scroll = { from: scroller.top, to };
+			scroller.element.scrollTo({ y: to });
 			state.timer = clock.setTimeout(tick, TICK);
 		}
+
+		apply();
 	};
 
 	/** 持ち上げた行を指に合わせて動かす。`y` は指の画面上の高さ。 */
@@ -288,6 +354,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			return;
 		}
 
+		state.responding = true;
 		state.dy = dy;
 		state.speed = state.area ? edgeSpeed(y, state.area) : 0;
 		apply();
@@ -305,7 +372,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			const shared = {
 				onPanResponderMove: (_: unknown, { dy, moveY }: { dy: number; moveY: number }) =>
 					follow(dy, moveY),
-				onPanResponderRelease: drop,
+				onPanResponderRelease: (_: unknown, { dy }: { dy: number }) => drop(dy),
 				onPanResponderTerminate: () => show(null),
 				onPanResponderTerminationRequest: () => false,
 			};
@@ -319,7 +386,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 				grip: PanResponder.create({
 					...shared,
 					onStartShouldSetPanResponder: () => !latest.current.disabled,
-					onPanResponderGrant: () => lift(key),
+					onPanResponderGrant: () => lift(key, true),
 				}),
 			};
 			responders.current.set(key, found);
@@ -337,15 +404,16 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		}
 	}, [lost]);
 
-	const moving = drag && !lost ? { ...place(drag), dy: drag.dy } : null;
+	const moving = drag && !lost ? { ...place(drag, keys), dy: drag.dy } : null;
+	const target = moving ?? waiting;
 
 	/** 動かしている間の、行のずらし方。 */
 	const shift = (index: number): number => {
-		if (!moving) {
+		if (!target) {
 			return 0;
 		}
 
-		const { from, to, dy } = moving;
+		const { from, to, dy } = target;
 
 		if (index === from) {
 			return dy;
@@ -387,6 +455,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		const to = index + by;
 
 		if (!disabled && to >= 0 && to < data.length) {
+			pending.current = null;
 			onMove(index, to);
 			reveal(index, to);
 		}
@@ -440,8 +509,9 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 
 		return jsx("view", {
 			...pan.row.panHandlers,
+			ruvoReorder: accepted && before[index] !== key ? true : undefined,
 			class: moving?.from === index ? "ruvo-reorder-row ruvo-reorder-lifted" : "ruvo-reorder-row",
-			style: moving ? { transform: `translateY(${shift(index)}px)` } : undefined,
+			style: target ? { transform: `translateY(${shift(index)}px)` } : undefined,
 			onLayout: (event: LayoutEvent) => heights.current.set(key, event.height),
 			onLongPress: (event: ClickEvent) => {
 				event.preventDefault();
@@ -449,7 +519,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			},
 			// 長押しの後、動かさずに離したとき。別の指で触れたほかの行は数えない。
 			onPointerUp: (_: PointerEvent) => {
-				if (held.current?.key === key) {
+				if (held.current?.key === key && !auto.current?.responding) {
 					drop();
 				}
 			},
@@ -474,7 +544,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	const row = (item: T, index: number): VNode => jsx(Row, {
 		source: props,
 		index,
-		offset: moving ? shift(index) : undefined,
+		offset: target ? shift(index) : undefined,
 		lifted: moving?.from === index,
 		build: () => build(item, index),
 	}, keys[index]!);
@@ -495,7 +565,9 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			keyExtractor,
 			renderItem: row,
 			ListEmptyComponent,
-			ruvoKeep: moving?.from,
+			ruvoKeep: target?.from,
+			ruvoReordered: !!accepted,
+			ruvoScrollRange: own.current,
 			onScroll: (event: ScrollEvent) => {
 				// 行の通知は `VirtualList` が止めるので、届くのはこの一覧の位置だけ。
 				own.current.top = event.top;
