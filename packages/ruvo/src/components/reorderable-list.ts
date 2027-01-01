@@ -170,10 +170,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 
 	publish(() => {
 		latest.current = { keys, onMove, disabled, height, outer, screen: viewport.height };
-
-		if (changed || disabled || request === expired) {
-			pending.current = null;
-		}
+		pending.current = waiting;
 	});
 
 	useEffect(() => {
