@@ -14,7 +14,7 @@ import { VirtualList } from "ruvo/list";
 import type { VirtualListProps } from "ruvo/list";
 import { builtinLabel } from "ruvo/locale";
 import { PanResponder } from "ruvo/pan-responder";
-import type { PanResponderInstance } from "ruvo/pan-responder";
+import type { PanResponderGestureState, PanResponderInstance } from "ruvo/pan-responder";
 import { computed } from "ruvo/reactive";
 import { runtime } from "ruvo/runtime";
 import { publish, useContext, useEffect, useMemo, useRef, useState } from "ruvo/state";
@@ -62,6 +62,8 @@ type Auto = {
 	scroller: Scroller | null;
 	/** つまみか行が指の操作を引き受けた後は、離した位置も PanResponder から受け取る。 */
 	responding: boolean;
+	/** 行の本文を長押ししたときの指の高さ。つまみでは触れた時点から操作を受け持つ。 */
+	longPressY?: number;
 	/** 持ち上げたときのスクロールの位置。 */
 	start: number;
 	/** まだ通知の届いていない scrollTo の移動元と移動先。 */
@@ -102,6 +104,11 @@ function nextStep(state: Auto, tick: (scale: number) => void): void {
 	}
 }
 
+/** 本文では最初の移動で操作を受け持つ。そのときにゼロに戻る移動量に、長押しからの分を足す。 */
+function travel(state: Auto, gesture: PanResponderGestureState): number {
+	return gesture.dy + (state.longPressY === undefined ? 0 : gesture.y0 - state.longPressY);
+}
+
 /** 通知が届く前でも、同じ描画で実行するスクロールを指の移動量に含める。 */
 function dragged(state: Auto, dy = state.dy): number {
 	const top = state.scroller?.top ?? 0;
@@ -127,18 +134,17 @@ type Handlers = { row: PanResponderInstance; grip: PanResponderInstance };
 type Actions = {
 	disabled?: boolean;
 	held: { current: Drag | null };
-	lift(key: Key, responding: boolean): void;
-	follow(dy: number, y: number): void;
-	drop(dy: number): void;
+	lift(key: Key): void;
+	follow(gesture: PanResponderGestureState): void;
+	drop(gesture: PanResponderGestureState): void;
 	show(next: Drag | null): void;
 };
 
 /** 行ごとの操作にはキーと一覧共通の参照だけを残し、行を作った時点の配列は保持しない。 */
 function respond(key: Key, actions: { current: Actions }): Handlers {
 	const shared = {
-		onPanResponderMove: (_: unknown, { dy, moveY }: { dy: number; moveY: number }) =>
-			actions.current.follow(dy, moveY),
-		onPanResponderRelease: (_: unknown, { dy }: { dy: number }) => actions.current.drop(dy),
+		onPanResponderMove: (_: unknown, gesture: PanResponderGestureState) => actions.current.follow(gesture),
+		onPanResponderRelease: (_: unknown, gesture: PanResponderGestureState) => actions.current.drop(gesture),
 		onPanResponderTerminate: () => actions.current.show(null),
 		onPanResponderTerminationRequest: () => false,
 	};
@@ -152,7 +158,7 @@ function respond(key: Key, actions: { current: Actions }): Handlers {
 		grip: PanResponder.create({
 			...shared,
 			onStartShouldSetPanResponder: () => !actions.current.disabled,
-			onPanResponderGrant: () => actions.current.lift(key, true),
+			onPanResponderGrant: () => actions.current.lift(key),
 		}),
 	};
 }
@@ -323,12 +329,12 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	};
 
 	/** 持ち上げたときに、入れ物の見える範囲と一覧の位置を調べる。 */
-	const watch = (responding: boolean): void => {
+	const watch = (longPressY?: number): void => {
 		const { height: ownHeight, outer: around, screen } = latest.current;
 		const scroller = ownHeight === undefined ? around?.current ?? null : own.current;
 		const state: Auto = {
 			scroller, start: scroller?.top ?? 0, dy: 0, speed: 0, area: null, list: null,
-			responding,
+			responding: longPressY === undefined, longPressY,
 		};
 
 		stop();
@@ -346,12 +352,12 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	};
 
 	/** 行を持ち上げる。 */
-	const lift = (key: Key, responding = false): void => {
+	const lift = (key: Key, longPressY?: number): void => {
 		// 引いている間は、別の指で触れた行を持ち上げない。
 		if (!held.current && !latest.current.disabled && latest.current.keys.includes(key)) {
 			pending.current = null;
 			show({ key, dy: 0 });
-			watch(responding);
+			watch(longPressY);
 		}
 	};
 
@@ -364,7 +370,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	};
 
 	/** 指を離したら、動いていれば知らせる。 */
-	const drop = (dy?: number): void => {
+	const drop = (gesture?: PanResponderGestureState): void => {
 		const now = held.current;
 		const state = auto.current;
 
@@ -375,6 +381,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 				state.scroll = undefined;
 			}
 
+			const dy = state && gesture ? travel(state, gesture) : undefined;
 			const point = state ? { key: now.key, dy: dragged(state, dy) } : now;
 			const { from, to } = place(point);
 
@@ -459,8 +466,8 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		apply();
 	};
 
-	/** 持ち上げた行を指に合わせて動かす。`y` は指の画面上の高さ。 */
-	const follow = (dy: number, y: number): void => {
+	/** 持ち上げた行を指に合わせて動かす。端までの距離は画面上の指の位置から求める。 */
+	const follow = (gesture: PanResponderGestureState): void => {
 		const state = auto.current;
 
 		if (!held.current || !state) {
@@ -468,8 +475,8 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		}
 
 		state.responding = true;
-		state.dy = dy;
-		state.speed = state.area ? edgeSpeed(y, state.area) : 0;
+		state.dy = travel(state, gesture);
+		state.speed = state.area ? edgeSpeed(gesture.moveY, state.area) : 0;
 		apply();
 
 		if (state.speed !== 0 && !state.cancel) {
@@ -608,7 +615,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			onLayout: (event: LayoutEvent) => heights.current.set(key, event.height),
 			onLongPress: (event: ClickEvent) => {
 				event.preventDefault();
-				lift(key);
+				lift(key, event.y);
 			},
 			// 長押しの後、動かさずに離したとき。別の指で触れたほかの行は数えない。
 			onPointerUp: (_: PointerEvent) => {

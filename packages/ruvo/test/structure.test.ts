@@ -554,6 +554,22 @@ test("ReorderableList は離した位置と各行の高さで決め、並びが�
 	assert.ok(rows.every((row) => row.props.ruvoReorder === undefined));
 });
 
+test("ReorderableList は長押しした位置を基準に、初回の移動と離した位置を数える", async () => {
+	const { moves, send } = await reorderable(["a", "b", "c", "d"]);
+	const row = all("ruvo-reorder-row")[1]!.id;
+
+	send(row, "down", 60);
+	host.emit(row, "longpress", { x: 0, y: 62 });
+	send(row, "move", 99);
+	await drawn();
+	const lifted = all("ruvo-reorder-lifted")[0]!;
+
+	assert.equal(lifted.id, row);
+	assert.equal(lifted.props.style, "transform: translateY(37px)");
+	send(row, "up", 127);
+	assert.deepEqual(moves, [[1, 3]]);
+});
+
 test("ReorderableList は親が後で並べ替えても先に元へ戻さない", async (context) => {
 	const { moves, draw, send } = await reorderable(["a", "b", "c"]);
 	const grip = all("ruvo-reorder-grip")[2]!.id;

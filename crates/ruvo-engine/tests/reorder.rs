@@ -134,6 +134,29 @@ fn drop_keeps_row_positions() {
 	}
 }
 
+/// 行の本文から長押ししたときも、最初の移動だけで行を入れ替えて離せる。
+#[test]
+fn long_press_counts_the_first_move_in_both_directions() {
+	for (from, to) in [(1, 3), (3, 1)] {
+		let mut app = list(ruvo_js_quickjs::QuickJsEngine::new().unwrap(), "");
+		let before = grips(&app);
+		let start = before[from].y + 20.0;
+		let end = before[to].y + 20.0;
+
+		app.pointer(PointerKind::Touch, PointerPhase::Down, 40.0, start);
+		app.advance(800.0);
+		app.pointer(PointerKind::Touch, PointerPhase::Move, 40.0, end);
+		app.advance(16.0);
+		assert!((grips(&app)[from].y + 20.0 - end).abs() < 0.1);
+		app.pointer(PointerKind::Touch, PointerPhase::Up, 40.0, end);
+		app.advance(0.0);
+		assert!((grips(&app)[from].y + 20.0 - end).abs() < 0.1);
+		app.advance(200.0);
+		assert_eq!(grips(&app)[from].y, before[to].y);
+		assert!(app.errors().is_empty(), "{:?}", app.errors());
+	}
+}
+
 /// 動きを減らす設定のときも、キャンセルで元に戻せて、次の移動をすぐに確定できる。
 #[test]
 fn reduced_motion_respects_cancel_and_skips_settling() {
