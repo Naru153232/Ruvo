@@ -335,6 +335,9 @@ test("ReorderableList は描画に合わせて進み、離した後の予約を�
 		assert.deepEqual(targets(), []);
 		paint(16);
 		host.emit(scroller, "scroll", { left: 0, top: 10 });
+		paint(16);
+		paint(16);
+		assert.deepEqual(targets(), [10]);
 		paint(24);
 		host.emit(scroller, "scroll", { left: 0, top: 15 });
 		assert.deepEqual(targets(), [10, 15]);

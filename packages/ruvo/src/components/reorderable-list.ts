@@ -85,8 +85,14 @@ function nextStep(state: Auto, tick: (scale: number) => void): void {
 			// 高リフレッシュレートでも、1秒に進む距離は増やさない。
 			const elapsed = state.last === undefined ? TICK : time - state.last;
 
+			// 同じ時刻に入力処理などで描き直しても、スクロールは一度だけ進める。
+			if (elapsed <= 0) {
+				nextStep(state, tick);
+				return;
+			}
+
 			state.last = time;
-			tick(elapsed > 0 ? Math.min(1, elapsed / TICK) : 1);
+			tick(Math.min(1, elapsed / TICK));
 		});
 	} else {
 		const timer = clock.setTimeout(() => tick(1), TICK);
