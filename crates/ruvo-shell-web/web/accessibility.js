@@ -38,55 +38,55 @@ import { createEditor } from "./text-input.js";
 const UNKNOWN_RANGE = { min: 0, max: 2, now: 1 };
 
 /**
- * 状態を表す aria 属性を求める。
+ * 状態ごとの配列を作らず、その場で差分だけ反映する。
  *
+ * @param {HTMLElement} element 対象の要素
  * @param {Item} item 読み上げ要素
- * @returns {Record<string, string | number | boolean | null | undefined>} 値のない属性は外す
+ * @param {boolean} fresh 作ったばかりで古い属性を外す必要がないか
  */
-function describeStates(item) {
+function updateStates(element, item, fresh) {
+	/**
+	 * 同じ値は書き直さず、読み上げの繰り返しを防ぐ。
+	 * @param {string} name 属性名
+	 * @param {string | number | boolean | null | undefined} value 値がなければ外す
+	 */
+	function apply(name, value) {
+		if (value === undefined || value === null || value === "") {
+			if (!fresh) {
+				element.removeAttribute(name);
+			}
+			return;
+		}
+
+		const text = String(value);
+
+		if (fresh || element.getAttribute(name) !== text) {
+			element.setAttribute(name, text);
+		}
+	}
+
 	const isSelectable = item.role === "tab" || item.role === "treeitem";
 	const isToggle = item.role === "button";
 	// スライダーは、標準の部品の min、max、value が同じ情報を伝える。
 	const range = item.role === "slider" ? undefined : item.range;
 	const hasRange = item.role === "slider" || item.range !== undefined;
 
-	return {
-		"aria-pressed": isToggle ? item.checked : null,
-		"aria-checked": isToggle ? null : item.checked,
-		"aria-selected": isSelectable ? item.selected : null,
-		// aria-selected を使えない役割では、今の項目として伝える。
-		"aria-current": !isSelectable && item.selected ? true : null,
-		"aria-expanded": item.expanded,
-		"aria-level": item.level,
-		"aria-valuemin": range?.min,
-		"aria-valuemax": range?.max,
-		"aria-valuenow": range?.now,
-		"aria-valuetext": hasRange ? item.value : null,
-		"aria-description": item.description,
-		"aria-live": item.live,
-		"aria-busy": item.busy,
-		"data-testid": item.identifier,
-		lang: item.language,
-	};
-}
-
-/**
- * 状態の属性をそろえる。同じ値は書き直さず、読み上げの繰り返しを防ぐ。
- *
- * @param {HTMLElement} element 対象の要素
- * @param {Item} item 読み上げ要素
- */
-function updateStates(element, item) {
-	for (const [name, value] of Object.entries(describeStates(item))) {
-		if (value === null || value === undefined || value === "") {
-			element.removeAttribute(name);
-			continue;
-		}
-
-		if (element.getAttribute(name) !== String(value)) {
-			element.setAttribute(name, String(value));
-		}
-	}
+	apply("aria-pressed", isToggle ? item.checked : null);
+	apply("aria-checked", isToggle ? null : item.checked);
+	apply("aria-selected", isSelectable ? item.selected : null);
+	// aria-selected を使えない役割では、今の項目として伝える。
+	apply("aria-current", !isSelectable && item.selected ? true : null);
+	apply("aria-expanded", item.expanded);
+	apply("aria-level", item.level);
+	apply("aria-valuemin", range?.min);
+	apply("aria-valuemax", range?.max);
+	apply("aria-valuenow", range?.now);
+	apply("aria-valuetext", hasRange ? item.value : null);
+	apply("aria-description", item.description);
+	apply("aria-live", item.live);
+	apply("aria-busy", item.busy);
+	apply("data-testid", item.identifier);
+	apply("lang", item.language);
 }
 
 /**
@@ -365,8 +365,11 @@ export class Accessibility {
 				continue;
 			}
 
-			const key = item.role + "-" + item.id;
-			const element = this.elements.get(key) ?? this.create(item);
+			// 同じ番号の文字に押下処理を付け外ししたら、タグと通知先も切り替える。
+			const button = item.pressable && item.role !== "slider" && item.role !== "textbox";
+			const key = item.role + (button ? "+" : "-") + item.id;
+			const previous = this.elements.get(key);
+			const element = previous ?? this.create(item);
 
 			next.set(key, element);
 			const [x, y, width, height] = item.bounds;
@@ -377,7 +380,7 @@ export class Accessibility {
 			element.style.height = Math.max(0, height) + "px";
 
 			// 変化を読み上げる指定は、文字を変える前に付ける。
-			updateStates(element, item);
+			updateStates(element, item, !previous);
 
 			if (item.role !== "slider"
 				&& (item.pressable || item.role === "text" || item.role === "heading" || item.role === "listitem")) {

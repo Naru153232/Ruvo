@@ -322,3 +322,34 @@ test("長い読み上げ一覧の位置だけを変え、固定部分と要素�
 	assert.equal(access.shift(0, 104, 104, 0), true);
 	assert.equal(access.root.style.transform, "");
 });
+
+test("同じ行に押下処理を付け外ししても、操作と読み上げの状態が古い要素に残らない", (t) => {
+	const { access, actions } = setup(t);
+	const text = { ...field("9", "項目9"), role: "text", value: null, pressable: false };
+
+	access.render([text]);
+	const first = access.root.children[0];
+
+	assert.ok(!(first instanceof Button));
+	access.render([{ ...text, pressable: true, live: "polite", selected: true, language: "ja" }]);
+	const button = access.root.children[0];
+
+	assert.ok(button instanceof Button);
+	assert.equal(button.getAttribute("aria-live"), "polite");
+	assert.equal(button.getAttribute("aria-current"), "true");
+	assert.equal(button.getAttribute("lang"), "ja");
+	assert.equal(first.isConnected, false);
+	button.dispatchEvent(new Event("click"));
+	access.render([{ ...text, pressable: true }]);
+	assert.equal(access.root.children[0], button);
+	assert.equal(button.getAttribute("aria-live"), null);
+	assert.equal(button.getAttribute("aria-current"), null);
+	assert.equal(button.getAttribute("lang"), null);
+
+	access.render([text]);
+	assert.equal(access.root.children.length, 1);
+	assert.ok(!(access.root.children[0] instanceof Button));
+	button.dispatchEvent(new Event("click"));
+	access.root.children[0].dispatchEvent(new Event("click"));
+	assert.deepEqual(actions, [[9, 0]]);
+});
