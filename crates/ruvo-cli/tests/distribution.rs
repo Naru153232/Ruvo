@@ -10,31 +10,35 @@ use std::process::{Command, Output};
 
 /// Web の配布先に置かれるファイル。増減するときは混入がないかを確認して更新する。
 const FILES: &[&str] = &[
-	"accessibility.js",
 	"application.js",
-	"canvas-filters.js",
-	"canvas-renderer.js",
-	"device.js",
 	"diagnostics.js",
-	"elements.js",
 	"engine.js",
 	"entry-path.js",
 	"features.js",
-	"fonts.js",
 	"host.css",
-	"images.js",
 	"index.html",
+	"main.js",
+	"resources.json",
+	"ruvo-shell-web.wasm",
+	"surface.js",
+];
+
+/// 圧縮しない場合だけ、描画と入力の部品が個別に残る。
+const SEPARATE: &[&str] = &[
+	"accessibility.js",
+	"canvas-filters.js",
+	"canvas-renderer.js",
+	"device.js",
+	"elements.js",
+	"fonts.js",
+	"images.js",
 	"keyboard-input.js",
 	"lifecycle.js",
-	"main.js",
 	"native-scroll.js",
 	"pointer-input.js",
 	"projector.js",
-	"resources.json",
-	"ruvo-shell-web.wasm",
 	"script-host.js",
 	"selection-handles.js",
-	"surface.js",
 	"text-input.js",
 	"viewport.js",
 	"wasm-host.js",
@@ -210,13 +214,15 @@ fn assert_absent(files: &BTreeMap<String, Vec<u8>>, texts: &[String]) {
 /// wasm のビルドを省く標準検査でも、配布一覧の重複は見つける。
 #[test]
 fn distribution_files_are_unique() {
-	assert_eq!(FILES.iter().collect::<BTreeSet<_>>().len(), FILES.len());
+	let all: BTreeSet<_> = FILES.iter().chain(SEPARATE).collect();
+
+	assert_eq!(all.len(), FILES.len() + SEPARATE.len());
 }
 
 /// 開発接続、ホットリロード、トークン、アプリとソースの場所、ソースマップがないことを確かめる。
-fn assert_clean(sandbox: &Sandbox) {
+fn assert_clean(sandbox: &Sandbox, separate: &[&str]) {
 	let files = sandbox.package();
-	let expected: BTreeSet<_> = FILES.iter().copied().collect();
+	let expected: BTreeSet<_> = FILES.iter().chain(separate).copied().collect();
 	let actual: BTreeSet<_> = files.keys().map(String::as_str).collect();
 
 	assert_eq!(actual, expected);
@@ -266,7 +272,7 @@ fn web_package_has_no_development_data() {
 
 	success(&sandbox.build());
 
-	assert_clean(&sandbox);
+	assert_clean(&sandbox, &[]);
 
 	// ホストの JS と CSS のコメントは、動作に要らないので配らない。
 	for (name, bytes) in sandbox.package() {
@@ -293,7 +299,7 @@ fn symbols_are_kept_apart_from_the_package() {
 		sandbox.package() == plain,
 		"対応表の有無で配布物が変わりました"
 	);
-	assert_clean(&sandbox);
+	assert_clean(&sandbox, &[]);
 
 	let map = fs::read_to_string(app.join("dist/web-symbols/application.js.map")).unwrap();
 	let build = fs::read_to_string(app.join("dist/web-symbols/build.json")).unwrap();
@@ -324,7 +330,7 @@ fn unminified_web_package_has_no_development_data() {
 	);
 	success(&sandbox.build());
 
-	assert_clean(&sandbox);
+	assert_clean(&sandbox, SEPARATE);
 }
 
 /// 依存クレートやツールチェーンの場所から、ビルドした人のホームディレクトリが分からない。
