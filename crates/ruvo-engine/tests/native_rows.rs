@@ -189,3 +189,28 @@ fn only_row_paint_can_reuse_the_page() {
 	app.engine.frame();
 	assert_eq!(app.engine.semantics()[0].label, "見出し変更");
 }
+
+/// 一覧の外の変形と、一覧の末尾の変形では、届く範囲が異なる。
+#[test]
+fn transformed_descendants_extend_the_scroll_range_only_while_transformed() {
+	let mut app = list(
+		r#"
+		let index = 0;
+		const changes = [
+			[["prop", 2, "style", "transform: translateX(4px)"]],
+			[["prop", 208, "style", "transform: translateY(80px)"]],
+			[["prop", 208, "style", null]]
+		];
+		"#,
+		"if (index < changes.length) v.commit(changes[index++]);",
+	);
+	let initial = app.engine.native_page().unwrap().height;
+
+	for (top, offset) in [(1.0, 0.0), (2.0, 80.0), (3.0, 0.0)] {
+		app.engine.native_scroll_to(top);
+		app.engine.frame();
+		let height = app.engine.native_page().unwrap().height;
+
+		assert_eq!(height, initial + offset);
+	}
+}
