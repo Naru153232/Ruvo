@@ -160,7 +160,7 @@ impl Search<'_> {
 		let inner = events != PointerEvents::BoxOnly;
 		let layers = match inner && self.stacking.is_context(id) {
 			true => self.stacking.layers(id),
-			false => Vec::new(),
+			false => Default::default(),
 		};
 		let (behind, front) = layers.split_at(layers.partition_point(|layer| layer.z < 0));
 		let find =

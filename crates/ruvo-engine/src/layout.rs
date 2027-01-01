@@ -185,6 +185,7 @@ fn outer_size(
 /// 画面全体を配置する。
 pub fn layout(tree: &mut Tree, text: &mut dyn TextSystem, viewport: &Viewport) {
 	tree.rows.clear();
+	tree.layer_order.clear();
 	tree.needs_layout = false;
 	let Some(root) = tree.root else {
 		return;

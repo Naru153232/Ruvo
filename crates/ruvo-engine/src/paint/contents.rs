@@ -16,7 +16,7 @@ impl Painter<'_> {
 		let style = &node.style;
 		let layers = match self.stacking.is_context(id) {
 			true => self.stacking.layers(id),
-			false => Vec::new(),
+			false => Default::default(),
 		};
 		let (behind, front) = layers.split_at(layers.partition_point(|layer| layer.z < 0));
 		let mut steps = Vec::new();

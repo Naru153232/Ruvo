@@ -207,6 +207,8 @@ pub struct Tree {
 	pub surfaces: BTreeSet<NodeId>,
 	/// 配置を終え、上から順に並ぶことを確かめた一覧。
 	pub rows: BTreeMap<NodeId, crate::paint::rows::Rows>,
+	/// 画面と主な一覧の重ね合わせの順序。
+	pub layer_order: crate::paint::stacking::LayerOrder,
 	/// `float` の要素が、一度でもあったか。なければ、回り込みを調べない。
 	pub uses_floats: bool,
 	/// `position: sticky` の要素と、ずらした位置を戻していない要素。
@@ -402,6 +404,7 @@ impl ElementData {
 impl Tree {
 	/// メモリ警告のときだけ、利用率が低い表の余白と使い終えた作業領域を手放す。
 	pub fn release_spare_memory(&mut self) {
+		self.layer_order.clear();
 		// 再確保時は一時的に新旧の表が要る。小さな表や使用中の大きな表はそのまま残す。
 		if self.nodes.capacity() > 256 && self.nodes.len() <= self.nodes.capacity() / 4 {
 			self.nodes.shrink_to_fit();
@@ -667,6 +670,10 @@ impl Tree {
 			true => element.props.remove(name),
 			false => element.props.insert(name, value.clone()),
 		};
+
+		if matches!(name, "data-control" | "data-glass-container") {
+			self.layer_order.clear();
+		}
 
 		if matches!(name, "data-glass" | "data-control") {
 			if element.has_surface() {

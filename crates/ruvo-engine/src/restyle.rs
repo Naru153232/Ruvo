@@ -494,6 +494,8 @@ impl Restyler<'_> {
 		let node = self.tree.nodes.get_mut(&id).expect("呼び出し元で確認済み");
 		let old = std::mem::replace(&mut node.style, shown.clone());
 
+		self.tree.layer_order.clear();
+
 		// 色や不透明度だけの変化では、配置済みのスクロール範囲は変わらない。
 		self.tree.needs_overflow |= crate::overflow::changes(&old, &shown);
 
