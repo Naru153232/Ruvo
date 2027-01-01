@@ -7,6 +7,7 @@ use crate::css::style::{Display, Overflow};
 use crate::paint::boxes::{clip_shape, outer_shape};
 use crate::paint::clip_path::Outline;
 use crate::paint::depth::{self, Plane};
+use crate::paint::rows::Window;
 use crate::paint::stacking::{Layer, Stacking, is_fixed_to_screen};
 use crate::paint::{fixed_origin, stretch};
 use crate::pseudo;
@@ -185,7 +186,8 @@ impl Search<'_> {
 	/// 普通の並びの子と、自分の文字から探す。
 	fn content(&self, id: NodeId, node: &Node, point: Point) -> Option<Hit> {
 		let inner = enter(node, point)?;
-		let child = (self.stacking.in_flow(id).into_iter().rev()).find_map(|child| {
+		let children = self.stacking.in_flow(id, Window::Hit(inner.y));
+		let child = children.iter().rev().find_map(|&child| {
 			let at = self.tree.nodes[&child].layout.rect;
 
 			self.node(child, shift(inner, at.x, at.y))

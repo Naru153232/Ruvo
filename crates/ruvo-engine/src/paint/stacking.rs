@@ -4,11 +4,13 @@
 //! 子孫は、間にある普通の要素を飛び越えて、最も近い範囲の段になる。
 //! 描画と当たり判定は同じ順番を使う。
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use ruvo_platform::NodeId;
 
 use super::depth::{is_plane, joins_space};
+use super::rows::Window;
 use crate::containing::ancestors;
 use crate::css::style::{Display, Position, Style};
 use crate::tree::{Node, Tree};
@@ -106,6 +108,13 @@ pub fn is_fixed_to_screen(tree: &Tree, id: NodeId) -> bool {
 				.path(id)
 				.skip(1)
 				.any(|id| tree.nodes[&id].style.paint.holds_fixed()))
+}
+
+/// 普通の並びとは別に描く要素かを返す。配置後に一覧を調べるときにも同じ条件を使う。
+pub(super) fn forms_layer(tree: &Tree, node: &Node) -> bool {
+	node.style.layout.position != Position::Static
+		|| is_context(tree, node)
+		|| is_floating(tree, node)
 }
 
 /// 表示する子の要素を、`order` を反映した順に返す。
@@ -284,20 +293,22 @@ impl<'a> Stacking<'a> {
 	}
 
 	/// 範囲の中の普通の並びで描く子を返す。
-	pub fn in_flow(&self, id: NodeId) -> Vec<NodeId> {
+	pub fn in_flow(&self, id: NodeId, window: Window) -> Cow<'a, [NodeId]> {
+		if let Some(rows) = self.tree.simple_rows(id) {
+			let children = &self.tree.nodes[&id].children;
+
+			return Cow::Borrowed(rows.candidates(self.tree, children, window));
+		}
+
 		let mut children = children(self.tree, id);
 
 		children.retain(|child| !self.is_layer(*child));
-		children
+		Cow::Owned(children)
 	}
 
 	/// 普通の並びとは別に描く要素かを返す。
 	pub fn is_layer(&self, id: NodeId) -> bool {
-		let node = &self.tree.nodes[&id];
-
-		node.style.layout.position != Position::Static
-			|| is_context(self.tree, node)
-			|| is_floating(self.tree, node)
+		forms_layer(self.tree, &self.tree.nodes[&id])
 	}
 
 	/// 重ね合わせの範囲を作る要素かを返す。
@@ -327,6 +338,10 @@ impl<'a> Stacking<'a> {
 
 	/// `id` の子孫から、段になる要素を集める。
 	fn collect(&self, id: NodeId, layers: &mut Vec<Layer>) {
+		if self.tree.simple_rows(id).is_some() {
+			return;
+		}
+
 		for child in children(self.tree, id) {
 			let node = &self.tree.nodes[&child];
 			let is_fixed = is_fixed_to_screen(self.tree, child);

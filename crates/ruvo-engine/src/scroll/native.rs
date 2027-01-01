@@ -64,7 +64,7 @@ pub struct NativePage {
 	pub background: Color,
 }
 
-/// 要素と、その子孫を返す。`display: none` の中は含めない。
+/// スクロールや固定表示の候補を探す。非表示の中と、固定も内側のスクロールもない行は除く。
 fn subtree(tree: &Tree, id: NodeId) -> impl Iterator<Item = NodeId> + '_ {
 	let mut stack = vec![id];
 
@@ -78,7 +78,9 @@ fn subtree(tree: &Tree, id: NodeId) -> impl Iterator<Item = NodeId> + '_ {
 				continue;
 			}
 
-			stack.extend(node.children.iter().copied());
+			if tree.simple_rows(id).is_none() {
+				stack.extend(node.children.iter().copied());
+			}
 			return Some(id);
 		}
 

@@ -54,6 +54,7 @@ pub fn update(tree: &mut Tree) -> bool {
 
 		changed |= layout.extent != extent;
 		layout.extent = extent;
+		tree.index_rows(id);
 	}
 
 	changed

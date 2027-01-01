@@ -2,6 +2,7 @@
 
 use ruvo_platform::{NodeId, Point, Rect};
 
+use super::rows::Window;
 use super::stacking::Layer;
 use super::{Frame, Painter, Step, fixed_origin, visible};
 use crate::css::style::Display;
@@ -95,7 +96,13 @@ impl Painter<'_> {
 			}
 		}
 
-		for child in self.stacking.in_flow(id) {
+		let bounds = clip.or((self.displaced == 0).then_some(self.bounds));
+
+		for &child in self
+			.stacking
+			.in_flow(id, Window::Paint(origin.y, bounds))
+			.iter()
+		{
 			self.child(child, origin, clip);
 		}
 	}

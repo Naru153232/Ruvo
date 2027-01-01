@@ -492,6 +492,11 @@ impl Restyler<'_> {
 		let node = self.tree.nodes.get_mut(&id).expect("呼び出し元で確認済み");
 		let old = std::mem::replace(&mut node.style, shown.clone());
 
+		// 配置を変えない影や重なり順も、行からはみ出す範囲を変えうる。
+		if let Some(parent) = node.parent {
+			self.tree.rows.remove(&parent);
+		}
+
 		if old.paint.backgrounds != shown.paint.backgrounds || old.paint.mask != shown.paint.mask {
 			let mut urls = old
 				.paint

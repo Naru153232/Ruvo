@@ -18,6 +18,7 @@ mod mask;
 mod native;
 mod overlay;
 mod plane;
+pub(crate) mod rows;
 pub(crate) mod stacking;
 mod subtree;
 mod text;

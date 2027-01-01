@@ -203,6 +203,8 @@ pub struct Tree {
 	pub out_of_flow: BTreeSet<NodeId>,
 	/// OS の表示を重ねる候補。表示中か、どのスクロールの中かは使うときに調べる。
 	pub surfaces: BTreeSet<NodeId>,
+	/// 配置を終え、上から順に並ぶことを確かめた一覧。
+	pub rows: BTreeMap<NodeId, crate::paint::rows::Rows>,
 	/// `float` の要素が、一度でもあったか。なければ、回り込みを調べない。
 	pub uses_floats: bool,
 	/// `position: sticky` の要素と、ずらした位置を戻していない要素。
@@ -514,6 +516,13 @@ impl Tree {
 
 	/// 属性を変える。`null` は削除する。
 	pub fn set_prop(&mut self, id: NodeId, name: &str, value: &Value) {
+		// 重ねる種類やタップ範囲は、スタイルの再計算を待たずに変わる。
+		if !self.rows.is_empty()
+			&& let Some(parent) = self.get(id).and_then(|node| node.parent)
+		{
+			self.rows.remove(&parent);
+		}
+
 		if name == "defaultValue" {
 			self.set_default_value(id, value);
 		}
