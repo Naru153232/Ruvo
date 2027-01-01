@@ -424,7 +424,7 @@ impl StyleSet {
 			}
 		}
 
-		groups.sort_unstable();
+		crate::sort::unstable_by(&mut groups, Ord::cmp);
 		groups.dedup();
 		let mut origins = Origins::default();
 
@@ -551,7 +551,7 @@ impl StyleSet {
 		}
 
 		// 同じ優先度の宣言は書いた順を保つ。
-		found.sort_by_key(|((priority, _), _)| *priority);
+		crate::sort::by_key(&mut found, |((priority, _), _)| *priority);
 		found
 			.into_iter()
 			.map(|((_, group), declaration)| Found { declaration, group })
@@ -597,7 +597,7 @@ fn order_layers(sheets: &[Source]) -> Layers {
 		}
 	}
 
-	layers.sort_unstable();
+	crate::sort::unstable_by(&mut layers, Ord::cmp);
 	(layers.into_iter().enumerate())
 		.map(|(index, (_, key))| (key, index + 1))
 		.collect()

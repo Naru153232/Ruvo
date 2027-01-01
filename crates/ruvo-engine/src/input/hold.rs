@@ -113,7 +113,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			.map(|press| press.last)
 			.collect();
 
-		last.sort_unstable_by_key(|event| event.id);
+		crate::sort::unstable_by(&mut last, |a, b| a.id.cmp(&b.id));
 
 		for event in last {
 			self.pointer_cancel(event);
