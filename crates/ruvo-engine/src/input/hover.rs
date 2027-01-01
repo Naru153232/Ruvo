@@ -159,18 +159,23 @@ impl Tree {
 			!self.has_containers && states.iter().all(|state| !outer.states.contains(state))
 		});
 
-		for mut branch in [before, after] {
-			// 共通部分を外してから絞る。対象の子へマウスが入った場合も、対象自身は残る。
-			if states == [State::Hover]
-				&& let Some(outer) = &self.outer
-			{
+		// 共通部分を外してから絞る。対象の子を押した場合も、対象自身は残る。
+		let targets = self.outer.as_ref().and_then(|outer| match states {
+			[State::Hover] => Some(&outer.hover),
+			[State::Active] => Some(&outer.active),
+			_ => None,
+		});
+		if let Some(targets) = targets {
+			for branch in [&mut before, &mut after] {
 				branch.retain(|id| {
 					self.get(*id)
 						.and_then(|node| node.element())
-						.is_some_and(|element| outer.hover.includes(&element.tag, &element.classes))
+						.is_some_and(|element| targets.includes(&element.tag, &element.classes))
 				});
 			}
+		}
 
+		for branch in [before, after] {
 			if local {
 				// 継承する値が変われば Restyler が子へ伝える。
 				self.restyle
@@ -269,6 +274,38 @@ mod tests {
 			tree.restyle.clear();
 			tree.mark_changed_state(old, new, &[State::Focus, State::FocusWithin]);
 			assert_eq!(tree.restyle, [(1, Reach::Subtree)]);
+		}
+	}
+
+	/// 押す場所に合わせて候補を絞り、祖先へのクラス追加や削除もその場で反映する。
+	#[test]
+	fn filters_only_the_pressed_path_by_active_rules() {
+		let mut styles = StyleSet::default();
+		let warnings = styles.replace(vec![ruvo_protocol::Style {
+			id: "app.css".into(),
+			css: ".tab:active + .note, text:active, view:hover { color: red }".into(),
+		}]);
+		let mut tree = Tree::default();
+
+		assert!(warnings.is_empty(), "{warnings:?}");
+		tree.create(1, "view");
+		tree.set_root(1);
+		tree.create(2, "view");
+		tree.insert(1, 2, None);
+		tree.create(3, "button");
+		tree.insert(2, 3, None);
+		tree.outer = Some(styles.outer_names());
+		tree.depends_on_siblings = styles.depends_on_siblings;
+
+		for class in ["", "tab", "other"] {
+			tree.set_prop(2, "class", &class.into());
+			tree.restyle.clear();
+			tree.mark_changed_state(None, Some(3), &[State::Active]);
+			if class == "tab" {
+				assert_eq!(tree.restyle, [(1, Reach::Subtree)]);
+			} else {
+				assert!(tree.restyle.is_empty());
+			}
 		}
 	}
 }

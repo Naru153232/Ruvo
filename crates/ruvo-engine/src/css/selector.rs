@@ -75,6 +75,8 @@ pub struct OuterNames {
 	pub states: HashSet<State>,
 	/// マウスが要素や子孫に出入りしたとき、照合結果が変わりうる要素。
 	pub hover: Targets,
+	/// 要素や子孫を押したときと離したとき、照合結果が変わりうる要素。
+	pub active: Targets,
 }
 
 /// 同じ複合セレクターに書かれた必須条件を1つだけ覚える。
@@ -86,7 +88,7 @@ pub struct Targets {
 }
 
 impl Targets {
-	/// 条件を絞れない `:hover` が1つでもあれば、すべてを対象にする。
+	/// 条件を絞れないセレクターが1つでもあれば、その状態ではすべてを対象にする。
 	fn add(&mut self, compound: &Compound) {
 		if self.all {
 			return;
@@ -623,8 +625,10 @@ impl Selector {
 			for simple in compound {
 				match simple {
 					Simple::State(state) => {
-						if *state == State::Hover {
-							found.hover.add(compound);
+						match state {
+							State::Hover => found.hover.add(compound),
+							State::Active => found.active.add(compound),
+							_ => {}
 						}
 
 						if outer {
