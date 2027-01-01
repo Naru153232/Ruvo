@@ -115,8 +115,8 @@ impl Targets {
 	}
 
 	/// どれかの条件に合う可能性があるかを返す。
-	pub fn includes(&self, tag: &str, classes: &[Rc<str>]) -> bool {
-		self.all || self.tags.contains(tag) || classes.iter().any(|c| self.classes.contains(c))
+	pub fn includes(&self, tag: &str, classes: &[Box<str>]) -> bool {
+		self.all || self.tags.contains(tag) || classes.iter().any(|c| self.classes.contains(&**c))
 	}
 }
 
