@@ -4,11 +4,10 @@ mod common;
 
 use common::App;
 use ruvo_compiler::Compiler;
-use ruvo_platform::{Event, JsEngine, PointerKind, PointerPhase, Rect, Viewport};
+use ruvo_platform::{Event, JsEngine, PointerKind, PointerPhase, Rect, Viewport, WheelEvent};
 
 /// 中央に背の高い行を挟み、並べ替え先と指を離す位置に少し差を付ける。
 fn list(js: impl JsEngine, css: &str) -> App<impl JsEngine> {
-	let root = tempfile::tempdir().unwrap();
 	let source = r#"
 		import { ReorderableList, View, moveItem, state } from "ruvo";
 		import "./App.css";
@@ -25,6 +24,14 @@ fn list(js: impl JsEngine, css: &str) -> App<impl JsEngine> {
 			/>;
 		}
 	"#;
+
+	fixture(js, source, css)
+}
+
+/// SDK とスタイルを組み込み、最初の配置まで進める。
+fn fixture(js: impl JsEngine, source: &str, css: &str) -> App<impl JsEngine> {
+	let root = tempfile::tempdir().unwrap();
+
 	std::fs::write(root.path().join("App.tsx"), source).unwrap();
 	std::fs::write(root.path().join("App.css"), css).unwrap();
 	let mut compiler = Compiler::new(root.path(), "App.tsx");
@@ -37,19 +44,21 @@ fn list(js: impl JsEngine, css: &str) -> App<impl JsEngine> {
 	app
 }
 
-/// 読み上げ用のつまみから、配列の順序にかかわらず同じ行の変形後の位置を得る。
+/// 読み上げ用のつまみから、配列の順序にかかわらず指定した行の変形後の位置を得る。
+fn grip(app: &App<impl JsEngine>, name: &str) -> Rect {
+	let suffix = format!("grip-{name}");
+
+	app.engine
+		.semantics()
+		.iter()
+		.find(|node| node.label.ends_with(&suffix))
+		.unwrap()
+		.bounds
+}
+
+/// 5 行すべての位置をまとめて返す。
 fn grips(app: &App<impl JsEngine>) -> [Rect; 5] {
-	let nodes = app.engine.semantics();
-
-	["A", "B", "C", "D", "E"].map(|name| {
-		let suffix = format!("grip-{name}");
-
-		nodes
-			.iter()
-			.find(|node| node.label.ends_with(&suffix))
-			.unwrap()
-			.bounds
-	})
+	["A", "B", "C", "D", "E"].map(|name| grip(app, name))
 }
 
 /// 並びが変わっても離した直後の絵は動かず、各行が残りの距離だけを移動する。
@@ -187,6 +196,101 @@ fn custom_separation_and_transition() {
 	assert!((half[1].y - goal + 6.0).abs() < 0.1, "{half:?}");
 	app.advance(200.0);
 	assert_eq!(grips(&app)[1].y, goal);
+	assert!(app.errors().is_empty(), "{:?}", app.errors());
+}
+
+/// 横移動を優先するアプリの指定が、縦の並べ替えを確定した瞬間だけ外れない。
+#[test]
+fn drop_preserves_horizontal_translation() {
+	let mut app = list(
+		ruvo_js_quickjs::QuickJsEngine::new().unwrap(),
+		".ruvo-reorder-row { transform: translateX(-12px) !important }",
+	);
+	let before = grips(&app);
+	let x = before[1].x + 20.0;
+	let y = before[1].y + 20.0;
+	let goal = before[3].y;
+
+	app.pointer(PointerKind::Mouse, PointerPhase::Down, x, y);
+	app.pointer(PointerKind::Mouse, PointerPhase::Move, x, goal + 10.0);
+	app.advance(16.0);
+
+	let last = grips(&app).map(|rect| rect.x);
+
+	assert_eq!(last, before.map(|rect| rect.x));
+	app.pointer(PointerKind::Mouse, PointerPhase::Up, x, goal + 10.0);
+
+	for elapsed in [0.0, 75.0, 90.0] {
+		app.advance(elapsed);
+		assert_eq!(grips(&app).map(|rect| rect.x), last);
+	}
+
+	assert_eq!(grips(&app)[1].y, goal);
+	assert!(app.errors().is_empty(), "{:?}", app.errors());
+}
+
+/// 並べ替え後に親が描き直さなくても、上の行の最初の高さ変更から表示位置を保つ。
+#[test]
+fn first_resize_after_drop_keeps_the_scroll_anchor() {
+	let source = r#"
+		import { ReorderableList, View, moveItem, state } from "ruvo";
+		import "./App.css";
+		const rows = state(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]);
+		const expanded = state(false);
+
+		/** 一覧の外へスクロールした行の中身だけを再配置する。 */
+		function First() {
+			return <View style={{ height: expanded.value ? 68 : 28 }}
+				onLayout={event => console.log("first-" + event.height)} />;
+		}
+
+		/** 親の並べ替えが済んだ後、先頭行の読み込みが終わる。 */
+		export default function App() {
+			return <ReorderableList
+				height={230}
+				data={rows.value}
+				keyExtractor={item => item}
+				itemLabel={item => "grip-" + item}
+				renderItem={item => item === "A" ? <First /> : <View style={{ height: 28 }} />}
+				onMove={(from, to) => {
+					rows.value = moveItem(rows.value, from, to);
+					setTimeout(() => { expanded.value = true; }, 400);
+				}}
+			/>;
+		}
+	"#;
+	let mut app = fixture(ruvo_js_quickjs::QuickJsEngine::new().unwrap(), source, "");
+
+	assert!(app.engine.handle(Event::Wheel(WheelEvent {
+		x: 50.0,
+		y: 50.0,
+		delta_x: 0.0,
+		delta_y: 90.0,
+	})));
+	app.advance(16.0);
+
+	let from = grip(&app, "D");
+	let goal = grip(&app, "E").y;
+	let x = from.x + 20.0;
+	let record = app.record.clone();
+	// 先頭行の実測値で、行自体が伸びたことを確認する。
+	let expanded = || record.borrow().logs.iter().any(|entry| entry == "first-68");
+
+	app.pointer(PointerKind::Mouse, PointerPhase::Down, x, from.y + 20.0);
+	app.pointer(PointerKind::Mouse, PointerPhase::Move, x, goal + 15.0);
+	app.advance(16.0);
+	app.pointer(PointerKind::Mouse, PointerPhase::Up, x, goal + 15.0);
+	app.advance(0.0);
+	app.advance(200.0);
+	assert_eq!(grip(&app, "D").y, goal);
+	assert!(!expanded());
+
+	// 高さが変わる描画と、その次の描画の両方で表示位置を保つ。
+	app.advance(200.0);
+	assert!(expanded());
+	assert_eq!(grip(&app, "D").y, goal);
+	app.advance(16.0);
+	assert_eq!(grip(&app, "D").y, goal);
 	assert!(app.errors().is_empty(), "{:?}", app.errors());
 }
 
