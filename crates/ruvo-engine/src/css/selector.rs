@@ -73,8 +73,51 @@ pub struct OuterNames {
 	pub classes: HashSet<String>,
 	pub attributes: HashSet<String>,
 	pub states: HashSet<State>,
-	/// 自分自身も含め、どこかに `:hover` の条件があるか。
-	pub uses_hover: bool,
+	/// マウスが要素や子孫に出入りしたとき、照合結果が変わりうる要素。
+	pub hover: Targets,
+}
+
+/// 同じ複合セレクターに書かれた必須条件を1つだけ覚える。
+#[derive(Debug, Default)]
+pub struct Targets {
+	all: bool,
+	classes: HashSet<Rc<str>>,
+	tags: HashSet<Rc<str>>,
+}
+
+impl Targets {
+	/// 条件を絞れない `:hover` が1つでもあれば、すべてを対象にする。
+	fn add(&mut self, compound: &Compound) {
+		if self.all {
+			return;
+		}
+
+		for simple in compound {
+			if let Simple::Class(class) = simple {
+				self.classes.insert(class.clone());
+				return;
+			}
+		}
+
+		for simple in compound {
+			if let Simple::Tag(tag) = simple {
+				self.tags.insert(tag.clone());
+				return;
+			}
+		}
+
+		self.all = true;
+	}
+
+	/// この状態に依存するセレクターが1つでもあれば真。
+	pub fn any(&self) -> bool {
+		self.all || !self.classes.is_empty() || !self.tags.is_empty()
+	}
+
+	/// どれかの条件に合う可能性があるかを返す。
+	pub fn includes(&self, tag: &str, classes: &[Rc<str>]) -> bool {
+		self.all || self.tags.contains(tag) || classes.iter().any(|c| self.classes.contains(c))
+	}
 }
 
 /// id、クラス、タグの数。左から順に比べる。
@@ -580,7 +623,9 @@ impl Selector {
 			for simple in compound {
 				match simple {
 					Simple::State(state) => {
-						found.uses_hover |= *state == State::Hover;
+						if *state == State::Hover {
+							found.hover.add(compound);
+						}
 
 						if outer {
 							found.states.insert(*state);

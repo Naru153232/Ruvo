@@ -54,7 +54,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			.tree
 			.outer
 			.as_ref()
-			.is_none_or(|outer| outer.uses_hover)
+			.is_none_or(|outer| outer.hover.any())
 		{
 			self.tree.mark_changed_state(old, id, &[State::Hover]);
 		}
@@ -159,7 +159,18 @@ impl Tree {
 			!self.has_containers && states.iter().all(|state| !outer.states.contains(state))
 		});
 
-		for branch in [before, after] {
+		for mut branch in [before, after] {
+			// 共通部分を外してから絞る。対象の子へマウスが入った場合も、対象自身は残る。
+			if states == [State::Hover]
+				&& let Some(outer) = &self.outer
+			{
+				branch.retain(|id| {
+					self.get(*id)
+						.and_then(|node| node.element())
+						.is_some_and(|element| outer.hover.includes(&element.tag, &element.classes))
+				});
+			}
+
 			if local {
 				// 継承する値が変われば Restyler が子へ伝える。
 				self.restyle
@@ -175,6 +186,25 @@ impl Tree {
 mod tests {
 	use super::*;
 	use crate::css::cascade::StyleSet;
+
+	/// 親子・兄弟や関数の中でも、状態と同じ要素のクラスまたはタグだけで絞る。
+	#[test]
+	fn matches_hover_targets_in_descendant_and_nested_rules() {
+		let mut styles = StyleSet::default();
+		let warnings = styles.replace(vec![ruvo_protocol::Style {
+			id: "app.css".into(),
+			css: ".link:hover > text, text:not(.skip:hover), button:hover + .next { color:red }"
+				.into(),
+		}]);
+		let targets = styles.outer_names().hover;
+
+		assert!(warnings.is_empty(), "{warnings:?}");
+		assert!(targets.includes("button", &[]));
+		assert!(targets.includes("view", &["link".into()]));
+		assert!(targets.includes("text", &["skip".into()]));
+		assert!(!targets.includes("text", &[]));
+		assert!(!targets.includes("view", &["next".into()]));
+	}
 
 	/// 自身、祖先、擬似要素と入れ子の条件を含め、シートの差し替えごとに調べ直す。
 	#[test]
@@ -193,7 +223,10 @@ mod tests {
 			}]);
 
 			assert!(warnings.is_empty(), "{warnings:?}");
-			assert_eq!(styles.outer_names().uses_hover, selector.contains(":hover"));
+			assert_eq!(
+				styles.outer_names().hover.any(),
+				selector.contains(":hover")
+			);
 		}
 	}
 

@@ -157,6 +157,16 @@ impl App {
 
 	/// 今の画面を描く。
 	pub fn draw(&mut self) {
+		// 余白の中でホバーだけが変化した場合も、一覧以外の絵や読み上げ用の行は残せる。
+		if let Some(page) = self
+			.native
+			.and_then(|page| self.engine.native_recolor(page))
+		{
+			self.draw_native(page);
+			self.sync_semantics();
+			return;
+		}
+
 		let scene = self.engine.frame();
 
 		if let Err(error) = self.renderer.render(scene) {

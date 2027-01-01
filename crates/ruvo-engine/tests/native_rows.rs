@@ -157,3 +157,35 @@ fn nested_content_and_buttons_keep_their_order_and_activation() {
 
 	assert_eq!(app.engine.semantics(), initial);
 }
+
+/// 少しずつ動かした場合も余白を越えた場合も、ホバーの色は一覧側の更新で反映する。
+#[test]
+fn only_row_paint_can_reuse_the_page() {
+	let mut app = list("", "");
+	let mut page = app.engine.native_page().unwrap();
+	let y = app.engine.semantics()[1].bounds.y + 8.0;
+
+	app.pointer(PointerKind::Mouse, PointerPhase::Move, 4.0, y);
+	app.engine.frame();
+	app.engine.native_scroll_to(18.25);
+	assert!(app.engine.native_hover_pending());
+	page = app.engine.native_recolor(page).unwrap();
+	assert_eq!(page.top, 18.25);
+	assert!(!app.engine.native_hover_pending());
+	app.engine.native_scroll_to(564.0);
+	page = app.engine.native_refill(page).unwrap();
+	assert_eq!(page.top, 564.0);
+	assert_eq!(app.engine.native_text_position(), Some(564.0));
+	assert_eq!(app.engine.semantics()[1].bounds.y, y - 8.0 - 564.0);
+
+	let mut app = list("", r#"v.commit([["setText", 3, "見出し変更"]]);"#);
+	let page = app.engine.native_page().unwrap();
+
+	app.pointer(PointerKind::Mouse, PointerPhase::Move, 4.0, y);
+	app.engine.frame();
+	app.engine.native_scroll_to(18.25);
+	assert!(app.engine.native_hover_pending());
+	assert!(app.engine.native_recolor(page).is_none());
+	app.engine.frame();
+	assert_eq!(app.engine.semantics()[0].label, "見出し変更");
+}

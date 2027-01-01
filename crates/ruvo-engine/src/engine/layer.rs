@@ -8,6 +8,7 @@ use std::rc::Rc;
 use ruvo_platform::{JsEngine, NodeId, Platform, ScrollLayer, TextSystem};
 
 use super::Engine;
+use crate::restyle::Restyler;
 use crate::scroll::{NativePage, persistent_bar};
 
 /// 使い回しの状態。
@@ -79,11 +80,15 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// スクロールと CSS の動き以外に、描き直すものがないかを返す。
 	pub(super) fn no_other_updates(&self) -> bool {
+		self.tree.restyle.is_empty() && self.only_styles()
+	}
+
+	/// スタイルを計算するほかに、アプリや入力に由来する変更がないかを返す。
+	fn only_styles(&self) -> bool {
 		!self.dirty
 			&& !self.background
 			&& !self.js_frame
 			&& !self.tree.needs_layout
-			&& self.tree.restyle.is_empty()
 			&& self.commands.is_empty()
 			&& !self.measures.is_pending()
 			&& self.image_results.is_empty()
@@ -95,17 +100,24 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.tree.moving.is_empty() && self.no_other_updates()
 	}
 
+	/// 担当する面が変わらず、入力欄・選択・OSの部品を動かす必要もないか調べる。
+	fn can_refresh(&self, page: NativePage) -> bool {
+		self.native == Some(page.id)
+			&& self.only_styles()
+			&& self.tree.moving.is_empty()
+			&& self.tree.surfaces.is_empty()
+			&& self.tree.interaction.selection.is_none()
+			&& self.input.typing_control.is_none()
+			&& !self.input.reveal_focus
+			&& self.input.auto_scroll.is_none()
+			&& !self.input.scrolling.is_moving()
+			&& !self.has_layer_move()
+	}
+
 	/// 直前にホストに任せた面を、全体を描き直さず今の位置で描き足せれば返す。
 	/// スクロール通知や、マウスの下を通った行の通知で画面が変わったときは全体を更新する。
 	pub fn native_refill(&mut self, page: NativePage) -> Option<NativePage> {
-		if self.native != Some(page.id)
-			|| !self.only_scrolled()
-			|| self.needs_frame()
-			|| !self.tree.surfaces.is_empty()
-			|| self.tree.interaction.selection.is_some()
-			|| self.input.typing_control.is_some()
-			|| self.input.reveal_focus
-		{
+		if self.needs_frame() || !self.can_refresh(page) {
 			return None;
 		}
 
@@ -113,11 +125,52 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		// 呼び出し元がこの場で全体を描く場合、次のフレームを重ねて予約しない。
 		if !self.only_scrolled() || self.needs_frame() {
-			return None;
+			return self.native_recolor(page);
 		}
 
 		self.settle();
 		let top = self.tree.get(page.id)?.layout.scroll.y;
+
+		Some(NativePage { top, ..page })
+	}
+
+	/// マウスの下の行の色だけが変わった場合、一覧の面だけで描画を終えられる。
+	/// 位置や読み上げ内容も変わるときは、計算済みのスタイルで画面全体を描き直す。
+	pub fn native_recolor(&mut self, page: NativePage) -> Option<NativePage> {
+		if !self.scrolled
+			|| self.tree.restyle.is_empty()
+			|| !self.can_refresh(page)
+			|| self.tree.simple_rows(page.id).is_none()
+			|| self.tree.restyle.iter().any(|(id, _)| {
+				!self
+					.tree
+					.path(*id)
+					.skip(1)
+					.any(|ancestor| ancestor == page.id)
+			}) {
+			return None;
+		}
+
+		self.tree.visual_only = true;
+		Restyler {
+			tree: &mut self.tree,
+			styles: &self.styles,
+			viewport: &self.viewport,
+			now: self.platform.now(),
+		}
+		.run();
+		if !std::mem::take(&mut self.tree.visual_only)
+			|| self.needs_frame()
+			|| self.tree.needs_overflow
+			|| self.tree.stale_pictures
+			|| self.tree.simple_rows(page.id).is_none()
+		{
+			self.invalidate();
+			return None;
+		}
+
+		self.settle();
+		let top = self.tree.nodes[&page.id].layout.scroll.y;
 
 		Some(NativePage { top, ..page })
 	}
