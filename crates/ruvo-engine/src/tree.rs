@@ -24,7 +24,9 @@ use crate::svg::{self, SvgState};
 use crate::text::Run;
 use crate::touch::Touch;
 
+mod props;
 mod siblings;
+use props::Props;
 pub(crate) use siblings::SiblingIndex;
 
 /// 1つの要素、または文字列。
@@ -42,31 +44,31 @@ pub struct Node {
 	pub layout: NodeLayout,
 }
 
-// ほとんどのノードは要素なので、箱に入れて確保と参照を増やすより、大きさの差をそのままにする。
-#[allow(clippy::large_enum_variant)]
+/// 文字列には要素の属性の領域を持たせない。
 pub enum Content {
 	Text(String),
-	Element(ElementData),
+	Element(Box<ElementData>),
 }
 
 /// 要素だけが持つ値。
 #[derive(Default)]
 pub struct ElementData {
-	pub tag: Rc<str>,
-	pub classes: Vec<Rc<str>>,
-	pub props: HashMap<String, Value>,
-	pub inline: Rc<[Declaration]>,
+	pub tag: Box<str>,
+	pub classes: Box<[Box<str>]>,
+	pub props: Props,
+	pub inline: Option<Rc<[Declaration]>>,
 	/// `svg` の `width` と `height` の属性。アプリの CSS がなければ、要素の大きさになる。
 	pub hints: Vec<Declaration>,
 	/// `input` と `textarea` の編集状態。
 	pub editor: Option<Box<Editor>>,
-	pub image: Option<ImageState>,
+	/// 画像と SVG だけが読み込みの状態を持つ。
+	pub image: Option<Box<ImageState>>,
 	/// 触れる操作の受け取り方。指定のある要素だけが持つ。
 	pub touch: Option<Box<Touch>>,
 	/// `canvas` に描く図形。
-	pub drawing: Vec<crate::canvas::Item>,
+	pub drawing: Box<[crate::canvas::Item]>,
 	/// `ruvoKeyframes` の `@keyframes`。届いたときに一度だけ読む。
-	pub keyframes: Vec<crate::css::sheet::Keyframes>,
+	pub keyframes: Box<[crate::css::sheet::Keyframes]>,
 }
 
 /// 画像の読み込み結果を反映する先。背景は同じ URL の複数要素で共有する。
@@ -201,12 +203,24 @@ pub struct Tree {
 	pub recolor: BTreeSet<NodeId>,
 	/// `position: absolute` と `fixed` の要素。
 	pub out_of_flow: BTreeSet<NodeId>,
+	/// OS の表示を重ねる候補。表示中か、どのスクロールの中かは使うときに調べる。
+	pub surfaces: BTreeSet<NodeId>,
+	/// 配置を終え、上から順に並ぶことを確かめた一覧。
+	pub rows: BTreeMap<NodeId, crate::paint::rows::Rows>,
+	/// 画面と主な一覧の重ね合わせの順序。
+	pub layer_order: crate::paint::stacking::LayerOrder,
 	/// `float` の要素が、一度でもあったか。なければ、回り込みを調べない。
 	pub uses_floats: bool,
 	/// `position: sticky` の要素と、ずらした位置を戻していない要素。
 	pub sticky: BTreeSet<NodeId>,
 	/// 動きの途中の要素。
 	pub moving: BTreeSet<NodeId>,
+	/// 継続中の動きを最後に進めた時刻。
+	pub motion_time: Option<ruvo_platform::Time>,
+	/// 配置を変えずに変形や位置の基準が変わったので、はみ出しを調べ直すか。
+	pub needs_overflow: bool,
+	/// 今回の更新が読み上げに影響しない CSS の動きだけで済んでいるか。
+	pub visual_only: bool,
 	/// 今回の更新で `display: none` でなくなったか、新しく加わった要素。新しく加わったものは
 	/// `@container` があるときだけ記録する。自分と中の要素は、値の変化を遷移させない。
 	pub revealed: BTreeSet<NodeId>,
@@ -247,7 +261,7 @@ pub struct Tree {
 fn local_change(
 	outer: Option<&OuterNames>,
 	has_containers: bool,
-	classes: &[Rc<str>],
+	classes: &[Box<str>],
 	name: &str,
 	value: &str,
 ) -> bool {
@@ -271,8 +285,8 @@ fn local_change(
 	}
 }
 
-/// 要素の番号の一覧。照合のたびに引くので、標準より軽いハッシュを使う。
-pub type Nodes = HashMap<NodeId, Node, BuildHasherDefault<IdHasher>>;
+/// 表の空き枠と、拡張時に移す量を小さくする。照合のたびに引くので、番号専用のハッシュを使う。
+pub type Nodes = HashMap<NodeId, Box<Node>, BuildHasherDefault<IdHasher>>;
 
 /// 番号1つを掛け算で散らすハッシュ。番号を決めるのはアプリ自身の JS なので、衝突攻撃は考えない。
 #[derive(Default)]
@@ -365,6 +379,13 @@ impl Node {
 }
 
 impl ElementData {
+	/// OS の表示を重ねる種類か、そうする属性を持っているかを返す。
+	fn has_surface(&self) -> bool {
+		matches!(&*self.tag, "video" | "native")
+			|| self.text("data-glass").is_some()
+			|| self.text("data-control").is_some()
+	}
+
 	/// 属性が真かを返す。
 	pub fn flag(&self, name: &str) -> bool {
 		match self.props.get(name) {
@@ -383,15 +404,22 @@ impl ElementData {
 impl Tree {
 	/// メモリ警告のときだけ、利用率が低い表の余白と使い終えた作業領域を手放す。
 	pub fn release_spare_memory(&mut self) {
+		self.layer_order.clear();
 		// 再確保時は一時的に新旧の表が要る。小さな表や使用中の大きな表はそのまま残す。
 		if self.nodes.capacity() > 256 && self.nodes.len() <= self.nodes.capacity() / 4 {
 			self.nodes.shrink_to_fit();
 		}
 
 		for node in self.nodes.values_mut() {
+			node.layout.cache.release_spare_memory();
+
 			// 隠した親は再配置まで古い段落を持つ。作り直す印のあるものは使わない。
 			if node.layout.cache.items.is_none() {
 				node.layout.runs = Vec::new();
+			} else {
+				for run in &mut node.layout.runs {
+					run.release_spare_memory();
+				}
 			}
 
 			// 頻繁に更新する短い文字列には、次の書き換えに使える容量を残す。
@@ -409,12 +437,12 @@ impl Tree {
 
 	/// 要素を返す。
 	pub fn get(&self, id: NodeId) -> Option<&Node> {
-		self.nodes.get(&id)
+		self.nodes.get(&id).map(Box::as_ref)
 	}
 
 	/// 要素を変更できる形で返す。
 	pub fn get_mut(&mut self, id: NodeId) -> Option<&mut Node> {
-		self.nodes.get_mut(&id)
+		self.nodes.get_mut(&id).map(Box::as_mut)
 	}
 
 	/// 自分から根までの番号を順に返す。
@@ -444,11 +472,11 @@ impl Tree {
 
 		self.add(
 			id,
-			Content::Element(ElementData {
+			Content::Element(Box::new(ElementData {
 				tag: tag.into(),
 				editor,
 				..Default::default()
-			}),
+			})),
 		);
 	}
 
@@ -460,7 +488,11 @@ impl Tree {
 	/// ノードを加える。番号 `0` はアプリ全体を表し、大きな番号は擬似要素が使うので使えない。
 	fn add(&mut self, id: NodeId, content: Content) {
 		if id != 0 && !pseudo::is_generated(id) && !self.nodes.contains_key(&id) {
-			self.nodes.insert(id, Node::new(content));
+			if matches!(&content, Content::Element(element) if element.has_surface()) {
+				self.surfaces.insert(id);
+			}
+
+			self.nodes.insert(id, Box::new(Node::new(content)));
 		}
 	}
 
@@ -469,7 +501,7 @@ impl Tree {
 		if let Some(Node {
 			content: Content::Text(current),
 			..
-		}) = self.nodes.get_mut(&id)
+		}) = self.get_mut(id)
 		{
 			text.clone_into(current);
 			self.invalidate_runs(id);
@@ -505,7 +537,7 @@ impl Tree {
 			self.set_default_value(id, value);
 		}
 
-		let Some(element) = self.nodes.get_mut(&id).and_then(Node::element_mut) else {
+		let Some(element) = self.nodes.get_mut(&id).and_then(|node| node.element_mut()) else {
 			return;
 		};
 		let text = value.as_str().unwrap_or_default();
@@ -517,7 +549,7 @@ impl Tree {
 				false => crate::canvas::read(text),
 			};
 
-			element.drawing = drawing;
+			element.drawing = drawing.into_boxed_slice();
 			self.warnings.extend(problem);
 			return;
 		}
@@ -541,7 +573,7 @@ impl Tree {
 					self.modals.push(id);
 				}
 			}
-			"class" => element.classes = text.split_whitespace().map(Rc::from).collect(),
+			"class" => element.classes = text.split_whitespace().map(Box::from).collect(),
 			"ruvoBack" => {
 				self.back_targets.retain(|target| *target != id);
 				self.drag_backs.retain(|target| *target != id);
@@ -554,7 +586,9 @@ impl Tree {
 				}
 			}
 			"ruvoKeyframes" => {
-				element.keyframes = crate::css::sheet::parse_sheet(text).keyframes;
+				element.keyframes = crate::css::sheet::parse_sheet(text)
+					.keyframes
+					.into_boxed_slice();
 			}
 			"ruvoTransition" => {
 				if let Some(kind) = value.as_str() {
@@ -571,7 +605,7 @@ impl Tree {
 
 				self.has_container_units |=
 					(declarations.iter()).any(|item| has_container_unit(&item.value));
-				element.inline = declarations;
+				element.inline = (!declarations.is_empty()).then_some(declarations);
 				self.warnings.extend(
 					warnings
 						.into_iter()
@@ -613,7 +647,8 @@ impl Tree {
 		) {
 			element.touch.get_or_insert_default().set(name, value);
 			self.limits_touch |= name == "pointerEvents";
-			// 見た目には影響しない。
+			// 配置を変えずに当たり判定だけが行の外へ広がることがある。
+			self.check_row(id, None);
 			return;
 		}
 
@@ -633,8 +668,20 @@ impl Tree {
 
 		match value.is_null() {
 			true => element.props.remove(name),
-			false => element.props.insert(name.to_owned(), value.clone()),
+			false => element.props.insert(name, value.clone()),
 		};
+
+		if matches!(name, "data-control" | "data-glass-container") {
+			self.layer_order.clear();
+		}
+
+		if matches!(name, "data-glass" | "data-control") {
+			if element.has_surface() {
+				self.surfaces.insert(id);
+			} else {
+				self.surfaces.remove(&id);
+			}
+		}
 
 		let flag = |name| element.props.get(name).and_then(Value::as_bool);
 		let locked = flag("readOnly") == Some(true) || flag("editable") == Some(false);
@@ -647,6 +694,8 @@ impl Tree {
 			element.hints = crate::hints::style_hints(element);
 		}
 
+		// 重ねる種類やタップ範囲は、スタイルの再計算を待たずに変わる。
+		self.check_row(id, None);
 		self.touch_svg(id);
 
 		// 他の要素の条件に使わない変化は、自分から計算し直し、継承する値が変わった子へだけ進む。
@@ -680,6 +729,11 @@ impl Tree {
 		let end = self.end_of_children(parent);
 		let siblings = &mut self.nodes.get_mut(&parent).expect("確認済み").children;
 		let at = before.and_then(|before| siblings.iter().position(|id| *id == before));
+
+		// 文字列を1つだけ持つ要素では、2つ目以降の領域を確保しない。
+		if siblings.is_empty() {
+			siblings.reserve_exact(1);
+		}
 
 		siblings.insert(at.unwrap_or(end), child);
 		self.nodes.get_mut(&child).expect("確認済み").parent = Some(parent);
@@ -728,6 +782,7 @@ impl Tree {
 			self.modals.retain(|target| *target != id);
 
 			self.out_of_flow.remove(&id);
+			self.surfaces.remove(&id);
 			self.sticky.remove(&id);
 			self.moving.remove(&id);
 			self.revealed.remove(&id);
@@ -735,11 +790,10 @@ impl Tree {
 			self.svgs.remove(&id);
 			self.layout_listeners.remove(&id);
 
-			if let Content::Element(ElementData {
-				image: Some(image), ..
-			}) = node.content
+			if let Content::Element(element) = node.content
+				&& let Some(image) = element.image
 			{
-				self.release_image(image);
+				self.release_image(*image);
 			}
 
 			let Interaction {

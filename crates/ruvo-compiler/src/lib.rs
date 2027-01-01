@@ -51,6 +51,7 @@ mod trace;
 mod types;
 mod ui;
 mod update;
+mod web_host;
 mod widgets;
 
 use css_import::Wrap;
@@ -69,6 +70,7 @@ pub use ruvo_protocol::{Asset, Module, Style};
 pub use sdk::SDK_SOURCES;
 pub use types::*;
 pub use ui::{UiCounts, UiReport};
+pub use web_host::compact_web_host;
 pub use widgets::WidgetDefinition;
 
 pub struct Compiler {

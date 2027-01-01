@@ -22,8 +22,12 @@ pub struct App {
 	engine: Engine<BrowserPlatform, BrowserJs, BrowserText<FontTable>>,
 	renderer: CanvasRenderer,
 	last_semantics: Vec<ruvo_platform::SemanticsNode>,
-	/// ブラウザのスクロールに任せた中身を、最後に描いた位置と余分。任せていなければ None。
-	native: Option<(f32, f32)>,
+	/// 最後に全件を渡したときの、まとめて動かせる行の範囲とスクロール位置。
+	reading_rows: Option<(std::ops::Range<usize>, f32)>,
+	/// ブラウザの位置が最後に渡した一覧から動いているか。
+	shifted: bool,
+	/// ブラウザのスクロールに任せた面を最後に描いたときの枠と位置。
+	native: Option<NativePage>,
 }
 
 /// Engine の処理が終わった後に、ブラウザの入力欄へ反映する内容。
@@ -69,6 +73,8 @@ impl App {
 			engine,
 			renderer: CanvasRenderer::new(fonts),
 			last_semantics: Vec::new(),
+			reading_rows: None,
+			shifted: false,
 			native: None,
 		};
 
@@ -151,6 +157,16 @@ impl App {
 
 	/// 今の画面を描く。
 	pub fn draw(&mut self) {
+		// 余白の中でホバーだけが変化した場合も、一覧以外の絵や読み上げ用の行は残せる。
+		if let Some(page) = self
+			.native
+			.and_then(|page| self.engine.native_recolor(page))
+		{
+			self.draw_native(page);
+			self.sync_semantics();
+			return;
+		}
+
 		let scene = self.engine.frame();
 
 		if let Err(error) = self.renderer.render(scene) {
@@ -158,6 +174,12 @@ impl App {
 		}
 
 		self.sync_native();
+		if self.engine.keeps_semantics() && self.native.is_none() {
+			return;
+		}
+
+		// 全体を描いたときは、直前の行の並びを使い回さない。
+		self.reading_rows = None;
 		self.sync_semantics();
 	}
 
@@ -168,6 +190,7 @@ impl App {
 			return;
 		}
 
+		self.reading_rows = None;
 		self.publish_semantics();
 	}
 
@@ -195,7 +218,7 @@ impl App {
 		let rect = page.rect;
 		let place = [rect.x, rect.y, rect.width, rect.height];
 
-		self.native = Some((page.top, margin));
+		self.native = Some(page);
 		ffi::native_layout(place, page.height, page.top, margin);
 		ffi::draw_target(1);
 		self.renderer
@@ -210,18 +233,22 @@ impl App {
 
 	/// ブラウザのスクロールが動いた。描いた範囲を出そうになったら描き足す。
 	pub fn native_scroll(&mut self, top: f32) {
-		let Some((painted, margin)) = self.native else {
+		let Some(page) = self.native else {
 			return;
 		};
 
 		self.engine.native_scroll_to(top);
 
-		// 描き足すときは、通知を受けたアプリの変更を配置してから描くため、全体を描き直す。
-		if (top - painted).abs() > margin * 0.6 || self.engine.native_surface_visible() {
+		if (top - page.top).abs() <= page.margin * 0.6 && !self.engine.native_surface_visible() {
+			if !self.engine.native_hover_pending() {
+				self.sync_semantics();
+			}
+		} else if let Some(page) = self.engine.native_refill(page) {
+			self.draw_native(page);
+			self.sync_semantics();
+		} else {
 			self.engine.invalidate();
 			self.draw();
-		} else {
-			self.sync_semantics();
 		}
 	}
 
@@ -232,17 +259,35 @@ impl App {
 
 	/// 読み上げ情報が変わっていれば、ブラウザに渡す。
 	pub fn publish_semantics(&mut self) {
+		// スクロール中は、従来と同じ期限まで位置の更新をまとめる。毎回動かすと、
+		// ブラウザでも長い一覧の表示位置を毎回計算し直すことになる。
+		if let Some((rows, start)) = &self.reading_rows
+			&& let Some(top) = self.engine.native_text_position()
+			&& ffi::shift_semantics(rows, self.last_semantics.len(), start - top)
+		{
+			self.shifted = *start != top;
+			return;
+		}
+
 		let nodes = self.engine.semantics();
 
-		if nodes != self.last_semantics {
+		self.reading_rows = None;
+
+		if self.shifted || nodes != self.last_semantics {
 			match ruvo_engine::encode_semantics(&nodes) {
 				Ok(json) => {
 					ffi::semantics(&json);
+					self.shifted = false;
 					self.last_semantics = nodes;
 				}
-				Err(error) => ffi::log(2, &error.to_string()),
+				Err(error) => {
+					ffi::log(2, &error.to_string());
+					return;
+				}
 			}
 		}
+
+		self.reading_rows = self.engine.native_text_rows(&self.last_semantics);
 	}
 
 	/// 読み上げ要素の押下を共通の入力処理へ渡し、入力欄なら同じイベント内で準備する。

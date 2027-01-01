@@ -349,3 +349,26 @@ fn hidden_content_keeps_its_scroll_position() {
 	app.click(210.0, 10.0);
 	assert_eq!(content(&mut app), scrolled);
 }
+
+/// 色だけの変化と違い、変形は再配置なしでも各時刻のスクロール範囲に反映する。
+#[test]
+fn animated_transforms_extend_and_shrink_the_scroll_range() {
+	let mut app = nested(
+		&[
+			SCROLLER,
+			"width:80px;height:80px;transform-origin:0 0;background:red",
+		],
+		"@keyframes grow {from{transform:scale(1)}to{transform:scale(2)}}
+		#n3{animation:grow 1s linear 2 alternate both}",
+	);
+
+	assert!(!wheel(&mut app, 0.0, 1.0));
+	app.advance(500.0);
+	assert!(wheel(&mut app, 0.0, 20.0));
+	assert!(!wheel(&mut app, 0.0, 1.0));
+	app.advance(500.0);
+	assert!(wheel(&mut app, 0.0, 40.0));
+	assert!(!wheel(&mut app, 0.0, 1.0));
+	app.advance(1000.0);
+	assert!(!wheel(&mut app, 0.0, -1.0));
+}

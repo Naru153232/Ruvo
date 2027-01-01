@@ -10,7 +10,7 @@ mod rss;
 
 use common::App;
 use ruvo_compiler::Compiler;
-use ruvo_platform::Event;
+use ruvo_platform::{Event, Viewport};
 use ruvo_protocol::Update;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::fs;
@@ -353,4 +353,66 @@ fn detector_reports_a_deliberate_leak() {
 	let mut app = start(&source, COUNTER_CSS);
 
 	measure("leak", &mut app, |app, _| press(app, "増やす"));
+}
+
+/// 仮想化しない1万行の初期表示で増えた Rust の確保量を調べ、画面外の行も読み上げられると確かめる。
+#[test]
+#[ignore = "単独のプロセスでメモリを計測する"]
+fn first_plain_list() {
+	let _serial = SERIAL.lock().unwrap_or_else(|error| error.into_inner());
+	let source = r#"import { Text, View } from "ruvo";
+		import "./App.css";
+		export default function App() {
+			const items = Array.from({ length: 10000 }, (_, i) => "項目 " + i);
+			return <View className="list">{items.map((label, i) =>
+				<Text className="row" key={i}>{label}</Text>)}</View>;
+		}"#;
+	let css = ".list{height:300px;overflow:auto}.row{height:40px;flex-shrink:0}";
+	let update = compile(source, css);
+	let mut app = App::new();
+	let start = LIVE.load(Ordering::Relaxed);
+
+	app.engine.apply_update(update);
+	app.engine.frame();
+	forget_host_records(&mut app);
+	let after = LIVE.load(Ordering::Relaxed);
+	let nodes = app.engine.semantics();
+
+	assert_eq!(nodes.len(), 10_000);
+	assert_eq!(nodes[0].label, "項目 0");
+	assert_eq!(nodes[9_999].label, "項目 9999");
+	drop(nodes);
+	let cleaned = sample(&mut app, 1).rust;
+
+	println!(
+		"1万行の Rust 確保量の増分は初回 {} バイト、メモリ警告後 {} バイト",
+		after - start,
+		cleaned - start
+	);
+	assert_eq!(app.engine.semantics()[9_999].label, "項目 9999");
+
+	// 画面の幅を何度か変え、現在は使っていない幅の配置が回収されることを確認する。
+	for width in [380.0, 420.0, 360.0] {
+		app.engine
+			.handle(Event::Viewport(Viewport::new(width, 300.0, 1.0)));
+		app.engine.frame();
+	}
+
+	let visible = app.texts();
+
+	forget_host_records(&mut app);
+	let resized = LIVE.load(Ordering::Relaxed);
+	let trimmed = sample(&mut app, 2).rust;
+
+	println!(
+		"リサイズ後の増分は {} バイト、メモリ警告後 {} バイト",
+		resized - start,
+		trimmed - start
+	);
+	assert!(
+		trimmed <= cleaned + RUST_LIMIT,
+		"古い幅の配置が残っています"
+	);
+	assert_eq!(visible, app.texts());
+	assert_eq!(app.engine.semantics()[9_999].label, "項目 9999");
 }

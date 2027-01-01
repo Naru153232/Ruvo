@@ -2,6 +2,7 @@
 
 mod matrix;
 pub(crate) mod property;
+mod tracks;
 
 use std::rc::Rc;
 
@@ -10,12 +11,19 @@ use ruvo_platform::Time;
 pub use matrix::mix_matrix;
 pub use property::{PROPERTIES, covers};
 use property::{Value, mix};
+pub(crate) use tracks::Tracks;
 
 use crate::css::style::{AnimationSpec, Easing, Jump, Style, Timing};
 
-/// 1つの要素の、進行中の動き。
+/// 動きのない要素や文字列には、2つの一覧の領域を持たせない。
 #[derive(Default)]
 pub struct NodeMotion {
+	active: Option<Box<Active>>,
+}
+
+/// 一時停止や `forwards` のため、進めていない動きも値を使う間は残す。
+#[derive(Default)]
+struct Active {
 	transitions: Vec<Running>,
 	animations: Vec<Playing>,
 }
@@ -41,15 +49,7 @@ struct Playing {
 	start: Time,
 	/// 止めている間は、止めた時刻。
 	held: Option<Time>,
-	frames: Vec<Frame>,
-}
-
-/// キーフレーム。
-pub struct Frame {
-	pub at: f32,
-	pub style: Style,
-	/// この位置で値が書かれているプロパティの番号。
-	pub properties: Vec<usize>,
+	tracks: Tracks,
 }
 
 /// 進み具合。
@@ -62,12 +62,23 @@ enum Progress {
 impl NodeMotion {
 	/// 動いているものがあるかを返す。
 	pub fn is_active(&self) -> bool {
-		!self.transitions.is_empty() || !self.animations.is_empty()
+		self.active
+			.as_ref()
+			.is_some_and(|active| !active.transitions.is_empty() || !active.animations.is_empty())
 	}
 
 	/// スタイルが `old` から `new` に変わったときに、必要な遷移を始める。
 	/// `shown` は直前まで見せていたスタイル。
 	pub fn start_transitions(&mut self, old: &Style, new: &Style, shown: &Style, now: Time) {
+		if new.motion.transitions.is_empty()
+			&& self
+				.active
+				.as_ref()
+				.is_none_or(|active| active.transitions.is_empty())
+		{
+			return;
+		}
+
 		for (index, property) in PROPERTIES.iter().enumerate() {
 			let to = (property.get)(new);
 
@@ -75,8 +86,12 @@ impl NodeMotion {
 				continue;
 			}
 
-			let running = self.transitions.iter().position(|r| r.property == index);
-			let running = running.map(|at| self.transitions.swap_remove(at));
+			let running = self.active.as_mut().and_then(|active| {
+				let transitions = &mut active.transitions;
+				let at = transitions.iter().position(|r| r.property == index)?;
+
+				Some(transitions.swap_remove(at))
+			});
 			// 後に書いたものを優先する。
 			let mut specs = new.motion.transitions.iter().rev();
 			let Some(spec) = specs.find(|spec| covers(&spec.property, property.name)) else {
@@ -104,7 +119,14 @@ impl NodeMotion {
 				origin = running.to;
 			}
 
-			self.transitions.push(Running {
+			// 指定だけでは確保せず、実際に変化した値から持つ。
+			let transitions = &mut self.active.get_or_insert_default().transitions;
+
+			if transitions.is_empty() {
+				transitions.reserve_exact(1);
+			}
+
+			transitions.push(Running {
 				property: index,
 				from,
 				to,
@@ -121,12 +143,16 @@ impl NodeMotion {
 		&mut self,
 		specs: &[AnimationSpec],
 		now: Time,
-		mut frames: impl FnMut(&str) -> Option<Vec<Frame>>,
+		mut tracks: impl FnMut(&str) -> Option<Tracks>,
 	) {
-		let old = std::mem::take(&mut self.animations);
+		let old = self
+			.active
+			.as_mut()
+			.map(|active| std::mem::take(&mut active.animations))
+			.unwrap_or_default();
 
 		for spec in specs {
-			if let Some(frames) = frames(&spec.name) {
+			if let Some(tracks) = tracks(&spec.name) {
 				let previous = old.iter().find(|playing| playing.spec.name == spec.name);
 
 				let (mut start, held) =
@@ -136,11 +162,17 @@ impl NodeMotion {
 					start += now - held;
 				}
 
-				self.animations.push(Playing {
+				let animations = &mut self.active.get_or_insert_default().animations;
+
+				if animations.is_empty() {
+					animations.reserve_exact(1);
+				}
+
+				animations.push(Playing {
 					spec: spec.clone(),
 					start,
 					held: spec.paused.then(|| held.unwrap_or(now)),
-					frames,
+					tracks,
 				});
 			}
 		}
@@ -148,21 +180,27 @@ impl NodeMotion {
 
 	/// いま見せるスタイルを返す。終わった遷移は取り除く。2つ目の値は、続きがあるか。
 	pub fn sample(&mut self, base: &Rc<Style>, now: Time) -> (Rc<Style>, bool) {
-		self.transitions
+		let Some(active) = self.active.as_mut() else {
+			return (base.clone(), false);
+		};
+
+		active
+			.transitions
 			.retain(|r| now < r.start + f64::from(r.timing.delay + r.timing.duration));
 
-		if !self.is_active() {
+		if active.transitions.is_empty() && active.animations.is_empty() {
+			self.active = None;
 			return (base.clone(), false);
 		}
 
 		let mut style = (**base).clone();
-		let mut running = !self.transitions.is_empty();
+		let mut running = !active.transitions.is_empty();
 
-		for playing in &self.animations {
+		for playing in &active.animations {
 			running |= playing.apply(&mut style, base, now);
 		}
 
-		for transition in &self.transitions {
+		for transition in &active.transitions {
 			let value = mix(&transition.from, &transition.to, transition.progress(now));
 
 			if let Some(value) = value {
@@ -197,35 +235,8 @@ impl Playing {
 			Progress::After => return false,
 		};
 
-		for (index, property) in PROPERTIES.iter().enumerate() {
-			let mut frames = self.frames.iter().filter(|f| f.properties.contains(&index));
-
-			if frames.clone().next().is_none() {
-				continue;
-			}
-
-			let before = frames.clone().rfind(|frame| frame.at <= progress);
-			let after = frames.find(|frame| frame.at > progress);
-			let value = |frame: Option<&Frame>| (property.get)(frame.map_or(base, |f| &f.style));
-			let (from, to) = (value(before), value(after));
-			let start = before.map_or(0.0, |frame| frame.at);
-			let end = after.map_or(1.0, |frame| frame.at);
-			let local = match end > start {
-				true => ((progress - start) / (end - start)).clamp(0.0, 1.0),
-				false => 0.0,
-			};
-			let eased = ease(self.spec.timing.easing.clone(), local);
-			let discrete = || {
-				if eased < 0.5 {
-					from.clone()
-				} else {
-					to.clone()
-				}
-			};
-
-			(property.set)(style, mix(&from, &to, eased).unwrap_or_else(discrete));
-		}
-
+		self.tracks
+			.apply(style, base, progress, &self.spec.timing.easing);
 		continues
 	}
 
@@ -352,7 +363,10 @@ mod tests {
 		let (zero, one) = (with_opacity(0.0), with_opacity(1.0));
 		let mut motion = NodeMotion::default();
 
+		motion.start_transitions(&zero, &zero, &zero, 0.0);
+		assert!(motion.active.is_none());
 		motion.start_transitions(&zero, &one, &zero, 0.0);
+		assert!(motion.is_active());
 		let (shown, running) = motion.sample(&one, 25.0);
 
 		assert_eq!((shown.paint.opacity, running), (0.25, true));
@@ -361,6 +375,7 @@ mod tests {
 		let (shown, running) = motion.sample(&zero, 50.0);
 
 		assert_eq!((shown.paint.opacity, running), (0.0, false));
+		assert!(motion.active.is_none());
 	}
 
 	/// `ease-in-out` の中央が半分になることと、段階的な進み方を確認する。

@@ -35,6 +35,28 @@ fn number_of_lines_limits_the_height() {
 	assert!(free > 20.0);
 }
 
+/// 色の指定がなくても、隣り合う文字列の全体を標準色で選択できる。
+#[test]
+fn default_selection_covers_the_whole_paragraph() {
+	let ops = "['create',1,'text'],['text',2,'前半 '],['text',3,'後半'],
+		['insert',1,2,null],['insert',1,3,null],['root',1]";
+	let mut app = App::with_ops(ops, "");
+
+	app.engine.frame();
+	app.engine.edit(EditCommand::SelectAll);
+	let selected = app.engine.frame().commands.iter().any(|command| {
+		matches!(command, Command::Fill { brush: Brush::Solid(color), .. }
+			if color.b > color.r && color.a > 0.0)
+	});
+
+	assert!(selected);
+	assert_eq!(
+		app.boxes(),
+		[[0.0, 0.0, 30.0, 20.0], [30.0, 0.0, 20.0, 20.0]]
+	);
+	assert_eq!(app.engine.selected_text().as_deref(), Some("前半 後半"));
+}
+
 /// 入れ子の `text` の `selectionColor` は、その部分の選択だけに使うことを確認する。
 #[test]
 fn nested_text_keeps_its_selection_color() {
@@ -54,6 +76,30 @@ fn nested_text_keeps_its_selection_color() {
 	assert!(red);
 	// 前半は標準の色のまま。
 	assert_eq!(app.boxes().len(), 2);
+}
+
+/// メモリ警告で幅の履歴を手放しても、現在の選択と元の幅に戻したときの折り返しが変わらない。
+#[test]
+fn resizing_after_memory_warning_keeps_wrapping_and_selection() {
+	let ops = "['create',1,'view'],['create',2,'text'],['text',3,'aa bb cc dd ee ff'],
+		['insert',2,3,null],['insert',1,2,null],['root',1]";
+	let mut app = App::with_ops(ops, "");
+	let resize = |app: &mut App, width| {
+		app.engine
+			.handle(Event::Viewport(Viewport::new(width, 300.0, 1.0)));
+		(app.texts(), app.boxes(), app.engine.selected_text())
+	};
+
+	app.engine.frame();
+	app.engine.edit(EditCommand::SelectAll);
+	let narrow = resize(&mut app, 65.0);
+	let wide = resize(&mut app, 300.0);
+
+	assert!(narrow.0.len() > wide.0.len());
+	assert_eq!(wide.2.as_deref(), Some("aa bb cc dd ee ff"));
+	app.engine.handle(Event::MemoryWarning);
+	assert_eq!(resize(&mut app, 300.0), wide);
+	assert_eq!(resize(&mut app, 65.0), narrow);
 }
 
 /// `allowFontScaling={false}` は、1 未満の OS の倍率も反映しないことを確認する。

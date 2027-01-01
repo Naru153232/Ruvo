@@ -357,3 +357,51 @@ fn shadows_grow_from_nothing() {
 
 	assert_eq!((rect.x, rect.y, rect.width, alpha), (5.0, 5.0, 60.0, 0.5));
 }
+
+/// 配置を変えない z-index、部品の境界、削除と番号の再利用を連続して切り替える。
+#[test]
+fn layer_order_tracks_style_and_tree_mutations() {
+	let code = r#"
+		const v = globalThis.__ruvo;
+		v.commit([
+			["create",1,"view"],["root",1],
+			["create",2,"view"],["insert",1,2,null],
+			["create",3,"view"],["prop",3,"class","front"],["insert",2,3,null],
+			["create",4,"view"],["prop",4,"class","rival"],["insert",1,4,null]
+		]);
+		const changes = [
+			[["prop", 3, "style", "z-index:0"]],
+			[["prop", 3, "style", null]],
+			[["prop", 2, "data-glass-container", "chips"]],
+			[["prop", 2, "data-glass-container", null]],
+			[["remove", 3]],
+			[["create",3,"view"],["prop",3,"class","front"],["insert",2,3,null]]
+		];
+		v.onEvent((id, type) => {
+			if (type === "keydown" && changes.length) v.commit(changes.shift());
+		});
+	"#;
+	let mut app = App::new();
+
+	app.update(
+		vec![common::module("src/App.tsx", code)],
+		".front, .rival { position:absolute; height:30px; background:blue }
+		.front { width:10px; z-index:2 } .rival { width:20px; z-index:1 }",
+	);
+
+	for expected in [
+		&[20, 10][..],
+		&[10, 20],
+		&[20, 10],
+		&[10, 20],
+		&[20, 10],
+		&[20],
+		&[20, 10],
+	] {
+		let widths: Vec<_> = app.boxes().iter().map(|item| item[2] as i32).collect();
+
+		assert_eq!(widths, expected);
+		assert!(app.errors().is_empty(), "{:?}", app.errors());
+		app.key("k");
+	}
+}

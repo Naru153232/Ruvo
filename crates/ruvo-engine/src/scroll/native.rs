@@ -15,7 +15,10 @@ use crate::hit::{hit, scroll_range};
 use crate::paint::boxes::clip_shape;
 use crate::paint::stacking::is_fixed_to_screen;
 use crate::paint::{fixed_origin, paint_page, snapped_rect};
-use crate::tree::{Node, Tree};
+use crate::tree::Tree;
+
+#[cfg(test)]
+mod tests;
 
 /// 画面の面積のうち、これ以上を占めるスクロールだけを任せる。
 const MAIN_AREA: f32 = 0.4;
@@ -61,7 +64,7 @@ pub struct NativePage {
 	pub background: Color,
 }
 
-/// 要素と、その子孫を返す。`display: none` の中は含めない。
+/// スクロールや固定表示の候補を探す。非表示の中と、固定も内側のスクロールもない行は除く。
 fn subtree(tree: &Tree, id: NodeId) -> impl Iterator<Item = NodeId> + '_ {
 	let mut stack = vec![id];
 
@@ -75,7 +78,9 @@ fn subtree(tree: &Tree, id: NodeId) -> impl Iterator<Item = NodeId> + '_ {
 				continue;
 			}
 
-			stack.extend(node.children.iter().copied());
+			if tree.simple_rows(id).is_none() {
+				stack.extend(node.children.iter().copied());
+			}
 			return Some(id);
 		}
 
@@ -83,12 +88,17 @@ fn subtree(tree: &Tree, id: NodeId) -> impl Iterator<Item = NodeId> + '_ {
 	})
 }
 
-/// OS の表示を重ねる要素かを返す。位置が描くときに決まる。
-fn has_surface(node: &Node) -> bool {
-	matches!(node.tag(), "video" | "native")
-		|| node.element().is_some_and(|element| {
-			element.text("data-glass").is_some() || element.text("data-control").is_some()
-		})
+/// OS の表示を重ねる候補から、この枠の中にあり、途中で非表示になっていないものを返す。
+fn surfaces(tree: &Tree, root: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+	tree.surfaces.iter().copied().filter(move |&child| {
+		tree.path(child)
+			.take_while(|id| {
+				let node = &tree.nodes[id];
+
+				node.element().is_some() && node.style.layout.display != Display::None
+			})
+			.any(|id| id == root)
+	})
 }
 
 /// 見えている要素の、画面の中の枠。
@@ -294,7 +304,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 中に、OS の表示を重ねる要素があるかを返す。
 	pub(crate) fn holds_surface(&self, id: NodeId) -> bool {
-		subtree(&self.tree, id).any(|child| has_surface(&self.tree.nodes[&child]))
+		surfaces(&self.tree, id).next().is_some()
 	}
 
 	/// ホストに任せた要素を覚える。Engine は、その要素を指で動かさず、スクロールバーも描かない。
@@ -360,12 +370,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return false;
 		};
 
-		subtree(&self.tree, id).any(|child| {
+		surfaces(&self.tree, id).any(|child| {
 			let node = &self.tree.nodes[&child];
-
-			if !has_surface(node) {
-				return false;
-			}
 
 			// スクロールする祖先の位置を引いて、任せた枠の上端からの位置にする。
 			let top: f32 = (self.tree.path(child))

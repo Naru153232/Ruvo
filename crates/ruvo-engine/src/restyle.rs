@@ -9,7 +9,7 @@ use ruvo_platform::{NodeId, Size, Time, Viewport};
 use crate::css::cascade::{Around, StyleSet, apply_one, query_size};
 use crate::css::sheet::Rule;
 use crate::css::style::{ContainerType, Display, Position, Style, UserSelect};
-use crate::motion::{Frame, NodeMotion, PROPERTIES, covers};
+use crate::motion::{NodeMotion, Tracks, covers};
 use crate::pseudo;
 use crate::tree::{Content, ElementRef, Reach, SiblingIndex, Tree};
 
@@ -90,6 +90,11 @@ pub fn mark_resized_containers(tree: &mut Tree) -> bool {
 impl Restyler<'_> {
 	/// 印の付いた要素と、影響を受ける子孫を計算し直す。
 	pub fn run(&mut self) {
+		if self.tree.restyle.is_empty() {
+			self.recolor();
+			return;
+		}
+
 		let marked = std::mem::take(&mut self.tree.restyle).into_iter();
 		let root = self.tree.root;
 		let mut marked: Vec<_> = marked
@@ -138,35 +143,38 @@ impl Restyler<'_> {
 		}
 	}
 
-	/// 動いている要素を、いまの時刻まで進める。まだ続くものがあるかを返す。
-	pub fn advance(&mut self) -> bool {
-		let mut running = false;
+	/// 1回の描画で配置が繰り返されても、継続中の動きは同じ時刻に一度だけ進める。
+	/// 途中でスタイルが変わった要素は `element` が新しい指定でその場で計算する。
+	pub fn advance(&mut self) {
+		if self.tree.motion_time.replace(self.now) == Some(self.now) || self.tree.moving.is_empty()
+		{
+			return;
+		}
 
-		for id in self.tree.moving.clone() {
+		let mut moving = std::mem::take(&mut self.tree.moving);
+
+		moving.retain(|&id| {
 			let Some(node) = self.tree.get_mut(id) else {
-				continue;
+				return false;
 			};
 			let (shown, continues) = node.motion.sample(&node.base, self.now);
 			let inherited = node.style.text != shown.text;
 			let resized = node.style.text.font.size != shown.text.font.size;
-			let children = if inherited {
-				node.children.clone()
-			} else {
-				Vec::new()
-			};
-			let reach = self.reach_below(id, resized);
 
 			self.show(id, shown);
-			(self.tree.restyle).extend(children.into_iter().map(|child| (child, reach)));
 
-			if !continues {
-				self.tree.moving.remove(&id);
+			if inherited {
+				let reach = self.reach_below(id, resized);
+				let children = &self.tree.nodes[&id].children;
+
+				self.tree
+					.restyle
+					.extend(children.iter().map(|child| (*child, reach)));
 			}
 
-			running |= continues;
-		}
-
-		running
+			continues
+		});
+		self.tree.moving = moving;
 	}
 
 	/// 値が変わった要素の子を、どの範囲まで計算し直すかを返す。`resized` は文字の大きさの変化。
@@ -366,7 +374,7 @@ impl Restyler<'_> {
 			None => self.styles.compute(
 				element,
 				&data.hints,
-				&data.inline,
+				data.inline.as_deref().unwrap_or_default(),
 				&parent,
 				root_size,
 				self.viewport,
@@ -450,7 +458,7 @@ impl Restyler<'_> {
 		parent: &Style,
 		root_size: Option<f32>,
 		query: Size,
-	) -> Option<Vec<Frame>> {
+	) -> Option<Tracks> {
 		// TS で作った画面の動きは要素が持ち、アプリの CSS より優先する。
 		let own = (self.tree.nodes[&id].element())
 			.and_then(|element| element.keyframes.iter().find(|item| &*item.name == name));
@@ -462,7 +470,9 @@ impl Restyler<'_> {
 			query,
 			origins: None,
 		};
-		let frames = keyframes.frames.iter().map(|(at, declarations)| {
+		let mut tracks = Tracks::default();
+
+		for (at, declarations) in &keyframes.frames {
 			let mut style = base.clone();
 
 			for declaration in declarations.iter() {
@@ -473,24 +483,44 @@ impl Restyler<'_> {
 				declarations.iter().any(|d| covers(&d.name, property))
 					&& !(base.motion.important.iter()).any(|name| covers(name, property))
 			};
-			let properties = (0..PROPERTIES.len())
-				.filter(|index| written(PROPERTIES[*index].name))
-				.collect();
+			tracks.record(*at, &style, written);
+		}
 
-			Frame {
-				at: *at,
-				style,
-				properties,
-			}
-		});
-
-		Some(frames.collect())
+		Some(tracks)
 	}
 
 	/// 見せるスタイルを入れ替え、配置に影響する違いがあれば印を付ける。
 	fn show(&mut self, id: NodeId, shown: Rc<Style>) {
 		let node = self.tree.nodes.get_mut(&id).expect("呼び出し元で確認済み");
 		let old = std::mem::replace(&mut node.style, shown.clone());
+
+		self.tree.layer_order.clear();
+
+		// 色や不透明度だけの変化では、配置済みのスクロール範囲は変わらない。
+		self.tree.needs_overflow |= crate::overflow::changes(&old, &shown);
+
+		// 子のない装飾の回転や色だけの動きは、ほかの要素の読み上げ位置を変えない。
+		if self.tree.visual_only {
+			// 親の遠近や視点だけが変わっても、奥行きのある子の投影が変わる。
+			let (before, after) = (&old.paint, &shown.paint);
+			let moved = before.has_transform()
+				|| after.has_transform()
+				// 不透明度が変わると、空間の共有と平面への合成が切り替わりうる。
+				|| before.keeps_depth != after.keeps_depth
+				|| before.keeps_depth && (before.opacity >= 1.0) != (after.opacity >= 1.0)
+				|| before.perspective != after.perspective
+				|| after.perspective.is_some()
+					&& before.perspective_origin != after.perspective_origin;
+			let decoration = node.children.is_empty()
+				&& node
+					.element()
+					.and_then(crate::semantics::shown_role)
+					.is_none();
+
+			self.tree.visual_only = old.text.hidden == shown.text.hidden && (!moved || decoration);
+		}
+
+		self.tree.check_row(id, Some(&old.paint));
 
 		if old.paint.backgrounds != shown.paint.backgrounds || old.paint.mask != shown.paint.mask {
 			let mut urls = old

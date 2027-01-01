@@ -116,13 +116,26 @@ async function setup(t, visibilityState) {
 	const { WasmHost } = await import("../../web/wasm-host.js");
 	const { mount } = await import("../../web/surface.js");
 
-	t.mock.method(WasmHost.prototype, "load", async function () {
+	const load = t.mock.method(WasmHost.prototype, "load", async function () {
 		this.exports = exports;
 		this.memory = new WasmMemory(exports);
 	});
 	t.mock.method(console, "error", () => {});
-	return { mount, canvas, observed, queries, cancellations, events, allocations, keys, exports };
+	return { mount, load, canvas, observed, queries, cancellations, events, allocations, keys, exports };
 }
+
+test("起動時に用意した Engine を一度だけ渡し、継続して使うサービスから外す", async (t) => {
+	const state = await setup(t, "visible");
+	const module = new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
+	const imports = () => ({});
+	const host = await state.mount("", { module, imports });
+
+	assert.equal(state.load.mock.callCount(), 1);
+	assert.equal(state.load.mock.calls[0].arguments[0], module);
+	assert.equal(host.services.imports, imports);
+	assert.ok(!("module" in host.services));
+	host.stop();
+});
 
 test("非表示の初期値と復帰を一度ずつ通知し、停止後は入力を受けず Wasm に確保を頼まない", async (t) => {
 	const state = await setup(t, "hidden");

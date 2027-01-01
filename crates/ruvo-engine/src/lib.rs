@@ -41,6 +41,7 @@ mod scroll;
 mod selection;
 mod semantics;
 mod service;
+mod sort;
 mod sourcemap;
 mod space;
 mod sticky;

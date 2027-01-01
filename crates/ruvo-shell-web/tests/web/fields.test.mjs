@@ -79,12 +79,15 @@ class Field extends Element {
 
 class Button extends Element {}
 
+/** 1行の入力欄から種類が切り替わったかを見分ける。 */
+class Multiline extends Field {}
+
 /** テスト専用の DOM と通知先を用意する。終了時に既存の環境を復元する。 */
 function setup(t) {
 	const page = Object.assign(new EventTarget(), {
 		body: new Element(), activeElement: null, hasFocus: () => true,
 		/** 要素の種類に対応する代役を返す。 */
-		createElement: (type) => type === "input" ? new Field()
+		createElement: (type) => type === "input" ? new Field() : type === "textarea" ? new Multiline()
 			: type === "button" ? new Button() : new Element(),
 	});
 	const environment = { HTMLInputElement: Field, HTMLButtonElement: Button, document: page };
@@ -123,6 +126,29 @@ function setup(t) {
 function field(id, label, value = "") {
 	return { id, label, value, role: "textbox", disabled: false, focused: false, bounds: [1, 2, 300, 50] };
 }
+
+test("同じ番号の入力欄で改行の可否が変わったときだけ欄を取り替える", (t) => {
+	const { access, actions } = setup(t);
+	const item = field("7", "メモ", "短い文");
+
+	access.render([item]);
+	const single = access.editor(7, 0);
+	const long = { ...item, multiline: true, value: "長い文\nの続き" };
+
+	access.render([long]);
+	const multiline = access.editor(7, 0);
+
+	assert.ok(multiline instanceof Multiline);
+	assert.equal(multiline.value, long.value);
+	assert.equal(single.isConnected, false);
+	access.render([{ ...long, label: "長いメモ" }]);
+	assert.equal(access.editor(7, 0), multiline);
+	access.render([item]);
+	assert.equal(multiline.isConnected, false);
+	assert.equal(access.editor(7, 0).constructor, Field);
+	multiline.dispatchEvent(new Event("focus"));
+	assert.deepEqual(actions, []);
+});
 
 test("直接フォーカスした欄を再利用し、64 ビットの番号と未確定の入力を保つ", async (t) => {
 	const { access, input, edits, actions } = setup(t);
@@ -283,4 +309,73 @@ test("スライダーへ移ったらブラウザのフォーカスも移し、�
 	access.render([item("1", "button", true, false), item("2", "slider", false, true)]);
 	assert.equal(document.activeElement, slider);
 	assert.equal(slider.tabIndex, -1);
+});
+
+test("長い読み上げ一覧の位置だけを変え、固定部分と要素の順序を保つ", async (t) => {
+	const { access } = setup(t);
+	const items = Array.from({ length: 104 }, (_, index) => ({
+		id: String(index),
+		role: "text",
+		label: "行 " + index,
+		bounds: [4, index * 18, 100, 18],
+	}));
+
+	access.update(JSON.stringify(items));
+	assert.equal(access.shift(2, 102, 104, -71), false);
+	await Promise.resolve();
+	const before = [...access.root.children];
+	const moves = before.map((element) => element.moves);
+
+	for (const offset of [-71, -48.25, 26]) {
+		assert.equal(access.shift(2, 102, 104, offset), true);
+		assert.equal(access.root.style.transform, `translateY(${offset}px)`);
+		assert.equal(before[2].style.top, "36px");
+		assert.equal(before[2].style.transform, undefined);
+
+		for (const index of [0, 1, 102, 103]) {
+			assert.equal(before[index].style.transform, `translateY(${-offset}px)`);
+		}
+	}
+
+	assert.equal(access.shift(2, 102, 105, -88), false);
+	assert.equal(access.shift(2, 102, 104, Infinity), false);
+	assert.deepEqual(access.root.children.map((element) => element.moves), moves);
+	access.render(items);
+	assert.equal(access.root.style.transform, "");
+	assert.equal(before[0].style.transform, "");
+	assert.equal(access.root.children[3], before[3]);
+	assert.equal(access.shift(0, 104, 104, -92), true);
+	assert.equal(access.shift(0, 104, 104, 0), true);
+	assert.equal(access.root.style.transform, "");
+});
+
+test("同じ行に押下処理を付け外ししても、操作と読み上げの状態が古い要素に残らない", (t) => {
+	const { access, actions } = setup(t);
+	const text = { ...field("9", "項目9"), role: "text", value: null, pressable: false };
+
+	access.render([text]);
+	const first = access.root.children[0];
+
+	assert.ok(!(first instanceof Button));
+	access.render([{ ...text, pressable: true, live: "polite", selected: true, language: "ja" }]);
+	const button = access.root.children[0];
+
+	assert.ok(button instanceof Button);
+	assert.equal(button.getAttribute("aria-live"), "polite");
+	assert.equal(button.getAttribute("aria-current"), "true");
+	assert.equal(button.getAttribute("lang"), "ja");
+	assert.equal(first.isConnected, false);
+	button.dispatchEvent(new Event("click"));
+	access.render([{ ...text, pressable: true }]);
+	assert.equal(access.root.children[0], button);
+	assert.equal(button.getAttribute("aria-live"), null);
+	assert.equal(button.getAttribute("aria-current"), null);
+	assert.equal(button.getAttribute("lang"), null);
+
+	access.render([text]);
+	assert.equal(access.root.children.length, 1);
+	assert.ok(!(access.root.children[0] instanceof Button));
+	button.dispatchEvent(new Event("click"));
+	access.root.children[0].dispatchEvent(new Event("click"));
+	assert.deepEqual(actions, [[9, 0]]);
 });

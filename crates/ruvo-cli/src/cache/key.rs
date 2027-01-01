@@ -219,6 +219,10 @@ pub fn engine_key(source: &Path, toolchain: &Toolchain, build: &Build) -> Result
 		feed(optimize.name().as_bytes());
 	}
 
+	if let Some(flag) = build.wasm_link_flag() {
+		feed(flag.as_bytes());
+	}
+
 	if build.remaps_paths() {
 		let prefixes = path_prefixes(source);
 

@@ -226,10 +226,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let old = element.image.take();
 		let id = self.next_image;
 
-		element.image = source.map(|source| ImageState::new(id, source));
+		element.image = source.map(|source| Box::new(ImageState::new(id, source)));
 
 		if let Some(old) = old {
-			self.tree.release_image(old);
+			self.tree.release_image(*old);
 		}
 
 		let Some(source) = source else {

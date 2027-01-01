@@ -3,24 +3,49 @@
  */
 
 import { showDiagnostic } from "./diagnostics.js";
-import { openPath } from "./entry-path.js";
-import { imports } from "./features.js";
-import { mount } from "./surface.js";
+import { compileEngine } from "./engine.js";
 
-/** 同梱ファイルを同じディレクトリから読み込んで画面を表示する。 */
-async function start() {
-	const resources = fetch(new URL("resources.json", import.meta.url));
-	const [response] = await Promise.all([resources, import("./application.js")]);
+/**
+ * Engine の取得中に素材の本文まで読み終える。
+ *
+ * @param {AbortSignal} signal 起動の中断を伝える
+ * @returns {Promise<string>} 素材とスタイルの JSON
+ */
+async function loadResources(signal) {
+	const response = await fetch(new URL("resources.json", import.meta.url), { signal });
 
 	if (!response.ok) {
-		throw new Error((navigator.language.startsWith("ja") ? `素材を読み込めません（${response.status}）` : `Cannot load the assets (${response.status})`));
+		const message = navigator.language.startsWith("ja")
+			? `素材を読み込めません（${response.status}）`
+			: `Cannot load the assets (${response.status})`;
+
+		throw new Error(message);
 	}
 
-	openPath();
-	await mount(await response.text(), { imports });
+	return response.text();
 }
 
-start().catch((error) => {
-	console.error(error);
-	showDiagnostic(String(error));
-});
+/** 読み込みを並行して始め、アプリの登録とホストの準備が両方終わってから起動する。 */
+async function start() {
+	const loading = new AbortController();
+
+	try {
+		const [module, initial, { mount }, { imports }, { openPath }] = await Promise.all([
+			compileEngine(loading.signal),
+			loadResources(loading.signal),
+			import("./surface.js"),
+			import("./features.js"),
+			import("./entry-path.js"),
+			import("./application.js"),
+		]);
+
+		openPath();
+		await mount(initial, { imports, module });
+	} catch (error) {
+		loading.abort();
+		console.error(error);
+		showDiagnostic(String(error));
+	}
+}
+
+void start();

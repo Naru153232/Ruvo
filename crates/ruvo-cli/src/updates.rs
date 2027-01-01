@@ -43,17 +43,28 @@ fn custom_registry(root: &Path) -> bool {
 	root.ancestors()
 		.chain(home.as_deref())
 		.flat_map(|folder| {
-			[".npmrc", "bunfig.toml", ".bunfig.toml", ".yarnrc", ".yarnrc.yml"]
-				.map(|name| folder.join(name))
+			[
+				".npmrc",
+				"bunfig.toml",
+				".bunfig.toml",
+				".yarnrc",
+				".yarnrc.yml",
+			]
+			.map(|name| folder.join(name))
 		})
 		.filter_map(|path| fs::read_to_string(path).ok())
 		.any(|text| {
 			// `//registry.npmjs.org/:_authToken` のような認証の行は、取得先を変えない。
 			text.lines().any(|line| {
 				line.trim_start().starts_with("registry")
-					|| [":registry", "npmRegistryServer", "npmScopes", "install.scopes"]
-						.iter()
-						.any(|word| line.contains(word))
+					|| [
+						":registry",
+						"npmRegistryServer",
+						"npmScopes",
+						"install.scopes",
+					]
+					.iter()
+					.any(|word| line.contains(word))
 			})
 		})
 }
