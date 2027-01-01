@@ -1,10 +1,12 @@
 //! 実際の SDK を読み、並べ替えの確定前後で各行の表示位置を追う。
 
 mod common;
+#[path = "reorder/scroll.rs"]
+mod scroll;
 
 use common::App;
 use ruvo_compiler::Compiler;
-use ruvo_platform::{Event, JsEngine, PointerKind, PointerPhase, Rect, Viewport, WheelEvent};
+use ruvo_platform::{Event, JsEngine, PointerKind, PointerPhase, Rect, Viewport};
 
 /// 中央に背の高い行を挟み、並べ替え先と指を離す位置に少し差を付ける。
 fn list(js: impl JsEngine, css: &str) -> App<impl JsEngine> {
@@ -226,71 +228,6 @@ fn drop_preserves_horizontal_translation() {
 	}
 
 	assert_eq!(grips(&app)[1].y, goal);
-	assert!(app.errors().is_empty(), "{:?}", app.errors());
-}
-
-/// 並べ替え後に親が描き直さなくても、上の行の最初の高さ変更から表示位置を保つ。
-#[test]
-fn first_resize_after_drop_keeps_the_scroll_anchor() {
-	let source = r#"
-		import { ReorderableList, View, moveItem, state } from "ruvo";
-		import "./App.css";
-		const rows = state(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]);
-		const expanded = state(false);
-
-		/** 一覧の外へスクロールした行の中身だけを再配置する。 */
-		function First() {
-			return <View style={{ height: expanded.value ? 68 : 28 }}
-				onLayout={event => console.log("first-" + event.height)} />;
-		}
-
-		/** 親の並べ替えが済んだ後、先頭行の読み込みが終わる。 */
-		export default function App() {
-			return <ReorderableList
-				height={230}
-				data={rows.value}
-				keyExtractor={item => item}
-				itemLabel={item => "grip-" + item}
-				renderItem={item => item === "A" ? <First /> : <View style={{ height: 28 }} />}
-				onMove={(from, to) => {
-					rows.value = moveItem(rows.value, from, to);
-					setTimeout(() => { expanded.value = true; }, 400);
-				}}
-			/>;
-		}
-	"#;
-	let mut app = fixture(ruvo_js_quickjs::QuickJsEngine::new().unwrap(), source, "");
-
-	assert!(app.engine.handle(Event::Wheel(WheelEvent {
-		x: 50.0,
-		y: 50.0,
-		delta_x: 0.0,
-		delta_y: 90.0,
-	})));
-	app.advance(16.0);
-
-	let from = grip(&app, "D");
-	let goal = grip(&app, "E").y;
-	let x = from.x + 20.0;
-	let record = app.record.clone();
-	// 先頭行の実測値で、行自体が伸びたことを確認する。
-	let expanded = || record.borrow().logs.iter().any(|entry| entry == "first-68");
-
-	app.pointer(PointerKind::Mouse, PointerPhase::Down, x, from.y + 20.0);
-	app.pointer(PointerKind::Mouse, PointerPhase::Move, x, goal + 15.0);
-	app.advance(16.0);
-	app.pointer(PointerKind::Mouse, PointerPhase::Up, x, goal + 15.0);
-	app.advance(0.0);
-	app.advance(200.0);
-	assert_eq!(grip(&app, "D").y, goal);
-	assert!(!expanded());
-
-	// 高さが変わる描画と、その次の描画の両方で表示位置を保つ。
-	app.advance(200.0);
-	assert!(expanded());
-	assert_eq!(grip(&app, "D").y, goal);
-	app.advance(16.0);
-	assert_eq!(grip(&app, "D").y, goal);
 	assert!(app.errors().is_empty(), "{:?}", app.errors());
 }
 

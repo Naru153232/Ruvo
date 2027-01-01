@@ -126,6 +126,11 @@ impl Input {
 		!self.presses.is_empty()
 	}
 
+	/// 一覧そのものを動かす指と、部品が操作を引き受けた指を区別する。
+	pub(crate) fn holds_pointer(&self) -> bool {
+		self.presses.values().any(|press| press.held)
+	}
+
 	/// キャレットを見せるかを返す。
 	pub fn caret_visible(&self, now: Time) -> bool {
 		self.caret.visible(now)
