@@ -215,6 +215,17 @@ impl Build {
 		!matches!(self.optimize, None | Some(Optimization::Debug))
 	}
 
+	/// 記号を除く Web 配布版だけ、リンク後にアドレス用の余分なバイトを詰める。
+	/// デバッグ情報はコードの位置に依存するので、調査用のビルドには適用しない。
+	pub(super) fn wasm_link_flag(&self) -> Option<&'static str> {
+		match (self.platform, self.optimize) {
+			("web", Some(Optimization::Balanced | Optimization::Size)) => {
+				Some("-Clink-arg=--compress-relocations")
+			}
+			_ => None,
+		}
+	}
+
 	/// Cargo とキャッシュの両方で同じ順序の機能名を使う。
 	pub(super) fn cargo_features(&self) -> String {
 		if self.optimize.is_none() {

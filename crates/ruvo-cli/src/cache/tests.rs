@@ -47,6 +47,37 @@ fn build() -> Build {
 	}
 }
 
+/// 位置情報を必要とする開発・調査用の Web ビルドと他のホストにはリンク設定を足さない。
+#[test]
+fn wasm_relocations_only_shrink_stripped_web_packages() {
+	let mut web = Build {
+		platform: "web",
+		target: "wasm32-unknown-unknown".into(),
+		..build()
+	};
+
+	assert_eq!(web.wasm_link_flag(), None);
+
+	for mode in [Optimization::Debug, Optimization::Speed] {
+		web.optimize = Some(mode);
+		assert_eq!(web.wasm_link_flag(), None);
+	}
+
+	for mode in [Optimization::Balanced, Optimization::Size] {
+		web.optimize = Some(mode);
+		assert_eq!(
+			web.wasm_link_flag(),
+			Some("-Clink-arg=--compress-relocations")
+		);
+		let native = Build {
+			optimize: Some(mode),
+			..build()
+		};
+
+		assert_eq!(native.wasm_link_flag(), None);
+	}
+}
+
 /// Apple の共通処理と描画、QuickJS、開発用の接続の変更は、それぞれを使うホストだけに反映する。
 #[test]
 fn host_keys_follow_target_and_development_dependencies() {
