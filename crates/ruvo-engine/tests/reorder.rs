@@ -7,10 +7,11 @@ use ruvo_compiler::Compiler;
 use ruvo_platform::{Event, JsEngine, PointerKind, PointerPhase, Rect, Viewport};
 
 /// 中央に背の高い行を挟み、並べ替え先と指を離す位置に少し差を付ける。
-fn list(js: impl JsEngine) -> App<impl JsEngine> {
+fn list(js: impl JsEngine, css: &str) -> App<impl JsEngine> {
 	let root = tempfile::tempdir().unwrap();
 	let source = r#"
 		import { ReorderableList, View, moveItem, state } from "ruvo";
+		import "./App.css";
 		const rows = state(["A", "B", "C", "D", "E"]);
 
 		/** 並べ替えの通知を受けた更新で、親がその場で並びを変える。 */
@@ -25,6 +26,7 @@ fn list(js: impl JsEngine) -> App<impl JsEngine> {
 		}
 	"#;
 	std::fs::write(root.path().join("App.tsx"), source).unwrap();
+	std::fs::write(root.path().join("App.css"), css).unwrap();
 	let mut compiler = Compiler::new(root.path(), "App.tsx");
 	let mut app = App::from_js(js);
 
@@ -52,7 +54,7 @@ fn grips(app: &App<impl JsEngine>) -> [Rect; 5] {
 
 /// 並びが変わっても離した直後の絵は動かず、各行が残りの距離だけを移動する。
 fn check_drop(js: impl JsEngine, down: bool, wait: f64) {
-	let mut app = list(js);
+	let mut app = list(js, "");
 	let before = grips(&app);
 	let (from, to, sign) = if down { (1, 3, 1.0) } else { (3, 1, -1.0) };
 	let height = before[1].y - before[0].y;
@@ -124,7 +126,7 @@ fn drop_keeps_row_positions() {
 /// 動きを減らす設定のときも、キャンセルで元に戻せて、次の移動をすぐに確定できる。
 #[test]
 fn reduced_motion_respects_cancel_and_skips_settling() {
-	let mut app = list(ruvo_js_quickjs::QuickJsEngine::new().unwrap());
+	let mut app = list(ruvo_js_quickjs::QuickJsEngine::new().unwrap(), "");
 	let mut viewport = Viewport::new(400.0, 300.0, 1.0);
 
 	viewport.reduced_motion = true;
@@ -153,6 +155,38 @@ fn reduced_motion_respects_cancel_and_skips_settling() {
 
 	app.advance(320.0);
 	assert_eq!(grips(&app)[1].y, before[3].y);
+	assert!(app.errors().is_empty(), "{:?}", app.errors());
+}
+
+/// 行間や補間時間を変えたときも、移動距離を実際の配置から求める。
+#[test]
+fn custom_separation_and_transition() {
+	let mut app = list(
+		ruvo_js_quickjs::QuickJsEngine::new().unwrap(),
+		".ruvo-reorder { gap: 5px }\n\
+		.ruvo-reorder-row:not(.ruvo-reorder-lifted) { transition: transform 400ms linear }",
+	);
+	let before = grips(&app);
+	let x = before[1].x + 20.0;
+	let y = before[1].y + 20.0;
+	let goal = before[3].y;
+
+	app.pointer(PointerKind::Mouse, PointerPhase::Down, x, y);
+	app.advance(16.0);
+	app.pointer(PointerKind::Mouse, PointerPhase::Move, x, goal + 8.0);
+	app.advance(32.0);
+	let last = grips(&app);
+
+	assert!((last[1].y - goal + 12.0).abs() < 0.1, "{last:?}");
+	app.pointer(PointerKind::Mouse, PointerPhase::Up, x, goal + 8.0);
+	app.advance(0.0);
+	assert_eq!(grips(&app), last);
+	app.advance(200.0);
+	let half = grips(&app);
+
+	assert!((half[1].y - goal + 6.0).abs() < 0.1, "{half:?}");
+	app.advance(200.0);
+	assert_eq!(grips(&app)[1].y, goal);
 	assert!(app.errors().is_empty(), "{:?}", app.errors());
 }
 

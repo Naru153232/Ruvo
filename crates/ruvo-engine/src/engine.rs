@@ -2,6 +2,7 @@
 
 mod host_events;
 mod layer;
+mod reorder;
 mod requests;
 mod updates;
 
@@ -1007,6 +1008,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		self.dirty |= changed;
 		self.tree.revealed.clear();
+		let positions = self.reorder_positions();
 
 		let mut restyler = Restyler {
 			tree: &mut self.tree,
@@ -1027,6 +1029,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 			layout(&mut self.tree, &mut self.text, &self.viewport);
 			self.apply_containers(now);
+			self.settle_rows(positions, now);
 			overflow::update(&mut self.tree);
 			self.restore_anchors(anchors);
 			let moved = self.keep_pages(pages);

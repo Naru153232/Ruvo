@@ -13,7 +13,8 @@ pub use property::{PROPERTIES, covers};
 use property::{Value, mix};
 pub(crate) use tracks::Tracks;
 
-use crate::css::style::{AnimationSpec, Easing, Jump, Style, Timing};
+use crate::css::style::{AnimationSpec, Easing, Jump, Style, Timing, TransformOp};
+use crate::css::value::Length;
 
 /// 動きのない要素や文字列には、2つの一覧の領域を持たせない。
 #[derive(Default)]
@@ -60,6 +61,41 @@ enum Progress {
 }
 
 impl NodeMotion {
+	/// 並べ替えは元へ戻る動きではないため、遷移の反転で時間を短くしない。
+	pub(crate) fn settle_y(&mut self, base: &Style, offset: f32, now: Time) -> bool {
+		let mut specs = base.motion.transitions.iter().rev();
+		let Some(spec) = specs.find(|spec| covers(&spec.property, "transform")) else {
+			return false;
+		};
+
+		if !offset.is_finite() || spec.timing.duration + spec.timing.delay <= 0.0 {
+			return false;
+		}
+
+		let index = PROPERTIES
+			.iter()
+			.position(|p| p.name == "transform")
+			.expect("変形");
+		let transitions = &mut self.active.get_or_insert_default().transitions;
+		transitions.retain(|item| item.property != index);
+
+		if offset != 0.0 || !base.paint.transform.is_empty() {
+			let shift = TransformOp::Translate(Length::ZERO, Length::px(offset), 0.0);
+			let from = Value::Transform(vec![shift]);
+
+			transitions.push(Running {
+				property: index,
+				origin: from.clone(),
+				from,
+				to: (PROPERTIES[index].get)(base),
+				start: now,
+				timing: spec.timing.clone(),
+				shortening: 1.0,
+			});
+		}
+		true
+	}
+
 	/// 動いているものがあるかを返す。
 	pub fn is_active(&self) -> bool {
 		self.active
