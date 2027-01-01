@@ -1,5 +1,6 @@
 //! 要素に当てはまる宣言を集め、優先順位の順に反映してスタイルを決める。
 
+use std::borrow::Cow;
 use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -90,6 +91,36 @@ struct Index {
 	generated: [Vec<usize>; 2],
 }
 
+impl Index {
+	/// 1本の索引なら、作成時に重複を除いて書いた順に並べてあるものをそのまま使う。
+	fn candidates<E: Element>(&self, element: E, generated: Option<usize>) -> Cow<'_, [usize]> {
+		if let Some(which) = generated {
+			return Cow::Borrowed(&self.generated[which]);
+		}
+
+		let mut joined = Vec::new();
+
+		element.each_class(&mut |class| {
+			if let Some(list) = self.classes.get(class) {
+				if joined.is_empty() {
+					joined.reserve(self.others.len() + list.len());
+					joined.extend_from_slice(&self.others);
+				}
+				joined.extend_from_slice(list);
+			}
+		});
+
+		if joined.is_empty() {
+			return Cow::Borrowed(&self.others);
+		}
+
+		// 同じルールが複数のクラスやタグの索引に入っていても、照合は1回に限る。
+		joined.sort_unstable();
+		joined.dedup();
+		Cow::Owned(joined)
+	}
+}
+
 /// 宣言を読むときの、要素の周りの値。
 #[derive(Clone, Copy)]
 pub struct Around<'a> {
@@ -125,6 +156,7 @@ pub struct Reverting<'a> {
 }
 
 /// 集めた宣言と、その強さの組。
+#[derive(Clone, Copy)]
 struct Found<'a> {
 	declaration: &'a Declaration,
 	group: Group,
@@ -399,12 +431,12 @@ impl StyleSet {
 		// 戻す先は、弱い宣言だけでもう一度計算して求める。弱い組の結果は、強い組の計算でも使う。
 		for group in groups {
 			let weaker = declarations.iter().filter(|found| found.group < group);
-			let style = compute_style(weaker, around, &origins);
+			let style = compute_style(weaker.copied().collect(), around, &origins);
 
 			origins.0.push((group, style));
 		}
 
-		compute_style(&declarations, around, &origins)
+		compute_style(declarations, around, &origins)
 	}
 
 	/// ルールの索引を作る。
@@ -446,22 +478,7 @@ impl StyleSet {
 		viewport: &Viewport,
 	) -> Vec<Found<'a>> {
 		let index = self.index.get_or_init(|| self.build_index());
-		let mut candidates = match generated {
-			Some(which) => index.generated[which].clone(),
-			None => index.others.clone(),
-		};
-
-		if generated.is_none() {
-			element.each_class(&mut |class| {
-				if let Some(list) = index.classes.get(class) {
-					candidates.extend_from_slice(list);
-				}
-			});
-		}
-
-		// 書いた順に調べる。
-		candidates.sort_unstable();
-		candidates.dedup();
+		let candidates = index.candidates(element, generated);
 		let mut found: Vec<((Priority, Group), &Declaration)> = Vec::new();
 		let facts = Facts {
 			viewport,
@@ -469,7 +486,7 @@ impl StyleSet {
 			vars: None,
 		};
 
-		for order in candidates {
+		for &order in candidates.iter() {
 			let (source, at) = index.rules[order];
 			let rule = match source {
 				Some(source) => &self.sheets[source].sheet.rules[at],
@@ -602,20 +619,8 @@ fn survives_all(name: &str) -> bool {
 }
 
 /// 並べ替え済みの宣言からスタイルを作る。
-fn compute_style<'a>(
-	declarations: impl IntoIterator<Item = &'a Found<'a>>,
-	around: Around<'_>,
-	origins: &Origins,
-) -> Style {
+fn compute_style(mut declarations: Vec<Found<'_>>, around: Around<'_>, origins: &Origins) -> Style {
 	let parent = around.parent;
-	let around_of = |found: &Found<'_>| Around {
-		origins: Some(Reverting {
-			origins,
-			group: found.group,
-		}),
-		..around
-	};
-	let mut declarations: Vec<&Found<'_>> = declarations.into_iter().collect();
 
 	// `all` はほぼすべての値を書き換えるので、それより弱い宣言は読まなくてよい。
 	if let Some(last) = declarations
@@ -634,35 +639,7 @@ fn compute_style<'a>(
 
 	style.text.vars = compute_vars(&declarations, &parent.text.vars, origins);
 	style.text.scale = TextScale::new(around.viewport.font_scale);
-	// `em` は文字の大きさに、`currentColor` は文字の色に、`flex-direction` は `display` に
-	// 依存するので、先に反映する。`all` は、それより強い宣言の前に反映する。
-	let (first, rest): (Vec<&Found<'_>>, Vec<&Found<'_>>) = declarations
-		.iter()
-		.copied()
-		.filter(|found| !found.declaration.name.starts_with("--"))
-		.partition(|found| {
-			matches!(
-				&*found.declaration.name,
-				"all" | "font-size" | "color" | "display" | "direction"
-			)
-		});
-
-	for found in first {
-		apply_one(&mut style, found.declaration, around_of(found));
-	}
-
-	// `lh` を使う値より先に、行の高さを決める。
-	let mut rest = rest;
-
-	rest.sort_by_key(|found| &*found.declaration.name != "line-height");
-
-	if let Some(factor) = style.text.line_height_factor {
-		style.text.font.line_height = Some(factor * style.text.font.size);
-	}
-
-	for found in rest {
-		apply_one(&mut style, found.declaration, around_of(found));
-	}
+	apply_in_order(&mut style, &declarations, around, origins);
 
 	// 根の行の高さは、子孫の `rlh` のために変数で渡す。
 	if around.root_font_size.is_none() {
@@ -702,6 +679,58 @@ fn compute_style<'a>(
 	}
 
 	style
+}
+
+/// ほかの宣言が参照する値から順に反映する。各段階で優先順と記述順は変えない。
+fn apply_in_order(
+	style: &mut Style,
+	declarations: &[Found<'_>],
+	around: Around<'_>,
+	origins: &Origins,
+) {
+	let around_of = |found: &Found<'_>| Around {
+		origins: Some(Reverting {
+			origins,
+			group: found.group,
+		}),
+		..around
+	};
+
+	// `em` は文字の大きさに、`currentColor` は文字の色に、`flex-direction` は `display` に
+	// 依存するので、先に反映する。`all` は、それより強い宣言の前に反映する。
+	let first = |name: &str| {
+		matches!(
+			name,
+			"all" | "font-size" | "color" | "display" | "direction"
+		)
+	};
+
+	for found in declarations
+		.iter()
+		.filter(|item| first(&item.declaration.name))
+	{
+		apply_one(style, found.declaration, around_of(found));
+	}
+
+	if let Some(factor) = style.text.line_height_factor {
+		style.text.font.line_height = Some(factor * style.text.font.size);
+	}
+
+	// 別の配列に分けたり並べ替えたりせず、優先順を保って `lh` の基準を先に決める。
+	for found in declarations
+		.iter()
+		.filter(|item| &*item.declaration.name == "line-height")
+	{
+		apply_one(style, found.declaration, around_of(found));
+	}
+
+	for found in declarations {
+		let name = &*found.declaration.name;
+
+		if !name.starts_with("--") && name != "line-height" && !first(name) {
+			apply_one(style, found.declaration, around_of(found));
+		}
+	}
 }
 
 /// 宣言を1つ反映する。
@@ -778,23 +807,20 @@ fn var_name(name: &Rc<str>) -> Rc<str> {
 }
 
 /// 親の変数に、この要素の変数を重ねる。なければ親と共有する。
-fn compute_vars(declarations: &[&Found<'_>], parent: &Vars, origins: &Origins) -> Vars {
-	let own: Vec<_> = declarations
-		.iter()
-		.filter(|found| {
-			let name = &*found.declaration.name;
+fn compute_vars(declarations: &[Found<'_>], parent: &Vars, origins: &Origins) -> Vars {
+	let own = declarations.iter().filter(|found| {
+		let name = &*found.declaration.name;
 
-			name.starts_with("--") || name == "accent-color"
-		})
-		.collect();
+		name.starts_with("--") || name == "accent-color"
+	});
 
-	if own.is_empty() {
+	if own.clone().next().is_none() {
 		return parent.clone();
 	}
 
 	let mut vars: HashMap<_, _> = (**parent).clone();
 
-	for found in &own {
+	for found in own.clone() {
 		let declaration = found.declaration;
 		let name = var_name(&declaration.name);
 		let reverting = Reverting {
@@ -831,11 +857,17 @@ fn compute_vars(declarations: &[&Found<'_>], parent: &Vars, origins: &Origins) -
 	}
 
 	// 他の変数への参照は、CSSの仕様どおり、宣言した要素で展開してから子に継承する。
+	let with_var = own
+		.map(|found| found.declaration)
+		.filter(|declaration| declaration.has_var);
+
+	if with_var.clone().next().is_none() {
+		return Rc::new(vars);
+	}
+
 	let all: Vars = Rc::new(vars.clone());
 
-	let with_var = own.iter().map(|found| found.declaration);
-
-	for declaration in with_var.filter(|declaration| declaration.has_var) {
+	for declaration in with_var {
 		let name = var_name(&declaration.name);
 
 		match expand_vars(&declaration.value, &all) {
