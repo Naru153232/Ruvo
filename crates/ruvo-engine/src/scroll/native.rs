@@ -8,6 +8,7 @@ use ruvo_platform::{Color, JsEngine, NodeId, Platform, Point, Rect, Scene, TextS
 use serde_json::json;
 
 use super::options;
+use crate::containing::scrollers;
 use crate::css::length::Length;
 use crate::css::style::{Display, Overflow};
 use crate::engine::Engine;
@@ -372,13 +373,24 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return false;
 		};
 
-		let chain = self.scroll_chain(target, delta);
-		// 余りを渡さない内側の要素の上では、端に着いていてもページを動かさない。
-		let held = self.holds_scroll(target, delta) && chain.last().copied() != self.native;
+		let mut inside = true;
 
-		held || (chain.into_iter())
-			.take_while(|id| Some(*id) != self.native)
-			.any(|id| self.scroll_step(id, delta).0 != self.tree.nodes[&id].layout.scroll)
+		for id in scrollers(&self.tree, target) {
+			// 任せた枠より外側でも、最初に余りを止める要素までは調べる。
+			if self.contains_scroll(id, delta) {
+				return Some(id) != self.native;
+			}
+
+			if Some(id) == self.native {
+				inside = false;
+			}
+
+			if inside && self.scroll_step(id, delta).0 != self.tree.nodes[&id].layout.scroll {
+				return true;
+			}
+		}
+
+		false
 	}
 
 	/// 任せた要素の見えている範囲に、OS の表示を重ねる要素があるかを返す。

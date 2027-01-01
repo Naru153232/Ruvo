@@ -295,11 +295,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// `overscroll-behavior` の指定で、この向きの余りを外側に渡さない要素か。
 	fn contains_scroll(&self, id: NodeId, delta: Point) -> bool {
 		let style = &self.tree.nodes[&id].style.layout;
-		let range = self.user_range(id).size();
 
 		match delta.x.abs() > delta.y.abs() {
-			true => style.overscroll_x != Overscroll::Auto && range.x > 0.0,
-			false => style.overscroll_y != Overscroll::Auto && range.y > 0.0,
+			true => style.overscroll_x != Overscroll::Auto && self.user_range(id).size().x > 0.0,
+			false => style.overscroll_y != Overscroll::Auto && self.user_range(id).size().y > 0.0,
 		}
 	}
 
@@ -320,8 +319,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// `travel` の向きの指を、余りを渡さない要素が受け持つか。受け持つ指は、外側の引く操作に渡さない。
 	pub(crate) fn holds_scroll(&self, target: NodeId, travel: Point) -> bool {
-		(self.scroll_chain(target, travel).last())
-			.is_some_and(|id| self.contains_scroll(*id, travel))
+		scrollers(&self.tree, target).any(|id| self.contains_scroll(id, travel))
 	}
 
 	/// [`Engine::holds_scroll`] を画面の位置で調べる。OS のシートを持つホストが使う。
