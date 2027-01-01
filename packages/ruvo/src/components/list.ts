@@ -155,9 +155,10 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		...others
 	} = props;
 	// 並べ替え中の行と確定の通知は SDK 内で使い、表示要素には渡さない。
-	const { ruvoKeep: keep, ruvoReordered, ...passed } = others as typeof others & {
+	const { ruvoKeep: keep, ruvoReordered, ruvoScrollRange, ...passed } = others as typeof others & {
 		ruvoKeep?: number;
 		ruvoReordered?: boolean;
+		ruvoScrollRange?: { limit?: number };
 	};
 	const rest = scrollAttributes(passed);
 	const items = givenItems ?? data ?? [];
@@ -577,6 +578,11 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	// 参照を付け直さなくても、最後に表示できた行と向きで移動する。
 	useLayoutEffect(() => {
 		box.current = layout;
+
+		// 持ち上げた行のはみ出しでスクロール範囲が広がっても、行の末尾より先へ進めない。
+		if (ruvoScrollRange) {
+			ruvoScrollRange.limit = limit;
+		}
 	}, [layout]);
 
 	const attach = useForwardedHandle<ElementHandle, VirtualListHandle<T>>(ref, (element) => {

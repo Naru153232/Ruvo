@@ -21,11 +21,15 @@ function scroll(top: number, left = 0): void {
 }
 
 test("並べ替えの確定時だけ先頭の行を追わず、次の実測から位置の補正を戻す", () => {
+	const range = { limit: -1 };
 	const props = {
 		data: items, keyExtractor: (n: number) => n, height: 100, estimatedItemSize: 40, renderItem,
+		ruvoScrollRange: range,
 	};
 	render(jsx(VirtualList<number>, props));
 	assert.equal(host.root!.props["data-ruvo-anchor"], "y");
+	assert.equal(range.limit, 300);
+	assert.equal("ruvoScrollRange" in host.root!.props, false);
 
 	const moved = { ...props, data: [1, 2, 3, 0, ...items.slice(4)], ruvoReordered: true };
 	render(jsx(VirtualList<number>, moved));
@@ -36,6 +40,10 @@ test("並べ替えの確定時だけ先頭の行を追わず、次の実測か�
 	assert.ok(row);
 	host.emit(row.id, "measure", { width: 100, height: 52 });
 	assert.equal(host.root!.props["data-ruvo-anchor"], "y");
+	assert.equal(range.limit, 312);
+
+	render(jsx(VirtualList<number>, { ...props, data: [0] }));
+	assert.equal(range.limit, 0);
 });
 
 for (const threshold of [0, undefined]) {
