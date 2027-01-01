@@ -110,3 +110,38 @@ fn tracks_parent_perspective_and_origin() {
 		assert!((moved.width - width).abs() < 0.01, "{name}: {moved:?}");
 	}
 }
+
+/// 奥行きを共有する親子の変形は、平面に戻す前に打ち消し合う。
+#[test]
+fn projects_shared_depth_once() {
+	let ops = r#"
+		["create", 1, "view"], ["root", 1], ["prop", 1, "class", "stage"],
+		["create", 2, "view"], ["insert", 1, 2, null], ["prop", 2, "class", "plane"],
+		["create", 3, "text"], ["insert", 2, 3, null],
+		["text", 4, "奥行き"], ["insert", 3, 4, null]
+	"#;
+	let css = ".stage { perspective: 200px; perspective-origin: 0 0 }
+		.plane { position: relative; width: 200px; height: 100px;
+			transform: translateZ(-100px); transform-style: preserve-3d }
+		text { position: absolute; left: 60px; width: 42px; height: 25px;
+			transform: translateZ(100px) }";
+
+	for (extra, expected) in [("", (60.0, 42.0)), (".plane{opacity:0.5}", (40.0, 28.0))] {
+		let app = App::with_ops(ops, &format!("{css}{extra}"));
+		let rect = app.engine.semantics()[0].bounds;
+
+		assert_eq!((rect.x, rect.width), expected);
+	}
+
+	// 平面にまとめた次のフレームからは、さらに外側の遠近は子の奥行きに効かない。
+	let fade = ".plane { transform: none; animation: fade 1s linear }
+		@keyframes fade { from { opacity: 1 } to { opacity: 0.5 } }";
+	let mut app = App::with_ops(ops, &format!("{css}{fade}"));
+
+	assert_eq!(app.engine.semantics()[0].bounds.x, 120.0);
+	app.advance(250.0);
+	assert!(!app.engine.keeps_semantics());
+	assert_eq!(app.engine.semantics()[0].bounds.x, 60.0);
+	app.advance(250.0);
+	assert!(app.engine.keeps_semantics());
+}

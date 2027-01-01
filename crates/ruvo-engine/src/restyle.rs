@@ -503,6 +503,9 @@ impl Restyler<'_> {
 			let (before, after) = (&old.paint, &shown.paint);
 			let moved = before.has_transform()
 				|| after.has_transform()
+				// 不透明度が変わると、空間の共有と平面への合成が切り替わりうる。
+				|| before.keeps_depth != after.keeps_depth
+				|| before.keeps_depth && (before.opacity >= 1.0) != (after.opacity >= 1.0)
 				|| before.perspective != after.perspective
 				|| after.perspective.is_some()
 					&& before.perspective_origin != after.perspective_origin;
