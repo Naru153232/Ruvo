@@ -201,6 +201,8 @@ pub struct Tree {
 	pub recolor: BTreeSet<NodeId>,
 	/// `position: absolute` と `fixed` の要素。
 	pub out_of_flow: BTreeSet<NodeId>,
+	/// OS の表示を重ねる候補。表示中か、どのスクロールの中かは使うときに調べる。
+	pub surfaces: BTreeSet<NodeId>,
 	/// `float` の要素が、一度でもあったか。なければ、回り込みを調べない。
 	pub uses_floats: bool,
 	/// `position: sticky` の要素と、ずらした位置を戻していない要素。
@@ -365,6 +367,13 @@ impl Node {
 }
 
 impl ElementData {
+	/// OS の表示を重ねる種類か、そうする属性を持っているかを返す。
+	fn has_surface(&self) -> bool {
+		matches!(&*self.tag, "video" | "native")
+			|| self.text("data-glass").is_some()
+			|| self.text("data-control").is_some()
+	}
+
 	/// 属性が真かを返す。
 	pub fn flag(&self, name: &str) -> bool {
 		match self.props.get(name) {
@@ -460,6 +469,10 @@ impl Tree {
 	/// ノードを加える。番号 `0` はアプリ全体を表し、大きな番号は擬似要素が使うので使えない。
 	fn add(&mut self, id: NodeId, content: Content) {
 		if id != 0 && !pseudo::is_generated(id) && !self.nodes.contains_key(&id) {
+			if matches!(&content, Content::Element(element) if element.has_surface()) {
+				self.surfaces.insert(id);
+			}
+
 			self.nodes.insert(id, Node::new(content));
 		}
 	}
@@ -636,6 +649,14 @@ impl Tree {
 			false => element.props.insert(name.to_owned(), value.clone()),
 		};
 
+		if matches!(name, "data-glass" | "data-control") {
+			if element.has_surface() {
+				self.surfaces.insert(id);
+			} else {
+				self.surfaces.remove(&id);
+			}
+		}
+
 		let flag = |name| element.props.get(name).and_then(Value::as_bool);
 		let locked = flag("readOnly") == Some(true) || flag("editable") == Some(false);
 
@@ -728,6 +749,7 @@ impl Tree {
 			self.modals.retain(|target| *target != id);
 
 			self.out_of_flow.remove(&id);
+			self.surfaces.remove(&id);
 			self.sticky.remove(&id);
 			self.moving.remove(&id);
 			self.revealed.remove(&id);

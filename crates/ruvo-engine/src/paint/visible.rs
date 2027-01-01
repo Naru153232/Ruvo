@@ -7,7 +7,7 @@ use ruvo_platform::{NodeId, Point, Rect, Size, Transform};
 use super::depth::has_depth;
 use super::stacking::{Stacking, is_fixed_to_screen};
 use crate::css::style::{Display, PaintStyle};
-use crate::tree::{Node, Tree};
+use crate::tree::Tree;
 
 /// 調べている範囲。
 struct Search<'a> {
@@ -59,7 +59,7 @@ impl Search<'_> {
 			return true;
 		}
 
-		if self.keeps_surfaces && has_surface(node) {
+		if self.keeps_surfaces && (node.is_text_field() || self.tree.surfaces.contains(&id)) {
 			return true;
 		}
 
@@ -167,14 +167,6 @@ impl Search<'_> {
 			&& low(|at| at.y) - blur < self.clip.bottom()
 			&& high(|at| at.y) + blur > self.clip.y
 	}
-}
-
-/// OS の表示を重ねる要素か、入力中の状態を持つ要素かを返す。
-fn has_surface(node: &Node) -> bool {
-	matches!(node.tag(), "input" | "textarea" | "video" | "native")
-		|| node.element().is_some_and(|element| {
-			element.text("data-glass").is_some() || element.text("data-control").is_some()
-		})
 }
 
 /// 影と輪郭が枠の外へ広がる、最大の長さを返す。

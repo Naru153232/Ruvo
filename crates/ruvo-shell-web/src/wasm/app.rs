@@ -22,8 +22,8 @@ pub struct App {
 	engine: Engine<BrowserPlatform, BrowserJs, BrowserText<FontTable>>,
 	renderer: CanvasRenderer,
 	last_semantics: Vec<ruvo_platform::SemanticsNode>,
-	/// ブラウザのスクロールに任せた中身を、最後に描いた位置と余分。任せていなければ None。
-	native: Option<(f32, f32)>,
+	/// ブラウザのスクロールに任せた面を最後に描いたときの枠と位置。
+	native: Option<NativePage>,
 }
 
 /// Engine の処理が終わった後に、ブラウザの入力欄へ反映する内容。
@@ -195,7 +195,7 @@ impl App {
 		let rect = page.rect;
 		let place = [rect.x, rect.y, rect.width, rect.height];
 
-		self.native = Some((page.top, margin));
+		self.native = Some(page);
 		ffi::native_layout(place, page.height, page.top, margin);
 		ffi::draw_target(1);
 		self.renderer
@@ -210,18 +210,20 @@ impl App {
 
 	/// ブラウザのスクロールが動いた。描いた範囲を出そうになったら描き足す。
 	pub fn native_scroll(&mut self, top: f32) {
-		let Some((painted, margin)) = self.native else {
+		let Some(page) = self.native else {
 			return;
 		};
 
 		self.engine.native_scroll_to(top);
 
-		// 描き足すときは、通知を受けたアプリの変更を配置してから描くため、全体を描き直す。
-		if (top - painted).abs() > margin * 0.6 || self.engine.native_surface_visible() {
+		if (top - page.top).abs() <= page.margin * 0.6 && !self.engine.native_surface_visible() {
+			self.sync_semantics();
+		} else if let Some(page) = self.engine.native_refill(page) {
+			self.draw_native(page);
+			self.sync_semantics();
+		} else {
 			self.engine.invalidate();
 			self.draw();
-		} else {
-			self.sync_semantics();
 		}
 	}
 

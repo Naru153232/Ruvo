@@ -91,6 +91,32 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			&& self.focused_input().is_none()
 	}
 
+	/// 直前にホストに任せた面を、全体を描き直さず今の位置で描き足せれば返す。
+	/// スクロール通知や、マウスの下を通った行の通知で画面が変わったときは全体を更新する。
+	pub fn native_refill(&mut self, page: NativePage) -> Option<NativePage> {
+		if self.native != Some(page.id)
+			|| !self.only_scrolled()
+			|| self.needs_frame()
+			|| !self.tree.surfaces.is_empty()
+			|| self.tree.interaction.selection.is_some()
+			|| self.input.typing_control.is_some()
+			|| self.input.reveal_focus
+		{
+			return None;
+		}
+
+		self.after_layout();
+		self.settle();
+
+		if !self.only_scrolled() || self.needs_frame() {
+			return None;
+		}
+
+		let top = self.tree.get(page.id)?.layout.scroll.y;
+
+		Some(NativePage { top, ..page })
+	}
+
 	/// 全体を描き直さずに今の画面を作れたら、真を返す。偽なら、呼び出し元が全体を描く。
 	pub(super) fn move_layer(&mut self) -> bool {
 		let moved = std::mem::take(&mut self.layers.moved);

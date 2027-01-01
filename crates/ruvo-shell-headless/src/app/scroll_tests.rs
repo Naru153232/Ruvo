@@ -108,6 +108,44 @@ fn native_page_matches_the_visible_part_of_the_screen() {
 	}
 }
 
+/// 別面だけを描き足しても、末尾や逆方向、端数のある位置で全体描画と同じ画素になる。
+#[test]
+fn native_refill_uses_the_current_clamped_position() {
+	for scale in [1.0, 1.25, 2.0] {
+		let mut app = rows(
+			Viewport::new(128.0, 80.0, scale),
+			"height:100%",
+			160,
+			17.375,
+		);
+		let mut page = app.engine.native_page().unwrap();
+
+		app.engine.set_native_scroll(Some(page.id));
+
+		for top in [103.5, 560.0, 3000.0, 721.25, -10.0] {
+			app.engine.native_scroll_to(top);
+			page = app.engine.native_refill(page).unwrap();
+			let scene = app.engine.native_scene(page, page.margin).unwrap();
+
+			app.engine.invalidate();
+			assert!(app.engine.native_refill(page).is_none());
+			app.engine.frame();
+			assert_eq!(app.engine.native_page(), Some(page));
+			let full = app.engine.native_scene(page, page.margin).unwrap();
+			let expected = app.renderer.draw(&full).pixels.to_owned();
+
+			assert!(app.renderer.draw(&scene).pixels == expected);
+			check_native(&mut app, page.margin);
+		}
+
+		app.engine
+			.handle(Event::Viewport(Viewport::new(142.0, 79.0, scale)));
+		assert!(app.engine.native_refill(page).is_none());
+		app.engine.set_native_scroll(None);
+		assert!(app.engine.native_refill(page).is_none());
+	}
+}
+
 /// 別面に置くと、見えない背景が現れたり、切り抜いた角を塗りつぶしたりする。
 #[test]
 fn hidden_and_rounded_pages_stay_in_the_regular_scene() {
