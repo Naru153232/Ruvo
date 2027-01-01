@@ -13,7 +13,8 @@ pub use property::{PROPERTIES, covers};
 use property::{Value, mix};
 pub(crate) use tracks::Tracks;
 
-use crate::css::style::{AnimationSpec, Easing, Jump, Style, Timing};
+use crate::css::style::{AnimationSpec, Easing, Jump, Style, Timing, TransformOp};
+use crate::css::value::Length;
 
 /// 動きのない要素や文字列には、2つの一覧の領域を持たせない。
 #[derive(Default)]
@@ -60,6 +61,55 @@ enum Progress {
 }
 
 impl NodeMotion {
+	/// 並べ替えは元へ戻る動きではないため、遷移の反転で時間を短くしない。
+	pub(crate) fn settle_y(&mut self, base: &Style, shown: &Style, offset: f32, now: Time) -> bool {
+		let mut specs = base.motion.transitions.iter().rev();
+		let Some(spec) = specs.find(|spec| covers(&spec.property, "transform")) else {
+			return false;
+		};
+
+		if !offset.is_finite() || spec.timing.duration + spec.timing.delay <= 0.0 {
+			return false;
+		}
+
+		let index = PROPERTIES
+			.iter()
+			.position(|p| p.name == "transform")
+			.expect("変形");
+		let transitions = &mut self.active.get_or_insert_default().transitions;
+		transitions.retain(|item| item.property != index);
+
+		let mut ops = shown.paint.transform.clone();
+
+		// X、奥行き、回転などはアプリの指定をそのまま引き継ぎ、縦の差だけを外側に足す。
+		if let [TransformOp::Translate(x, y, z)] = ops.as_mut_slice() {
+			y.px += offset;
+			if *x == Length::ZERO && *y == Length::ZERO && *z == 0.0 {
+				ops.clear();
+			}
+		} else if offset != 0.0 {
+			ops.insert(
+				0,
+				TransformOp::Translate(Length::ZERO, Length::px(offset), 0.0),
+			);
+		}
+
+		if ops != base.paint.transform {
+			let from = Value::Transform(ops);
+
+			transitions.push(Running {
+				property: index,
+				origin: from.clone(),
+				from,
+				to: (PROPERTIES[index].get)(base),
+				start: now,
+				timing: spec.timing.clone(),
+				shortening: 1.0,
+			});
+		}
+		true
+	}
+
 	/// 動いているものがあるかを返す。
 	pub fn is_active(&self) -> bool {
 		self.active

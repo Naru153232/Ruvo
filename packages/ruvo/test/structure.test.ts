@@ -249,6 +249,114 @@ test("ReorderableList は端の近くで入れ物を進め、動く行だけを�
 	assert.equal(calls.length, 0);
 });
 
+test("ReorderableList は末尾を越えて進まず、未反映の移動を離した後に加えない", async (context) => {
+	const moves: number[][] = [];
+
+	render(jsx(ScrollView, {
+		children: jsx(ReorderableList, {
+			data: Array.from({ length: 10 }, (_, i) => i),
+			keyExtractor: (item: number) => item,
+			renderItem: (item: number) => String(item),
+			onMove: (from: number, to: number) => moves.push([from, to]),
+		}),
+	}));
+	await drawn();
+
+	const grip = all("ruvo-reorder-grip")[3]!.id;
+	const scroller = all("ruvo-scroll-view")[0]!.id;
+	/** 末尾まで残り 4px の位置で指を動かす。 */
+	const finger = (type: string, y: number) => host.emit(grip, `pointer${type}`, {
+		pointerId: 1, pointerType: "mouse", x: 0, y, offsetX: 0, offsetY: 0, pressure: 0.5,
+	});
+	/** スクロールを依頼した位置。 */
+	const targets = () => calls.filter((op) => op[2] === "scrollTo").map((op) => op[4]);
+
+	host.emit(scroller, "scroll", { left: 0, top: 136 });
+	calls = [];
+	finger("down", 133);
+	await drawn();
+	answer((id) => id === scroller ? { pageY: 0, height: 300 } : { pageY: -136, height: 440 });
+	context.mock.timers.enable({ apis: ["setTimeout"] });
+	finger("move", 287);
+	context.mock.timers.tick(16);
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.deepEqual(targets(), [140]);
+	assert.equal(all("ruvo-reorder-lifted")[0]!.props.style, "transform: translateY(158px)");
+
+	// 位置の通知より先に離した。移動は 154px なので 4 行目の半分はまだ越えていない。
+	finger("up", 287);
+	context.mock.timers.tick(50);
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.deepEqual(targets(), [140, 136]);
+	assert.deepEqual(moves, [[3, 6]]);
+});
+
+test("ReorderableList は描画に合わせて進み、離した後の予約を取り消す", async () => {
+	const frames = new Set<(time: number) => void>();
+	/** Engine と同じく、処理中の次回予約は次の描画に回す。 */
+	const paint = (time: number) => {
+		for (const callback of [...frames]) {
+			frames.delete(callback);
+			callback(time);
+		}
+	};
+	/** 次の描画までに離されたら予約を取り消す。 */
+	engine.beforeFrame = (callback: (time: number) => void) => {
+		frames.add(callback);
+		return () => frames.delete(callback);
+	};
+
+	try {
+		render(jsx(ScrollView, {
+			children: jsx(ReorderableList, {
+				data: Array.from({ length: 20 }, (_, i) => i),
+				keyExtractor: (item: number) => item,
+				renderItem: String,
+				onMove: () => {},
+			}),
+		}));
+		await drawn();
+
+		const grip = all("ruvo-reorder-grip")[0]!.id;
+		const scroller = all("ruvo-scroll-view")[0]!.id;
+		/** 下の端へ向けて動かす。 */
+		const finger = (type: string, y: number) => host.emit(grip, `pointer${type}`, {
+			pointerId: 1, pointerType: "mouse", x: 0, y, offsetX: 0, offsetY: 0, pressure: 0.5,
+		});
+		/** これまでに要求されたスクロール位置。 */
+		const targets = () => calls.filter((op) => op[2] === "scrollTo").map((op) => op[4]);
+
+		host.emit(scroller, "scroll", { left: 0, top: 0 });
+		calls = [];
+		finger("down", 20);
+		await drawn();
+		answer((id) => id === scroller ? { pageY: 0, height: 300 } : { pageY: 0, height: 880 });
+		finger("move", 290);
+		assert.deepEqual(targets(), []);
+		paint(16);
+		host.emit(scroller, "scroll", { left: 0, top: 10 });
+		paint(16);
+		paint(16);
+		assert.deepEqual(targets(), [10]);
+		paint(24);
+		host.emit(scroller, "scroll", { left: 0, top: 15 });
+		assert.deepEqual(targets(), [10, 15]);
+		// 2.5px ずつ進むときも、整数で伝えつつ合計は 5px にする。
+		paint(28);
+		host.emit(scroller, "scroll", { left: 0, top: 18 });
+		paint(32);
+		host.emit(scroller, "scroll", { left: 0, top: 20 });
+		assert.deepEqual(targets(), [10, 15, 18, 20]);
+		assert.equal(frames.size, 1);
+		finger("up", 290);
+		assert.equal(frames.size, 0);
+		paint(48);
+		assert.deepEqual(targets(), [10, 15, 18, 20]);
+	} finally {
+		delete engine.beforeFrame;
+	}
+});
+
 test("ReorderableList は height を指定すると、一部の行だけを作る", async () => {
 	render(jsx(ReorderableList, {
 		data: Array.from({ length: 2000 }, (_, index) => index),
@@ -370,6 +478,112 @@ async function reorderable(first: string[]) {
 
 	return { moves, draw, send };
 }
+
+test("ReorderableList は離した位置と各行の高さで決め、並びが変わった行だけをつなぐ", async () => {
+	const { moves, draw, send } = await reorderable(["a", "b", "c", "d"]);
+	const grip = all("ruvo-reorder-grip")[1]!.id;
+	const rows = all("ruvo-reorder-row");
+
+	for (const [index, height] of [30, 72, 48, 40].entries()) {
+		host.emit(rows[index]!.id, "layout", { x: 0, y: 0, width: 300, height });
+	}
+
+	send(grip, "down", 65);
+	send(grip, "move", 90);
+	await drawn();
+	// 最後の move は c の半分、離した瞬間には d の半分も越えている。
+	send(grip, "up", 135);
+	assert.deepEqual(moves, [[1, 3]]);
+	await draw(["a", "c", "d", "b"]);
+
+	assert.equal(all("ruvo-reorder-lifted").length, 0);
+	assert.deepEqual(
+		all("ruvo-reorder-row").map((row) => row.id),
+		[0, 2, 3, 1].map((i) => rows[i]!.id),
+	);
+	assert.deepEqual(rows.map((row) => row.props.ruvoReorder), [undefined, true, true, true]);
+	assert.ok(rows.every((row) => row.props.style === undefined));
+	await draw(["a", "c", "d", "b"]);
+	assert.ok(rows.every((row) => row.props.ruvoReorder === undefined));
+});
+
+test("ReorderableList は親が後で並べ替えても先に元へ戻さない", async (context) => {
+	const { moves, draw, send } = await reorderable(["a", "b", "c"]);
+	const grip = all("ruvo-reorder-grip")[2]!.id;
+	const rows = all("ruvo-reorder-row");
+
+	context.mock.timers.enable({ apis: ["setTimeout"] });
+	send(grip, "down", 100);
+	send(grip, "move", 30);
+	send(grip, "up", 30);
+	await new Promise((resolve) => setImmediate(resolve));
+	context.mock.timers.tick(120);
+
+	assert.deepEqual(moves, [[2, 0]]);
+	assert.equal(all("ruvo-reorder-lifted").length, 0);
+	assert.equal(rows[2]!.props.style, "transform: translateY(-70px)");
+	assert.equal(rows[1]!.props.style, "transform: translateY(40px)");
+
+	const accepted = draw(["c", "a", "b"]);
+
+	context.mock.timers.tick(1);
+	await accepted;
+	assert.ok(rows.every((row) => row.props.ruvoReorder === true));
+	assert.ok(rows.every((row) => row.props.style === undefined));
+});
+
+test("ReorderableList は親が並びを変えなければ戻り、その後の変更と混ぜない", async (context) => {
+	const { moves, draw, send } = await reorderable(["a", "b", "c"]);
+	const grip = all("ruvo-reorder-grip")[0]!.id;
+	const rows = all("ruvo-reorder-row");
+
+	context.mock.timers.enable({ apis: ["setTimeout"] });
+	send(grip, "down", 20);
+	send(grip, "move", 65);
+	send(grip, "up", 65);
+	await new Promise((resolve) => setImmediate(resolve));
+	context.mock.timers.tick(200);
+	await new Promise((resolve) => setImmediate(resolve));
+
+	assert.deepEqual(moves, [[0, 1]]);
+	assert.ok(rows.every((row) => row.props.style === undefined));
+
+	const later = draw(["b", "a", "c"]);
+
+	context.mock.timers.tick(1);
+	await later;
+	assert.ok(rows.every((row) => row.props.ruvoReorder === undefined));
+});
+
+test("ReorderableList は取り消しと動きの軽減で親の反映を待たない", async () => {
+	const { moves, send } = await reorderable(["a", "b", "c"]);
+	const grip = all("ruvo-reorder-grip")[0]!.id;
+	const rows = all("ruvo-reorder-row");
+
+	send(grip, "down", 20);
+	send(grip, "move", 80);
+	send(grip, "cancel", 80);
+	await drawn();
+	assert.deepEqual(moves, []);
+	assert.ok(rows.every((row) => row.props.style === undefined));
+
+	host.emit(0, "viewport", { width: 1000, height: 800, reducedMotion: true });
+
+	try {
+		send(grip, "down", 20);
+		send(grip, "move", 65);
+		send(grip, "up", 65);
+		await drawn();
+		assert.deepEqual(moves, [[0, 1]]);
+		assert.ok(rows.every((row) => row.props.style === undefined));
+	} finally {
+		host.emit(0, "viewport", { width: 1000, height: 800, reducedMotion: false });
+	}
+
+	// 後から設定を戻しても、拒否された移動を再び表示しない。
+	await drawn();
+	assert.ok(rows.every((row) => row.props.style === undefined));
+});
 
 test("ReorderableList は引いている間に項目が増減しても、引いた行を動かす", async () => {
 	const { moves, draw, send } = await reorderable(["a", "b", "c", "d"]);

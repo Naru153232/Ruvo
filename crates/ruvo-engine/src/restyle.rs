@@ -490,7 +490,7 @@ impl Restyler<'_> {
 	}
 
 	/// 見せるスタイルを入れ替え、配置に影響する違いがあれば印を付ける。
-	fn show(&mut self, id: NodeId, shown: Rc<Style>) {
+	pub(crate) fn show(&mut self, id: NodeId, shown: Rc<Style>) {
 		let node = self.tree.nodes.get_mut(&id).expect("呼び出し元で確認済み");
 		let old = std::mem::replace(&mut node.style, shown.clone());
 

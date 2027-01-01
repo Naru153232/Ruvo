@@ -215,6 +215,8 @@ pub struct Tree {
 	pub sticky: BTreeSet<NodeId>,
 	/// 動きの途中の要素。
 	pub moving: BTreeSet<NodeId>,
+	/// 次の配置で並びが確定する行と仮想一覧。再配置の前後で表示位置を合わせる。
+	pub reordering: Vec<NodeId>,
 	/// 継続中の動きを最後に進めた時刻。
 	pub motion_time: Option<ruvo_platform::Time>,
 	/// 配置を変えずに変形や位置の基準が変わったので、はみ出しを調べ直すか。
@@ -533,6 +535,14 @@ impl Tree {
 
 	/// 属性を変える。`null` は削除する。
 	pub fn set_prop(&mut self, id: NodeId, name: &str, value: &Value) {
+		// 並べ替えの確定は1回だけの通知なので、要素の属性には残さない。
+		if name == "ruvoReorder" {
+			if value.as_bool() == Some(true) {
+				self.reordering.push(id);
+			}
+			return;
+		}
+
 		if name == "defaultValue" {
 			self.set_default_value(id, value);
 		}

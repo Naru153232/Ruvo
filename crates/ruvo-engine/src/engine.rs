@@ -2,6 +2,7 @@
 
 mod host_events;
 mod layer;
+mod reorder;
 mod requests;
 mod updates;
 
@@ -736,13 +737,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			&& self.semantics_focus == self.tree.interaction.focus
 	}
 
-	/// フォーカスを変えずにスクロールしたときだけ、読み上げ位置の更新を待てる。
+	/// 通常のスクロールだけなら、読み上げ位置の更新を待てる。
+	/// 部品が操作を引き受けた間は、指に追従する行と周りの行が別々に動くので待たない。
 	/// 独自のタイマーを使う Web と、それ以外のホストで同じ判断をする。
 	pub fn scrolled_without_focus_change(&mut self) -> bool {
 		let focus = self.tree.interaction.focus;
 		let previous = std::mem::replace(&mut self.semantics_focus, focus);
 
-		self.take_scrolled() && focus == previous
+		self.take_scrolled() && focus == previous && !self.input.holds_pointer()
 	}
 
 	/// 描画直後の読み上げ情報の作り直しを、移動が止まるか期限が来るまで後回しにする。
@@ -1007,6 +1009,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		self.dirty |= changed;
 		self.tree.revealed.clear();
+		let reordered = std::mem::take(&mut self.tree.reordering);
+		let positions = self.reorder_positions(&reordered);
 
 		let mut restyler = Restyler {
 			tree: &mut self.tree,
@@ -1022,11 +1026,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if self.tree.needs_layout {
 			self.tree.visual_only = false;
-			let anchors = measure::anchors(&self.tree);
+			let anchors = measure::anchors(&self.tree, &reordered);
 			let pages = crate::scroll::paged(&self.tree);
 
 			layout(&mut self.tree, &mut self.text, &self.viewport);
 			self.apply_containers(now);
+			self.settle_rows(positions, now);
 			overflow::update(&mut self.tree);
 			self.restore_anchors(anchors);
 			let moved = self.keep_pages(pages);

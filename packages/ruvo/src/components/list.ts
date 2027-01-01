@@ -92,6 +92,42 @@ type Measured = { indices: number[]; extra: number[] };
 
 type MeasureEvent = { width: number; height: number; stopPropagation(): void };
 
+type ListLayout<T> = {
+	items: readonly T[];
+	horizontal: boolean;
+	inverted: boolean;
+	rowOffset(index: number, viewPosition: number): number;
+};
+
+/** 外に渡す操作から最初の描画の配列を保持せず、最後に確定した配置だけを参照する。 */
+function useListHandle<T>(
+	ref: VirtualListProps<T>["ref"], box: { current: ListLayout<T> },
+): { current: ElementHandle | null } {
+	return useForwardedHandle<ElementHandle, VirtualListHandle<T>>(ref, (element) => {
+		/** 現在の方向と反転の指定をスクロール先に反映する。 */
+		function move(offset: number, animated?: boolean): void {
+			const { horizontal, inverted } = box.current;
+			const to = inverted ? -offset : offset;
+
+			element.scrollTo(horizontal ? { x: to, animated } : { y: to, animated });
+		}
+
+		return {
+			...element,
+			scrollToOffset: ({ offset, animated }) => move(offset, animated),
+			scrollToIndex: ({ index, animated, viewPosition = 0, viewOffset = 0 }) =>
+				move(box.current.rowOffset(index, viewPosition) - viewOffset, animated),
+			scrollToItem: ({ item, animated, viewPosition = 0 }) => {
+				const index = box.current.items.indexOf(item);
+
+				if (index >= 0) {
+					move(box.current.rowOffset(index, viewPosition), animated);
+				}
+			},
+		};
+	});
+}
+
 /** 行数と距離のどちらで判定しても、同じ件数の末尾は一度だけ知らせる。 */
 function useEndReached(length: number, near: boolean, notify?: () => void): void {
 	const notified = useRef<number | null>(null);
@@ -154,8 +190,12 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		ref,
 		...others
 	} = props;
-	// `ruvoKeep` は SDK 用。見える範囲の外でも、この番号の行を作ったままにする。
-	const { ruvoKeep: keep, ...passed } = others as typeof others & { ruvoKeep?: number };
+	// 並べ替え中の行と確定の通知は SDK 内で使い、表示要素には渡さない。
+	const { ruvoKeep: keep, ruvoReordered, ruvoScrollRange, ...passed } = others as typeof others & {
+		ruvoKeep?: number;
+		ruvoReordered?: boolean;
+		ruvoScrollRange?: { limit?: number };
+	};
 	const rest = scrollAttributes(passed);
 	const items = givenItems ?? data ?? [];
 	const keyOf = givenKeyOf ?? keyExtractor;
@@ -571,31 +611,14 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	// 参照を付け直さなくても、最後に表示できた行と向きで移動する。
 	useLayoutEffect(() => {
 		box.current = layout;
+
+		// 持ち上げた行のはみ出しでスクロール範囲が広がっても、行の末尾より先へ進めない。
+		if (ruvoScrollRange) {
+			ruvoScrollRange.limit = limit;
+		}
 	}, [layout]);
 
-	const attach = useForwardedHandle<ElementHandle, VirtualListHandle<T>>(ref, (element) => {
-		/** 現在の方向と反転の指定をスクロール先に反映する。 */
-		function move(offset: number, animated?: boolean): void {
-			const { horizontal, inverted } = box.current;
-			const to = inverted ? -offset : offset;
-
-			element.scrollTo(horizontal ? { x: to, animated } : { y: to, animated });
-		}
-
-		return {
-			...element,
-			scrollToOffset: ({ offset, animated }) => move(offset, animated),
-			scrollToIndex: ({ index, animated, viewPosition = 0, viewOffset = 0 }) =>
-				move(box.current.rowOffset(index, viewPosition) - viewOffset, animated),
-			scrollToItem: ({ item, animated, viewPosition = 0 }) => {
-				const index = box.current.items.indexOf(item);
-
-				if (index >= 0) {
-					move(box.current.rowOffset(index, viewPosition), animated);
-				}
-			},
-		};
-	});
+	const attach = useListHandle(ref, box);
 
 	// 最初の位置は一度だけ指定する。
 	const [startAt] = useState(() => {
@@ -652,6 +675,8 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		}),
 		// 行の大きさが確定して位置がずれないように、Engine に基準の行を保たせる。
 		"data-ruvo-anchor": itemSize === undefined ? (horizontal ? "x" : "y") : null,
+		// 今回の配置だけ行を追わない。次の実測が JS の再描画より先でも補正を再開できる。
+		ruvoReorder: ruvoReordered || undefined,
 		onScroll: (event: ScrollEvent) => {
 			// 外側の `ScrollView` が、この一覧の位置を自分の位置と数えないようにする。
 			trackScroll({ element: null, top: 0 }, event);

@@ -142,6 +142,8 @@ body {
 /* 読み上げと支援操作の対象だけを Canvas と同じ位置に置く。 */
 #ruvo-reading-viewport {
 	position: fixed;
+	/* 透明な全行をホイールの行き先より先に調べずに済むよう描画面の背後に置く。 */
+	z-index: -1;
 	inset: 0;
 	overflow: hidden;
 	pointer-events: none;
