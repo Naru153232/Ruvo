@@ -294,6 +294,8 @@ export class WasmHost {
 				this.semanticsDeadline = null;
 				this.accessibility.update(read(text, length));
 			},
+			shift_semantics: (start, end, count, offset) =>
+				Number(this.accessibility.shift(start, end, count, offset)),
 			semantics_later: () => this.deferSemantics(),
 			native_layout: (x, y, width, view, height, top, margin) => {
 				this.native.layout({ x, y, width, view, height, top, margin });

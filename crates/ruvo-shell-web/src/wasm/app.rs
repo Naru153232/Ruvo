@@ -22,6 +22,10 @@ pub struct App {
 	engine: Engine<BrowserPlatform, BrowserJs, BrowserText<FontTable>>,
 	renderer: CanvasRenderer,
 	last_semantics: Vec<ruvo_platform::SemanticsNode>,
+	/// 最後に全件を渡したときの、まとめて動かせる行の範囲とスクロール位置。
+	reading_rows: Option<(std::ops::Range<usize>, f32)>,
+	/// ブラウザの位置が最後に渡した一覧から動いているか。
+	shifted: bool,
 	/// ブラウザのスクロールに任せた面を最後に描いたときの枠と位置。
 	native: Option<NativePage>,
 }
@@ -69,6 +73,8 @@ impl App {
 			engine,
 			renderer: CanvasRenderer::new(fonts),
 			last_semantics: Vec::new(),
+			reading_rows: None,
+			shifted: false,
 			native: None,
 		};
 
@@ -158,6 +164,8 @@ impl App {
 		}
 
 		self.sync_native();
+		// 全体を描いたときは、直前の行の並びを使い回さない。
+		self.reading_rows = None;
 		self.sync_semantics();
 	}
 
@@ -168,6 +176,7 @@ impl App {
 			return;
 		}
 
+		self.reading_rows = None;
 		self.publish_semantics();
 	}
 
@@ -234,17 +243,35 @@ impl App {
 
 	/// 読み上げ情報が変わっていれば、ブラウザに渡す。
 	pub fn publish_semantics(&mut self) {
+		// スクロール中は、従来と同じ期限まで位置の更新をまとめる。毎回動かすと、
+		// ブラウザでも長い一覧の表示位置を毎回計算し直すことになる。
+		if let Some((rows, start)) = &self.reading_rows
+			&& let Some(top) = self.engine.native_text_position()
+			&& ffi::shift_semantics(rows, self.last_semantics.len(), start - top)
+		{
+			self.shifted = *start != top;
+			return;
+		}
+
 		let nodes = self.engine.semantics();
 
-		if nodes != self.last_semantics {
+		self.reading_rows = None;
+
+		if self.shifted || nodes != self.last_semantics {
 			match ruvo_engine::encode_semantics(&nodes) {
 				Ok(json) => {
 					ffi::semantics(&json);
+					self.shifted = false;
 					self.last_semantics = nodes;
 				}
-				Err(error) => ffi::log(2, &error.to_string()),
+				Err(error) => {
+					ffi::log(2, &error.to_string());
+					return;
+				}
 			}
 		}
+
+		self.reading_rows = self.engine.native_text_rows(&self.last_semantics);
 	}
 
 	/// 読み上げ要素の押下を共通の入力処理へ渡し、入力欄なら同じイベント内で準備する。

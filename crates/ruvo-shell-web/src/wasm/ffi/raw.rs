@@ -19,6 +19,8 @@ unsafe extern "C" {
 	pub fn diagnostic(text: *const u8, len: usize);
 	/// 読み上げ要素の一覧をブラウザへ渡す。
 	pub fn semantics(text: *const u8, len: usize);
+	/// 公開済みの一覧で連続する文字の位置だけを動かす。更新できなければ 0 を返す。
+	pub fn shift_semantics(start: usize, end: usize, count: usize, offset: f32) -> u32;
 	/// 読み上げ情報の更新を、スクロールが落ち着いた後に頼み直す。
 	pub fn semantics_later();
 	/// ブラウザのスクロールの枠と中身の位置を渡す。

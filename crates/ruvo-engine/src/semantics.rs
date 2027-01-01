@@ -321,6 +321,58 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		result
 	}
 
+	/// ホストに任せた一覧で、読み上げの順と通常の行が一対一で並ぶ部分と、今の位置を返す。
+	/// 固定部分の多い画面、並べ替え、編集欄、親の枠で読み上げる文中の要素は通常の更新を使う。
+	pub fn native_text_rows(
+		&self,
+		nodes: &[SemanticsNode],
+	) -> Option<(std::ops::Range<usize>, f32)> {
+		let id = self.native?;
+		let top = self.native_text_position()?;
+		let children = &self.tree.nodes[&id].children;
+
+		if nodes.len().checked_sub(children.len())? > 32 {
+			return None;
+		}
+
+		let first = *children.first()?;
+		let start = nodes.iter().position(|node| node.id == first)?;
+		let range = start..start + children.len();
+		let rows = nodes.get(range.clone())?;
+		let matches = rows.iter().zip(children).all(|(node, child)| {
+			node.id == *child
+				&& node.role == Role::Text
+				&& !node.pressable
+				&& self.tree.get(*child).is_some_and(|child| {
+					let rect = child.layout.rect;
+
+					rect.width > 0.0 || rect.height > 0.0
+				})
+		});
+		let mut other = nodes[..start].iter().chain(&nodes[range.end..]);
+
+		if !matches
+			|| other.any(|node| {
+				node.role == Role::TextInput
+					|| self
+						.tree
+						.get(node.id)
+						.is_none_or(|node| node.parent == Some(id))
+			}) {
+			return None;
+		}
+
+		Some((range, top))
+	}
+
+	/// 通知に応じた画面の変更がなく、同じ一覧の位置だけを反映できる場合に限り位置を返す。
+	pub fn native_text_position(&self) -> Option<f32> {
+		let id = self.native?;
+
+		self.tree.simple_rows(id)?;
+		(self.only_scrolled() && !self.needs_frame()).then(|| self.tree.nodes[&id].layout.scroll.y)
+	}
+
 	/// 要素の中を読む順を返す。`accessibilityOrder` があれば、そこに書いた要素だけを順に読む。
 	/// `aria-modal` の要素があれば、その兄弟は読まない。
 	fn reading_order(&self, id: NodeId) -> Vec<NodeId> {

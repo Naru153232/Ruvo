@@ -284,3 +284,41 @@ test("スライダーへ移ったらブラウザのフォーカスも移し、�
 	assert.equal(document.activeElement, slider);
 	assert.equal(slider.tabIndex, -1);
 });
+
+test("長い読み上げ一覧の位置だけを変え、固定部分と要素の順序を保つ", async (t) => {
+	const { access } = setup(t);
+	const items = Array.from({ length: 104 }, (_, index) => ({
+		id: String(index),
+		role: "text",
+		label: "行 " + index,
+		bounds: [4, index * 18, 100, 18],
+	}));
+
+	access.update(JSON.stringify(items));
+	assert.equal(access.shift(2, 102, 104, -71), false);
+	await Promise.resolve();
+	const before = [...access.root.children];
+	const moves = before.map((element) => element.moves);
+
+	for (const offset of [-71, -48.25, 26]) {
+		assert.equal(access.shift(2, 102, 104, offset), true);
+		assert.equal(access.root.style.transform, `translateY(${offset}px)`);
+		assert.equal(before[2].style.top, "36px");
+		assert.equal(before[2].style.transform, undefined);
+
+		for (const index of [0, 1, 102, 103]) {
+			assert.equal(before[index].style.transform, `translateY(${-offset}px)`);
+		}
+	}
+
+	assert.equal(access.shift(2, 102, 105, -88), false);
+	assert.equal(access.shift(2, 102, 104, Infinity), false);
+	assert.deepEqual(access.root.children.map((element) => element.moves), moves);
+	access.render(items);
+	assert.equal(access.root.style.transform, "");
+	assert.equal(before[0].style.transform, "");
+	assert.equal(access.root.children[3], before[3]);
+	assert.equal(access.shift(0, 104, 104, -92), true);
+	assert.equal(access.shift(0, 104, 104, 0), true);
+	assert.equal(access.root.style.transform, "");
+});

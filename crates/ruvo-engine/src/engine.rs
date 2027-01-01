@@ -651,7 +651,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// 描く必要があるかを返す。背面にいる間は描かない。
-	fn needs_frame(&self) -> bool {
+	pub(crate) fn needs_frame(&self) -> bool {
 		!self.background
 			&& (self.dirty
 				|| self.has_layer_move()

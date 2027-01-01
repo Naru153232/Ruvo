@@ -136,9 +136,14 @@ export class Accessibility {
 		this.actions = actions;
 		/** @type {HTMLElement | null} Engine に合わせてフォーカスした要素。 */
 		this.focused = null;
+		this.viewport = document.createElement("div");
+		this.viewport.id = "ruvo-reading-viewport";
 		this.root = document.createElement("div");
 		this.root.id = "ruvo-accessibility";
-		document.body.append(this.root);
+		this.viewport.append(this.root);
+		document.body.append(this.viewport);
+		/** @type {HTMLElement[]} 一覧と一緒には動かさない見出しなど。 */
+		this.pinned = [];
 		/** @type {Map<string, HTMLElement>} */
 		this.elements = new Map();
 		/** @type {string | null} */
@@ -163,7 +168,45 @@ export class Accessibility {
 		this.pending = null;
 		this.focused = null;
 		this.elements.clear();
-		this.root.remove?.();
+		this.pinned = [];
+		this.viewport.remove?.();
+	}
+
+	/**
+	 * 行の DOM と読み上げ順を保って全体をずらし、少数の固定部分だけ逆向きに戻す。
+	 * @param {number} start 行の開始位置
+	 * @param {number} end 行の終了位置の次
+	 * @param {number} count Engine の読み上げ要素数
+	 * @param {number} offset 全件を渡した位置からの差
+	 */
+	shift(start, end, count, offset) {
+		const children = this.root.children;
+
+		// 表示名のない画像を省いた場合や、前の更新がまだ届いていない場合は全件を受け取る。
+		if (this.pending !== null || count !== this.elements.size || children.length !== count
+			|| start < 0 || end <= start || end > count || !Number.isFinite(offset)) {
+			return false;
+		}
+
+		if (!this.pinned.length) {
+			for (const [from, to] of [[0, start], [end, count]]) {
+				for (let index = from; index < to; index++) {
+					this.pinned.push(/** @type {HTMLElement} */ (children[index]));
+				}
+			}
+		}
+
+		this.root.style.transform = offset ? `translateY(${offset}px)` : "";
+
+		for (const item of this.pinned) {
+			item.style.transform = offset ? `translateY(${-offset}px)` : "";
+		}
+
+		if (!offset) {
+			this.pinned = [];
+		}
+
+		return true;
 	}
 
 	/** 通常は描画後に、入力を開始するときは Rust が借用を終えた直後に反映する。 */
@@ -303,6 +346,15 @@ export class Accessibility {
 	 * @param {Item[]} items 表示順の要素
 	 */
 	render(items) {
+		this.root.style.transform = "";
+		// 大きな一覧だけ、最初の位置更新で全行の描画状態を作り直さずに済むようにする。
+		this.root.style.willChange = items.length >= 64 ? "transform" : "";
+
+		for (const item of this.pinned) {
+			item.style.transform = "";
+		}
+
+		this.pinned = [];
 		const next = new Map();
 		/** @type {HTMLElement | null} */
 		let focused = null;

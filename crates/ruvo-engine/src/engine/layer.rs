@@ -78,7 +78,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// スクロール位置のほかに、描き直すものがないかを返す。
-	fn only_scrolled(&self) -> bool {
+	pub(crate) fn only_scrolled(&self) -> bool {
 		!self.dirty
 			&& !self.background
 			&& !self.js_frame
