@@ -15,7 +15,7 @@ import { PanResponder } from "ruvo/pan-responder";
 import type { PanResponderGestureState } from "ruvo/pan-responder";
 import { styleText } from "ruvo/props";
 import { useEffect, useRef, useState } from "ruvo/state";
-import { EXIT_LIMIT, SYSTEM_CLOSING, useExit, useExitContent } from "ruvo/timer";
+import { EXIT_LIMIT, SYSTEM_CLOSING, trace, useExit, useExitContent } from "ruvo/timer";
 
 /** 止まる高さ。`auto` は中身の高さ、1 以下の数は画面の高さに対する割合、大きい数は px。 */
 export type SheetDetent = "auto" | "half" | "full" | number;
@@ -108,8 +108,18 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 
 		events.current.onShow?.();
 
-		return () => events.current.onDismiss?.();
+		return () => {
+			trace("sheet onDismiss");
+			events.current.onDismiss?.();
+		};
 	}, [shown]);
+
+	// 副作用は commit の後に動くので、閉じる指定を Engine に渡し終えた時刻になる。
+	useEffect(() => {
+		if (!visible && shown) {
+			trace("sheet visible=false committed");
+		}
+	}, [visible]);
 
 	const [index, setIndex] = useState(initialDetent);
 	/** 指で動かしている間の高さ。 */

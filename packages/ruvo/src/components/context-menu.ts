@@ -18,7 +18,7 @@ import { hasDialog, openDialog } from "ruvo/native-dialog";
 import { styleText } from "ruvo/props";
 import type { SystemButtonProps } from "ruvo/system-button";
 import { useEffect, useLayoutEffect, useRef, useState } from "ruvo/state";
-import { useExitValue } from "ruvo/timer";
+import { trace, useExitValue } from "ruvo/timer";
 
 export type ContextMenuItem = {
 	label: string;
@@ -282,7 +282,9 @@ export function useMenu(
 			closed.current?.();
 
 			if (button !== null) {
+				trace("onPress begin");
 				actions[button]?.();
+				trace("onPress end");
 			}
 		});
 

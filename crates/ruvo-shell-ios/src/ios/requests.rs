@@ -27,6 +27,7 @@ use super::host::{Frame, GlassUpdates, Host};
 use super::moving::Moving;
 use super::platform::Requests;
 use super::surface;
+use super::timing;
 
 /// Engine を借りている間に受け取った、UIKit に反映する値。
 struct Work {
@@ -91,6 +92,7 @@ impl RootController {
 		let state = self.ivars();
 
 		state.frame_requested.set(false);
+		timing::mark("draw begin");
 		// 描いた画素と重ねた OS の部品の位置を、同じ画面の更新で反映する。
 		let _together = surface::together();
 		let redraw = state.redraw.get();
@@ -100,7 +102,11 @@ impl RootController {
 				host.forget_drawn();
 			}
 
-			host.draw()
+			timing::mark("host.draw begin");
+			let frame = host.draw();
+
+			timing::mark("host.draw end");
+			frame
 		}) else {
 			return self.pause_idle_clock();
 		};
@@ -113,11 +119,13 @@ impl RootController {
 				self.show_glass_top(top);
 			}
 
+			timing::mark("glass end");
 			self.start_transition();
 
 			// スクロール中は読み上げ情報を作り直さない。
 			if let Some(nodes) = nodes {
 				self.text_view().sync_accessibility(nodes);
+				timing::mark("accessibility end");
 			}
 		}
 
@@ -194,12 +202,19 @@ impl RootController {
 			.and_then(|panels| self.sheet_snapshot(panels));
 		let after = frame.map(|frame| self.present(frame));
 
+		timing::mark("present end");
+
 		self.sync_back(back);
 		let changed = requests.overlays.is_some();
 		let leaving = requests.overlays.map(|list| self.apply_overlays(list));
+
+		timing::mark("overlays end");
 		if let Some(sheets) = sheets {
 			let depth = self.ivars().sheets.borrow().len();
+
+			timing::mark("sync_sheet begin");
 			self.sync_sheet(sheets, snapshot);
+			timing::mark("sync_sheet end");
 			// 入力先の変更が届く場合は、閉じた子のキーボードを出し直さない。
 			if self.ivars().sheets.borrow().len() < depth
 				&& requests.text_input.is_none()
@@ -395,6 +410,7 @@ impl RootController {
 		}
 
 		self.ivars().frame_requested.set(true);
+		timing::mark("request_frame");
 
 		if let Some(link) = &*self.ivars().display_link.borrow()
 			&& link.isPaused()

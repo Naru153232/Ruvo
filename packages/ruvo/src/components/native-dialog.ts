@@ -2,6 +2,7 @@
 import type { PopoverWheelColumn } from "ruvo/popover";
 import { onAppEvent } from "ruvo/app";
 import { byteLength, host } from "ruvo/operation";
+import { traceBegin } from "ruvo/timer";
 
 export type DialogKind = "alert" | "sheet" | "menu" | "date" | "time" | "month" | "color" | "popover";
 
@@ -40,7 +41,7 @@ export type DialogRequest = {
 /** 押したボタンの番号と、入力した文字か、選んだ日付、時刻、色。選ばずに閉じたら `button` は null。 */
 export type DialogAnswer = { button: number | null; text: string };
 
-type Pending = { sent: boolean; answer: (answer: DialogAnswer) => void };
+type Pending = { sent: boolean; menu: boolean; answer: (answer: DialogAnswer) => void };
 const answers = new Map<number, Pending>();
 
 /** 送信前に Engine と同じ単位で上限を確かめる。上限を知らせない旧ホストには従来の値を使う。 */
@@ -72,6 +73,11 @@ function finish(id: number, button: number | null, text: string): void {
 	const pending = answers.get(id);
 
 	answers.delete(id);
+
+	if (pending?.menu) {
+		traceBegin(id);
+	}
+
 	pending?.answer({ button, text });
 }
 
@@ -98,7 +104,7 @@ export function openDialog(
 	const id = engine.dialogId = (engine.dialogId ?? 0) + 1;
 	const sent = fits(request);
 
-	answers.set(id, { sent, answer });
+	answers.set(id, { sent, menu: request.kind === "menu", answer });
 
 	if (sent) {
 		engine.commit([["dialog", id, request]]);

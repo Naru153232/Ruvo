@@ -100,8 +100,7 @@ impl RootController {
 					id: request.id,
 					shown: Shown::Popover(popover),
 				});
-				self.top_screen()
-					.presentViewController_animated_completion(&screen, true, None);
+				self.present_screen(&screen, true);
 			}
 		}
 	}
@@ -205,8 +204,7 @@ impl RootController {
 			id,
 			shown: Shown::Alert(alert.clone()),
 		});
-		self.top_screen()
-			.presentViewController_animated_completion(&alert, true, None);
+		self.present_screen(&alert, true);
 	}
 
 	/// 日付は暦、時刻と年月は回す輪で選ぶ画面を、下から出す。
@@ -306,8 +304,7 @@ impl RootController {
 			id,
 			shown: Shown::Picker(screen.clone()),
 		});
-		self.top_screen()
-			.presentViewController_animated_completion(&screen, true, None);
+		self.present_screen(&screen, true);
 	}
 
 	/// 色を選ぶ画面を開く。
@@ -319,8 +316,7 @@ impl RootController {
 			id: request.id,
 			shown: Shown::Color(color),
 		});
-		self.top_screen()
-			.presentViewController_animated_completion(&screen, true, None);
+		self.present_screen(&screen, true);
 	}
 
 	/// 今いちばん手前にある画面。共有や撮影の画面の上にも出せるようにする。
@@ -375,22 +371,38 @@ impl RootController {
 			id,
 			shown: Shown::Menu(button.clone()),
 		});
+		super::timing::mark_for(id, "menu open requested");
 		button.present();
 	}
 
 	/// SDK が開閉を判定する前に、終了中の一時メニューの応答を済ませる。
 	pub(super) fn finish_closed_menu(&self) {
-		let button = match self
+		// 閉じた知らせが届かないままの一時ボタンと、待っている表示を、次の操作で片付ける。
+		let retiring = self.ivars().retiring.borrow().clone();
+
+		for button in retiring {
+			button.finish_if_closed();
+		}
+
+		self.retry_deferred_later();
+
+		if let Some(button) = self.menu_button() {
+			button.finish_if_closed();
+		}
+	}
+
+	/// 開いているメニューの一時ボタン。
+	pub(super) fn menu_button(&self) -> Option<Retained<MenuButton>> {
+		match self
 			.ivars()
 			.dialog
 			.borrow()
 			.as_ref()
 			.map(|open| &open.shown)
 		{
-			Some(Shown::Menu(button)) => button.clone(),
-			_ => return,
-		};
-		button.finish_if_closed();
+			Some(Shown::Menu(button)) => Some(button.clone()),
+			_ => None,
+		}
 	}
 
 	/// 開いた表示を、アプリに答えずに閉じる。
@@ -419,6 +431,19 @@ impl RootController {
 			.as_ref()
 			.filter(|open| open.id == id)
 			.map(|open| open.shown.clone());
+
+		// まだ出せていない画面は、依頼を取り消すだけでよい。
+		let deferred = match &shown {
+			Some(Shown::Alert(alert)) => self.cancel_present(alert),
+			Some(Shown::Picker(screen)) => self.cancel_present(screen),
+			Some(Shown::Popover(popover)) => self.cancel_present(&popover.screen),
+			Some(Shown::Color(color)) => self.cancel_present(&color.screen),
+			Some(Shown::Menu(_)) | None => false,
+		};
+
+		if deferred {
+			return;
+		}
 
 		match shown {
 			Some(Shown::Alert(alert)) => {
@@ -454,8 +479,18 @@ impl RootController {
 			.borrow_mut()
 			.take_if(|open| open.id == id);
 
-		if open.is_some() {
-			self.drive(move |host| host.engine.answer_dialog(id, answer));
+		if let Some(open) = open {
+			if let Shown::Menu(button) = open.shown {
+				self.ivars().retiring.borrow_mut().push(button);
+			}
+
+			super::timing::mark_for(id, "answer_menu");
+			self.drive(move |host| {
+				// この中で、SDK の受信、項目の処理、再評価、commit まで進む。
+				super::timing::mark_for(id, "answer_dialog begin");
+				host.engine.answer_dialog(id, answer);
+				super::timing::mark_for(id, "answer_dialog end");
+			});
 		}
 	}
 
@@ -474,6 +509,7 @@ impl RootController {
 			button.detach();
 		}
 
+		super::timing::mark_for(id, "finish_dialog");
 		self.drive(move |host| host.engine.answer_dialog(id, answer));
 	}
 }

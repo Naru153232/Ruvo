@@ -239,8 +239,7 @@ impl RootController {
 			sheet.phase = Phase::Closed;
 		}
 
-		#[cfg(feature = "development")]
-		super::super::timing::mark("sheet closed");
+		super::super::timing::mark("sheet UIKit dismiss completed");
 
 		self.reopen_sheet();
 	}
@@ -315,10 +314,9 @@ impl RootController {
 		self.place_sheet();
 		canvas.reset_accessibility_container();
 
-		#[cfg(feature = "development")]
 		super::super::timing::mark("sheet present");
 
-		screen.show_on(&self.top_screen());
+		screen.show_on(self);
 	}
 
 	/// 届いた指定に合わせて、開いているシートを直す。
@@ -431,6 +429,15 @@ impl RootController {
 			sheet.screen.clone()
 		};
 
+		// メニューを待って出せていないシートは、依頼を取り消して描画面を戻す。
+		if self.cancel_present(&screen) {
+			if let Some(sheet) = self.ivars().sheets.borrow_mut().last_mut() {
+				sheet.phase = Phase::Closed;
+			}
+			self.restore_canvas();
+			return;
+		}
+
 		if !animated {
 			screen.dismiss_whole(false, None);
 			return;
@@ -446,8 +453,11 @@ impl RootController {
 			});
 		});
 
-		#[cfg(feature = "development")]
-		super::super::timing::mark("sheet leave");
+		super::super::timing::mark(if super::super::present::holds_menu(&screen) {
+			"screen.leave (menu still presented)"
+		} else {
+			"screen.leave"
+		});
 
 		screen.leave(done);
 	}

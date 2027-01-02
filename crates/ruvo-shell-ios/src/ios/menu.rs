@@ -273,14 +273,21 @@ ruvo_host_apple::guarded_class!(
 			let controller = target.controller.clone();
 			let resume = target.dialog.is_none() && target.resume_keys.get();
 			let button = Weak::from_retained(&self.retain());
+			let operation = target.dialog.unwrap_or_default();
+
+			super::timing::mark_for(operation, "menu will end");
 			let done = RcBlock::new(move || {
 				ruvo_host_apple::callback(|| {
+					super::timing::mark_for(operation, "menu animator completion");
 					if let Some(button) = button.load() {
 						if button.ivars().generation.get() == generation && button.ivars().phase.get() == Phase::Ending {
 							button.complete();
 						}
-					} else if resume && let Some(owner) = controller.load() {
-						resume_keys(&owner);
+					} else if let Some(owner) = controller.load() {
+						if resume {
+							resume_keys(&owner);
+						}
+						owner.retry_deferred_later();
 					}
 				});
 			});
@@ -342,8 +349,12 @@ impl MenuButton {
 	/// 終了通知と次のタップが前後しても、表示した回の選択だけを渡す。
 	fn complete(&self) {
 		let target = self.ivars();
-		#[cfg(feature = "development")]
-		super::timing::mark("menu dismissed");
+
+		super::timing::mark_for(target.dialog.unwrap_or_default(), "menu complete");
+
+		if let Some(owner) = target.controller.load() {
+			owner.retry_deferred_later();
+		}
 
 		if let Some(id) = target.dialog {
 			if let Some(owner) = target.controller.load() {
@@ -377,10 +388,23 @@ impl MenuButton {
 	pub(super) fn detach(&self) {
 		self.ivars().phase.set(Phase::Waiting);
 		self.removeFromSuperview();
-		if self.ivars().resume_keys.take()
-			&& let Some(owner) = self.ivars().controller.load()
-		{
-			resume_keys(&owner);
+		let resume = self.ivars().resume_keys.take();
+		let Some(owner) = self.ivars().controller.load() else {
+			return;
+		};
+
+		owner
+			.ivars()
+			.retiring
+			.borrow_mut()
+			.retain(|button| !std::ptr::eq(&**button, self));
+
+		if resume {
+			// 選択で次のメニューを開いたときは、戻す役目を新しいボタンに引き継ぐ。
+			match owner.menu_button() {
+				Some(next) if !std::ptr::eq(&*next, self) => next.ivars().resume_keys.set(true),
+				_ => resume_keys(&owner),
+			}
 		}
 	}
 
@@ -391,8 +415,10 @@ impl MenuButton {
 	pub(super) fn choose(&self, index: usize) {
 		self.ivars().chosen.set(Some(index));
 
-		#[cfg(feature = "development")]
-		super::timing::start("menu chosen");
+		let operation = self.ivars().dialog.unwrap_or_default();
+
+		// 経過時間は、開いた時ではなく選んだ時から数える。
+		super::timing::begin(operation, "UIAction choose");
 
 		let generation = self.ivars().generation.get();
 		let button = MainThreadBound::new(Weak::from_retained(&self.retain()), self.mtm());
@@ -434,8 +460,7 @@ impl MenuButton {
 			self.notify(false);
 		}
 
-		#[cfg(feature = "development")]
-		super::timing::mark("choice delivered");
+		super::timing::mark_for(target.dialog.unwrap_or_default(), "choice delivered");
 	}
 
 	/// 画面から既に外れたボタンの通知は捨てる。項目を選ぶ操作は長押しと同じ押下として扱う。

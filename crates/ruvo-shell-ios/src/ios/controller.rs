@@ -88,6 +88,10 @@ pub struct Ivars {
 	pub typing: Cell<bool>,
 	/// 開いている警告、操作の一覧、メニュー。
 	pub(super) dialog: RefCell<Option<super::dialog::Open>>,
+	/// 選択を伝え終え、閉じる動きの間だけ残している一時ボタン。
+	pub(super) retiring: RefCell<Vec<Retained<super::menu::MenuButton>>>,
+	/// メニューが閉じるのを待つ表示と退場。
+	pub(super) deferred: RefCell<Vec<super::present::Pending>>,
 	/// アプリが選んだ画面の設定と、UIKit に反映済みの設定。
 	pub screen: Cell<ScreenOptions>,
 	pub applied_screen: Cell<ScreenOptions>,
@@ -442,6 +446,8 @@ impl RootController {
 			control_drag: Default::default(),
 			typing: Cell::new(false),
 			dialog: RefCell::new(None),
+			retiring: RefCell::default(),
+			deferred: RefCell::default(),
 			screen: Cell::default(),
 			applied_screen: Cell::default(),
 			keyboard: Cell::new(CGRect::ZERO),
