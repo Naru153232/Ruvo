@@ -67,6 +67,35 @@ fn init_with_name_creates_the_folder() {
 	assert!(app.contains("Hello Ruvo"));
 }
 
+/// 画面名や版は共通のまま、ID を使う対象にだけ、フォルダー名から作った ID を置く。
+#[test]
+fn template_separates_platform_ids_and_keeps_public_settings_empty() {
+	let tmp = tempfile::tempdir().unwrap();
+	let output = run(tmp.path(), &["init", "7-Snow_Day"]);
+
+	assert!(output.status.success(), "{output:?}");
+	let path = tmp.path().join("7-Snow_Day/ruvo.config.ts");
+	let source = fs::read_to_string(path).unwrap();
+	let config = ruvo_compiler::parse_config(&source).unwrap();
+
+	assert!(config.get("appId").is_none());
+	assert_eq!(config["name"], "7-Snow_Day");
+	assert_eq!(config["version"], "0.1.0");
+	assert_eq!(config["buildNumber"], 1);
+	assert_eq!(config["entry"], "src/index.ts");
+	assert_eq!(config["publicEnv"], serde_json::json!([]));
+	assert_eq!(config["secretEnv"], serde_json::json!([]));
+	assert_eq!(config["web"], serde_json::json!({}));
+
+	for section in ["ios", "android", "macos", "windows", "linux"] {
+		assert_eq!(
+			config[section],
+			serde_json::json!({"appId": "com.ruvo.app7snowday"}),
+			"{section}"
+		);
+	}
+}
+
 /// 表示言語が日本語でなければ、雛形の画面も英語にする。
 #[test]
 fn template_follows_the_language() {
@@ -84,9 +113,26 @@ fn template_follows_the_language() {
 
 	assert_eq!(read("src/App.tsx"), include_str!("../template/App.tsx"));
 
-	for file in ["src/App.tsx", "src/App.module.css"] {
+	for file in ["src/App.tsx", "src/App.module.css", "ruvo.config.ts"] {
 		assert!(read(file).is_ascii(), "{file}");
 	}
+}
+
+/// 設定の説明はすべて訳し、設定値やコメントにしたコード例は言語を変えても同じにする。
+fn check_config_translation(code: &str, settings: &str) {
+	let original = include_str!("../template/ruvo.config.ts")
+		.replace("$title", "my-app")
+		.replace("$id", "myapp");
+
+	for (source, translated) in original.lines().zip(settings.lines()) {
+		if source.trim_start().starts_with("// ") && source.ends_with('.') {
+			assert_ne!(source, translated, "{code}: {source}");
+		} else {
+			assert_eq!(source, translated, "{code}");
+		}
+	}
+
+	assert_eq!(original.lines().count(), settings.lines().count(), "{code}");
 }
 
 /// 雛形の文は、対応しているどの言語にも訳される。コンポーネント名とコードは変えない。
@@ -114,11 +160,11 @@ fn template_is_translated_into_every_language() {
 		for (file, english) in [
 			("src/App.tsx", "Open the website"),
 			("src/App.module.css", "On a short screen"),
-			("ruvo.config.ts", "App settings."),
 		] {
 			assert!(!read(file).contains(english), "{code}: {file}");
 		}
 
+		check_config_translation(code, &read("ruvo.config.ts"));
 		let app = read("src/App.tsx");
 
 		assert_eq!(app.lines().count(), original.lines().count(), "{code}");
@@ -183,13 +229,17 @@ fn check_reports_source_location() {
 fn init_preserves_existing_files() {
 	let tmp = tempfile::tempdir().unwrap();
 	let root = tmp.path();
+	let settings = root.join("ruvo.config.ts");
+	let existing = r#"export default { appId: "org.example.custom" };"#;
 
+	fs::write(&settings, existing).unwrap();
 	fs::write(root.join(".gitignore"), "custom\n").unwrap();
 	fs::write(root.join("notes.txt"), "手元のメモ").unwrap();
 	let first = run(root, &["init"]);
 
 	assert!(first.status.success(), "{first:?}");
 	assert!(root.join("src/App.tsx").is_file());
+	assert_eq!(fs::read_to_string(settings).unwrap(), existing);
 	assert_eq!(
 		fs::read_to_string(root.join(".gitignore")).unwrap(),
 		"custom\n"
