@@ -78,7 +78,7 @@ test("縦移動だけを積算し、上への反転、再押下、先頭への�
 
 	scroll(6);
 	scroll(0, "carousel", 25);
-	assert.equal(states.at(-1)?.placement, "above");
+	assert.equal(states.at(-1)?.placement, "expanded");
 	scroll(8);
 	assert.deepEqual(labels(), ["ホーム", "検索"]);
 	assert.equal(states.at(-1)?.placement, "inline");
@@ -97,12 +97,12 @@ test("縦移動だけを積算し、上への反転、再押下、先頭への�
 	assert.deepEqual(events, [6, 8, 43, 36, 35]);
 	scroll(46);
 	press(0);
-	assert.equal(states.at(-1)?.placement, "above");
+	assert.equal(states.at(-1)?.placement, "expanded");
 	scroll(54);
 	scroll(0);
 	scroll(-23);
 	scroll(1);
-	assert.equal(states.at(-1)?.placement, "above");
+	assert.equal(states.at(-1)?.placement, "expanded");
 	assert.equal(all("player")[0]?.id, before);
 	assert.deepEqual(labels(), ["ホーム", "本棚 2", "準備中", "検索"]);
 	states.at(-1)?.select("hidden");
@@ -151,7 +151,7 @@ test("検索タブを縮小中も1つだけ置き、キーボード表示中も�
 	assert.equal(all("ruvo-bottom-search").length, 0);
 });
 
-test("既定の全隠しは縦の仮想一覧で動き、横の一覧や入れ子のタブでは反応しない", () => {
+test("全隠しは縦の仮想一覧で動き、横の一覧や入れ子のタブでは反応しない", () => {
 	const list = {
 		data: Array.from({ length: 50 }, (_, i) => i), itemSize: 40, height: 240,
 		renderItem: (item: number) => String(item),
@@ -159,6 +159,7 @@ test("既定の全隠しは縦の仮想一覧で動き、横の一覧や入れ�
 
 	show({
 		minimizeBehavior: "onScrollDown",
+		minimizeStyle: "hide",
 		children: [
 			jsx(VirtualList, { ...list, class: "vertical" }),
 			jsx(VirtualList, { ...list, class: "shelf", horizontal: true }),

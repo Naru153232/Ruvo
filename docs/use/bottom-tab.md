@@ -133,11 +133,11 @@ export default function App() {
 
 | `options` の属性 | 意味 |
 |---|---|
-| `accessory` | タブバーの上に置く小さなバー。中身は自由に書ける。`appearance="glass"` と iOS の OS のバーではガラスになる。キーボードの表示中は隠す |
+| `accessory` | SwiftUI の `tabViewBottomAccessory` にあたる、タブバーの上に浮かぶガラスの欄。中身は自由に書ける。何も返さなければ欄を出さない。キーボードの表示中は隠す |
 | `search` | `value`、`placeholder`、`onChange`、`onSubmit`。`role="search"` のタブを選んでいる間、OS の検索欄をバーの上に出す。結果はタブの内容に描く |
 | `layout` | `"bottom"` (省略時)、左の縦のバー `"side"`、幅が 600 以上のときだけ横にする `"adaptive"` |
-| `minimizeBehavior` | `"onScrollDown"` で下方向へのスクロールに合わせて縮小し、上へ戻すと展開する。下のバーで有効 |
-| `minimizeStyle` | `"hide"` (省略時) はバーを隠す。`"compact"` は選択中のタブと検索タブを残し、その間に `accessory` を置く |
+| `minimizeBehavior` | `"onScrollDown"` は下方向へのスクロールで縮小し、上へ戻すと展開する。`"onScrollUp"` はその逆。`"automatic"` (省略時) と `"never"` は縮小しない。下のバーで有効 |
+| `minimizeStyle` | `"compact"` (省略時) は SwiftUI と同じく、選択中のタブと検索タブを丸いボタンにして残し、その間に `accessory` を置く。`"hide"` はバーを隠す |
 | `sidebarHeader`、`sidebarFooter` | 左のバーの一覧の上と下に置く内容。タブと別に固定する |
 | `renderSearch` | `(search, state) => 子` で検索欄全体を置き換える。`search` は指定した検索欄の設定 |
 | `labels` | `"selected"` は選んだタブだけに見出しを出す |
@@ -147,7 +147,7 @@ export default function App() {
 | 値 | 用途 |
 |---|---|
 | `selected`、`select(name)` | 選択中の項目の名前と、別の項目を選ぶ関数。非表示や無効な項目は選べない |
-| `placement`、`minimized` | バーの上では `"above"`、縮小して同じ行に並ぶときは `"inline"`。`minimized` は縮小中かどうか |
+| `placement`、`minimized` | バーの上では `"expanded"`、縮小して同じ行に並ぶときは `"inline"` (SwiftUI の `tabViewBottomAccessoryPlacement` と同じ名前)。`minimized` は縮小中かどうか |
 | `searching`、`layout` | 検索タブを開いているかと、実際の配置 (`"bottom"` または `"side"`) |
 
 iOS 18 以降の標準バーでは、`role="search"` のタブを OS の検索タブとして表示します。入力欄はバーの上に置きます。アクセサリ、縮小した行、横のバーは Ruvo が組み立てるので、他の OS でも同じ指定を使えます。縮小した状態で今のタブを押すと、画面の履歴を変えずにバーを展開します。
