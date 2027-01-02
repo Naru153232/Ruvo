@@ -1,5 +1,6 @@
-//! アプリが提供する Swift コードのコンパイルにだけ足す、iOS の静的フレームワーク。
+//! アプリが提供する Swift コードのコンパイルにだけ足す、iOS のフレームワーク。
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
@@ -7,9 +8,10 @@ use serde::Deserialize;
 
 /// 環境変数から受け取る設定。任意のコンパイラ引数は受け付けない。
 #[derive(Default, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct Settings {
 	frameworks: Vec<PathBuf>,
+	embed_frameworks: Vec<PathBuf>,
 	defines: Vec<String>,
 	objc: bool,
 }
@@ -18,6 +20,8 @@ struct Settings {
 #[derive(Default)]
 pub struct Link {
 	pub arguments: Vec<String>,
+	/// アプリ本体にコピーする動的ライブラリ。ヘッダー等はリンク時だけ使う。
+	pub embedded: Vec<PathBuf>,
 	digests: Vec<String>,
 }
 
@@ -57,7 +61,14 @@ impl Link {
 			link.arguments.extend(["-Xlinker".into(), "-ObjC".into()]);
 		}
 
-		for path in settings.frameworks {
+		let mut seen = BTreeSet::new();
+		let linked = settings.frameworks.into_iter().map(|path| (path, false));
+		let embedded = settings
+			.embed_frameworks
+			.into_iter()
+			.map(|path| (path, true));
+
+		for (path, embed) in linked.chain(embedded) {
 			let folder = root
 				.join(&path)
 				.canonicalize()
@@ -73,6 +84,12 @@ impl Link {
 					&& folder.join(name).is_file(),
 				"Expected a .framework directory containing its binary"
 			);
+			let key = name.to_ascii_lowercase();
+			ensure!(
+				(!embed || !matches!(key.as_str(), "ruvonative" | "ruvowidgets"))
+					&& seen.insert(key),
+				"Reserved or duplicate iOS framework: {name}"
+			);
 			let parent = folder
 				.parent()
 				.and_then(Path::to_str)
@@ -81,6 +98,21 @@ impl Link {
 			link.digests.push(crate::cache::fingerprint(&folder)?.1);
 			link.arguments
 				.extend(["-F".into(), parent.into(), "-framework".into(), name.into()]);
+			if embed {
+				link.embedded.push(folder);
+			}
+		}
+
+		if !link.embedded.is_empty() {
+			link.arguments.extend(
+				[
+					"-Xlinker",
+					"-rpath",
+					"-Xlinker",
+					"@executable_path/Frameworks",
+				]
+				.map(String::from),
+			);
 		}
 
 		Ok(link)
@@ -88,6 +120,9 @@ impl Link {
 
 	/// 配布用と開発用のキャッシュに同じ引数と内容を反映する。
 	pub fn fingerprint(&self, mut feed: impl FnMut(&[u8])) {
+		for path in &self.embedded {
+			feed(path.as_os_str().as_encoded_bytes());
+		}
 		for part in self.arguments.iter().chain(&self.digests) {
 			feed(part.as_bytes());
 		}

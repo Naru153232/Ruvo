@@ -347,6 +347,9 @@ fn install(
 		_ => Default::default(),
 	};
 
+	// Swift のモジュールは元の SDK から読み、実行に必要なファイルだけを本体に置く。
+	super::ios_frameworks::embed(&link.embedded, &folder, device.is_some())?;
+
 	let minimum = device
 		.and_then(|app| app.info_plist.get("MinimumOSVersion"))
 		.and_then(Value::as_str)

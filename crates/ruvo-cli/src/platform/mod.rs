@@ -15,6 +15,7 @@ mod desktop_icon;
 mod desktop_sign;
 mod http;
 mod ios;
+mod ios_frameworks;
 mod ios_provision;
 mod ios_release;
 pub(crate) mod ios_resources;

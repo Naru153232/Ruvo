@@ -43,7 +43,7 @@
 - 提出用の IPA と、実機向けの App Group やプッシュ通知の権限は [リリースの手順](release.md) を参照してください。
 - 利用目的の説明文は既定の日本語で、[`permissions.messages`](permissions.md) で置き換えられます。
 
-## iOS アプリの Swift 拡張だけに静的フレームワークをリンクする
+## iOS アプリの Swift 拡張だけにフレームワークをリンクする
 
 `RUVO_IOS_NATIVE_LINK` に JSON を指定します。配布用と開発用のアプリの Swift ライブラリにだけ適用され、WidgetKit と macOS には渡りません。複数の Swift ファイルはひとつのライブラリになるため、ファイル単位の指定はできません。
 
@@ -54,3 +54,16 @@ RUVO_IOS_NATIVE_LINK='{"defines":["USE_SAMPLE_KIT"],"frameworks":["sdk/ios-arm64
 - `frameworks` にはビルド先に合う静的な `.framework` ディレクトリを指定します。相対パスはアプリのルートから解決します。名前と同じバイナリが必要です。リソースの同梱は別途行います。
 - `defines` は Swift の条件コンパイルの名前です。`objc` はリンカーに `-ObjC` を渡します。すべて省略できます。生のコマンドラインは受け付けません。
 - 引数やフレームワークのファイルが変わると作り直します。全体に適用される `ADDITIONAL_SWIFT_DRIVER_FLAGS` は併用しないでください。
+
+### 動的フレームワークを同梱する
+
+`embedFrameworks` に対象の `.framework` を指定すると、リンクと同梱の両方を行います。同じライブラリを `frameworks` に重ねて指定する必要はありません。
+
+```sh
+RUVO_IOS_NATIVE_LINK='{"frameworks":["sdk/ios-arm64/StaticKit.framework"],"embedFrameworks":["sdk/Example.xcframework/ios-arm64/Example.framework"]}' ruvo build ios --release
+```
+
+- あらかじめ[配布元の署名](https://developer.apple.com/documentation/xcode/verifying-the-origin-of-your-xcframeworks)や公開されたチェックサムを確認してください。外側の `.xcframework` について、Ruvo は配布元の確認を代行しません。中の `.framework` は未署名でも使えます。
+- 実機向けには iOS の arm64、シミュレーター向けにはその Mac に合う iOS Simulator 用のパスを指定します。Ruvo は対象 CPU、プラットフォーム、動的ライブラリの種類、Info.plist、読み込み名（例 `@rpath/Example.framework/Example`）を確認します。別の動的フレームワークも必要な場合は、依存先も配列に含めます。
+- 本体の `Frameworks` に実行用のコピーを作ります。`Headers`、`PrivateHeaders`、`Modules`、元の署名用ファイルを除き、`PrivacyInfo.xcprivacy` やリソースを残します。リンクや入れ子のフレームワークは使えません。
+- コピーは本体より先に署名します。自動署名ではアーカイブ書き出し時に配布用の署名を行います。元の SDK は変更しません。
