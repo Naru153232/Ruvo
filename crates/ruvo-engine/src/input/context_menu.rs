@@ -9,9 +9,7 @@ use super::input_available;
 use crate::engine::Engine;
 use crate::hit::{hit, shown_rect};
 use crate::paint::paint_subtree;
-use ruvo_platform::{
-	DialogButton, DialogRole, JsEngine, NodeId, Platform, Point, Rect, Scene, TextSystem,
-};
+use ruvo_platform::{DialogButton, JsEngine, NodeId, Platform, Point, Rect, Scene, TextSystem};
 
 /// ある位置で開くメニュー。
 pub struct ContextMenu {
@@ -26,22 +24,19 @@ impl ContextMenu {
 	/// SDK が渡した JSON を読む。空の文字列は、ほかの方法でメニューを出す要素の印。
 	pub fn read_items(text: &str) -> Option<(String, Vec<DialogButton>)> {
 		let value: Value = serde_json::from_str(text).ok()?;
-		let items: Vec<DialogButton> = value["items"]
-			.as_array()?
+		let items = value["items"].as_array()?;
+
+		if items.is_empty() || items.len() > crate::dialog::MAX_BUTTONS {
+			return None;
+		}
+
+		let items = items
 			.iter()
-			.map(|item| DialogButton {
-				label: item["label"].as_str().unwrap_or_default().to_owned(),
-				role: match item["destructive"].as_bool() {
-					Some(true) => DialogRole::Destructive,
-					_ => DialogRole::Normal,
-				},
-				disabled: item["disabled"].as_bool().unwrap_or_default(),
-				checked: item["checked"].as_bool().unwrap_or_default(),
-			})
-			.collect();
+			.map(crate::dialog::button)
+			.collect::<Option<Vec<_>>>()?;
 		let title = value["title"].as_str().unwrap_or_default().to_owned();
 
-		(!items.is_empty()).then_some((title, items))
+		Some((title, items))
 	}
 }
 
@@ -61,7 +56,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 					return None;
 				}
 
-				let (title, items) = ContextMenu::read_items(text)?;
+				let (title, mut items) = ContextMenu::read_items(text)?;
+
+				self.resolve_menu_icons(&mut items);
 
 				return Some(ContextMenu {
 					node: id,
@@ -120,13 +117,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use ruvo_platform::DialogRole;
 
 	/// 長押しとボタンで同じ順と属性を使い、空のメニューを作らない。
 	#[test]
 	fn menu_items_keep_order_and_attributes() {
 		let text = r#"{"title":"操作","items":[
 			{"label":"一覧","checked":true},
-			{"label":"削除","disabled":true,"destructive":true}
+			{"label":"削除","separatorBefore":true,"icon":"<svg/>","disabled":true,"destructive":true}
 		]}"#;
 		let (title, items) = ContextMenu::read_items(text).unwrap();
 
@@ -135,6 +133,8 @@ mod tests {
 		assert_eq!(items[0].label, "一覧");
 		assert!(items[0].checked && !items[0].disabled);
 		assert_eq!(items[1].role, DialogRole::Destructive);
+		assert!(items[1].separator_before);
+		assert_eq!(items[1].icon, "<svg/>");
 		assert!(items[1].disabled && !items[1].checked);
 		assert!(ContextMenu::read_items(r#"{"items":[]}"#).is_none());
 		assert!(ContextMenu::read_items("[").is_none());

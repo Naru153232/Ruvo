@@ -143,7 +143,10 @@ test("ドロップダウンと Select は、重ねた押下でも一度だけ開
 
 test("iOS の MenuButton は既定で、ドロップダウンは明示したときに OS に枠を渡す", async () => {
 	engine.hostInfo = { name: "ios", dialogs: { menu: true } };
-	const items = [{ label: "変更", onPress: () => {} }];
+	const items = [
+		{ label: "変更", onPress: () => {}, icon: "ruvo-asset:edit.svg", checked: true },
+		{ label: "削除", onPress: () => {}, disabled: true, destructive: true, separatorBefore: true },
+	];
 
 	for (const element of [
 		jsx(MenuButton, { items, children: "操作" }),
@@ -159,6 +162,11 @@ test("iOS の MenuButton は既定で、ドロップダウンは明示したと�
 
 		assert.equal(opened[0], "dialog");
 		assert.deepEqual(opened[2].anchor, [30, 360, 96, 44]);
+		assert.equal(opened[2].buttons[0].icon, "ruvo-asset:edit.svg");
+		assert.equal(opened[2].buttons[0].checked, true);
+		assert.equal(opened[2].buttons[1].separatorBefore, true);
+		assert.equal(opened[2].buttons[1].role, "destructive");
+		assert.equal(opened[2].buttons[1].disabled, true);
 		host.emit(0, "dialog", { id: opened[1], button: null, text: "" });
 		render(null);
 	}

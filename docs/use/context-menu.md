@@ -105,12 +105,33 @@ Ruvo が描く `"auto"` では、行数と見出しから高さを見積もり�
 ### `native`
 
 `false` で、OS のメニューがあっても Ruvo が描きます。
-ドロップダウンを iOS のメニューにするには `native={true}` と `placement="auto"` を指定します。
-OS が位置を決めるのでボタンに重なることがあります。長押しの動きは変わりません。
+ドロップダウンを iOS の標準メニューにするには `native` を指定します。
+このときは OS が位置を決めるため `placement` を省略できます。長押しの動きは変わりません。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
 | `boolean` | iOS の `ContextMenu mode="dropdown"` は `false`、`MenuButton` を含むほかの組み合わせは `true` | すべて |
+
+### iOS のメニューのアイコンと区切り
+
+`icon` に import した SVG ファイルか SVG 本文の文字列を渡します。単色の絵として
+UIKit が状態に応じた色を付けます。先頭以外の項目に `separatorBefore: true` を付けると、
+その項目の前に標準の区切りを置きます。区切りは選択の番号に含みません。
+
+```tsx
+import add from "./add.svg";
+
+<ContextMenu native mode="dropdown" items={[
+    { label: "今週", checked: true, onPress: thisWeek },
+    { label: "追加", icon: add, separatorBefore: true, onPress: create },
+]}>
+    <Text>時間割を選択</Text>
+</ContextMenu>
+```
+
+SVG は 1 件 16 KiB、合計 256 KiB までです。URL や端末上のファイルは開きません。
+読めないアイコンの項目も文字で選べます。アイコン付きの `MenuButton` は押した時点で
+同じ標準メニューを開きます。
 
 ### `variant`
 

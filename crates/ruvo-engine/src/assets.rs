@@ -281,6 +281,29 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.tree.mark_layout(node);
 	}
 
+	/// 通信やファイル読み込みを行わず、メニュー用の SVG だけを解決する。
+	pub(crate) fn resolve_menu_icons(&self, items: &mut [ruvo_platform::DialogButton]) {
+		let mut left = 256 * 1024;
+
+		for item in items {
+			let source = std::mem::take(&mut item.icon);
+			let svg = match source.strip_prefix(ASSET_PREFIX) {
+				Some(id) if is_svg(id) => self.assets.get(id).map(|data| &data[..]),
+				Some(_) => None,
+				None => Some(source.as_bytes()),
+			};
+
+			if let Some(data) = svg
+				&& data.len() <= left.min(crate::dialog::MAX_TEXT)
+				&& let Ok(text) = std::str::from_utf8(data)
+				&& text.trim_start().starts_with('<')
+			{
+				left -= data.len();
+				item.icon = text.to_owned();
+			}
+		}
+	}
+
 	/// 画像の中身を探し、展開をホストに頼む。
 	fn fetch_image(&mut self, id: u64, source: &str) {
 		if is_data(source) {

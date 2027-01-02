@@ -12,7 +12,7 @@ use objc2_foundation::{NSArray, NSObjectProtocol, NSString};
 use objc2_ui_kit::{
 	UIAction, UIButton, UIContextMenuConfiguration, UIContextMenuInteraction,
 	UIContextMenuInteractionAnimating, UIMenu, UIMenuElement, UIMenuElementAttributes,
-	UIMenuElementState,
+	UIMenuElementState, UIMenuOptions,
 };
 use ruvo_platform::{DialogAnswer, DialogButton, DialogRole, Lifecycle};
 
@@ -38,6 +38,46 @@ pub(super) fn action(
 	}
 }
 
+/// 共通の SVG を最大 22 pt のテンプレート画像にし、選択や無効の色は UIKit に任せる。
+#[cfg(feature = "svg")]
+fn icon(
+	renderer: &mut ruvo_render_cpu::CpuRenderer,
+	xml: &str,
+) -> Option<Retained<objc2_ui_kit::UIImage>> {
+	use objc2_ui_kit::{UIImage, UIImageOrientation, UIImageRenderingMode};
+
+	let vector = ruvo_svg::parse(xml.as_bytes()).ok()?;
+	let side = vector.size.width.max(vector.size.height);
+
+	if !(0.01..=65536.0).contains(&side) {
+		return None;
+	}
+
+	let scene = ruvo_platform::Scene {
+		size: vector.size,
+		scale: 66.0 / side,
+		background: ruvo_platform::Color::TRANSPARENT,
+		commands: vector.commands,
+	};
+	let image = super::surface::image(renderer, &scene)?;
+	let ui = UIImage::imageWithCGImage_scale_orientation(&image, 3.0, UIImageOrientation::Up);
+
+	Some(ui.imageWithRenderingMode(UIImageRenderingMode::AlwaysTemplate))
+}
+
+/// 空のグループを作らず、サブメニューの操作が要らない区切りを UIKit に依頼する。
+fn section(mtm: MainThreadMarker, items: &[Retained<UIMenuElement>]) -> Retained<UIMenuElement> {
+	UIMenu::menuWithTitle_image_identifier_options_children(
+		&NSString::from_str(""),
+		None,
+		None,
+		UIMenuOptions::DisplayInline,
+		&NSArray::from_retained_slice(items),
+		mtm,
+	)
+	.into_super()
+}
+
 /// 項目の順と状態を保ったメニューを作る。閉じた画面を保持しないよう、選択の届け先は弱参照にする。
 pub(super) fn build<T: MainThreadOnly + Message + 'static>(
 	owner: &T,
@@ -48,7 +88,16 @@ pub(super) fn build<T: MainThreadOnly + Message + 'static>(
 	let mtm = owner.mtm();
 	let mut items: Vec<Retained<UIMenuElement>> = Vec::with_capacity(buttons.len());
 
+	let mut groups = Vec::new();
+	#[cfg(feature = "svg")]
+	let mut renderer = None;
+
 	for (index, button) in buttons.iter().enumerate() {
+		if button.separator_before && !items.is_empty() {
+			groups.push(section(mtm, &items));
+			items.clear();
+		}
+
 		let target = Weak::from_retained(&owner.retain());
 		let item = action(mtm, &button.label, move || {
 			if let Some(target) = target.load() {
@@ -64,11 +113,25 @@ pub(super) fn build<T: MainThreadOnly + Message + 'static>(
 		);
 		item.setAttributes(attributes);
 
+		#[cfg(feature = "svg")]
+		if !button.icon.is_empty() {
+			let renderer = renderer.get_or_insert_with(ruvo_render_cpu::CpuRenderer::new);
+
+			if let Some(image) = icon(renderer, &button.icon) {
+				item.setImage(Some(&image));
+			}
+		}
+
 		if button.checked {
 			item.setState(UIMenuElementState::On);
 		}
 
 		items.push(item.into_super());
+	}
+
+	if !groups.is_empty() {
+		groups.push(section(mtm, &items));
+		items = groups;
 	}
 
 	UIMenu::menuWithTitle_children(

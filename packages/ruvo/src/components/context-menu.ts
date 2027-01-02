@@ -28,6 +28,10 @@ export type ContextMenuItem = {
 	destructive?: boolean;
 	/** 選択中の印を付ける。 */
 	checked?: boolean;
+	/** iOS の標準メニュー用の単色アイコン。import した SVG または SVG の文字列。 */
+	icon?: string;
+	/** この項目の前でメニューのグループを分ける。 */
+	separatorBefore?: boolean;
 };
 
 export type { MenuPlacement } from "ruvo/menu-layout";
@@ -247,7 +251,7 @@ export function useMenu(
 			return;
 		}
 
-		if (native === false || anchor.side || !hasDialog("menu")) {
+		if (native === false || (anchor.side && !(native && Platform.os === "ios")) || !hasDialog("menu")) {
 			drawn.current = true;
 			setAt(anchor);
 			onOpen?.();
@@ -265,8 +269,8 @@ export function useMenu(
 				? undefined
 				: [anchor.x, anchor.y, anchor.width, anchor.height!],
 			cancelable: true,
-			buttons: items.map(({ label, disabled, destructive, checked }) => ({
-				label, disabled, checked, role: destructive ? "destructive" : undefined,
+			buttons: items.map(({ label, disabled, destructive, checked, icon, separatorBefore }) => ({
+				label, disabled, checked, icon, separatorBefore, role: destructive ? "destructive" : undefined,
 			})),
 		}, ({ button }) => {
 			shut.current = null;

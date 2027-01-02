@@ -9,6 +9,8 @@ export type DialogButton = {
 	role?: "cancel" | "destructive";
 	disabled?: boolean;
 	checked?: boolean;
+	icon?: string;
+	separatorBefore?: boolean;
 };
 
 export type DialogInput = { value?: string; placeholder?: string; secure?: boolean };

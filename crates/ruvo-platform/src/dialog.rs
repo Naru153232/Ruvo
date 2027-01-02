@@ -37,6 +37,10 @@ pub struct DialogButton {
 	pub disabled: bool,
 	/// メニューの項目に、選択中の印を付ける。
 	pub checked: bool,
+	/// OS のメニューに渡す単色の SVG。未指定は空。
+	pub icon: String,
+	/// この項目の前から別のグループにする。
+	pub separator_before: bool,
 }
 
 /// 警告の中の、1行の入力欄。

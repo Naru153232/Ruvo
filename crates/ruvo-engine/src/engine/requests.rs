@@ -120,7 +120,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				return Ok(());
 			};
 
-			if let Some(request) = crate::dialog::parse(id, value) {
+			if let Some(mut request) = crate::dialog::parse(id, value) {
+				if request.kind == ruvo_platform::DialogKind::Menu {
+					self.resolve_menu_icons(&mut request.buttons);
+				}
+
 				self.recovery.open_dialog(id);
 				self.platform.open_dialog(request);
 				return Ok(());

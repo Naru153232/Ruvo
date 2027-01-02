@@ -34,7 +34,11 @@ export default function App(): JSXElement {
 					<Button>開く</Button>
 				</ContextMenu>
 				<ContextMenu mode="dropdown" native role="button" aria-label="時間割を選択"
-					items={[{ label: "時間割を追加", onPress: () => setResult("追加した") }]}>
+					items={[
+						{ label: "今週", checked: true, onPress: () => setResult("今週") },
+						{ label: "時間割を追加", separatorBefore: true, onPress: () => setResult("追加した"),
+							icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M11 3h2v8h8v2h-8v8h-2v-8H3v-2h8z"/></svg>' },
+					]}>
 					<GlassView interactive style={{ height: 48, borderRadius: 24, justifyContent: "center" }}>
 						<Text>時間割を選択</Text>
 					</GlassView>

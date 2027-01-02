@@ -84,7 +84,8 @@ impl NativeFeatures {
 	/// `svg` 要素を作るコードがあれば、SVG の処理を有効にする。要素は素材なしでも描けるため。
 	/// npm のアイコン部品はタグ名を配列などに持つので、同じ文字列があれば使うとみなす。
 	pub(crate) fn mark_code(&mut self, code: &str) {
-		self.svg |= ["\"svg\"", "'svg'", "`svg`"]
+		// メニューのアイコンは実行時に SVG の文字列を組み立てることもある。
+		self.svg |= ["<svg", "\"svg\"", "'svg'", "`svg`"]
 			.iter()
 			.any(|tag| code.contains(tag));
 	}

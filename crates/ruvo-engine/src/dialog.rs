@@ -101,16 +101,19 @@ fn moment(value: &Value, parse: fn(&str) -> Option<i64>) -> Option<DialogMoment>
 }
 
 /// ボタン1つ分を読む。
-fn button(value: &Value) -> Option<DialogButton> {
+pub(crate) fn button(value: &Value) -> Option<DialogButton> {
 	Some(DialogButton {
 		label: text(value, "label")?,
 		role: match value.get("role").and_then(Value::as_str) {
 			Some("cancel") => DialogRole::Cancel,
 			Some("destructive") => DialogRole::Destructive,
+			_ if flag(value, "destructive") => DialogRole::Destructive,
 			_ => DialogRole::Normal,
 		},
 		disabled: flag(value, "disabled"),
 		checked: flag(value, "checked"),
+		icon: text(value, "icon").unwrap_or_default(),
+		separator_before: flag(value, "separatorBefore"),
 	})
 }
 
@@ -192,6 +195,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			role,
 			disabled: false,
 			checked: false,
+			icon: String::new(),
+			separator_before: false,
 		};
 
 		self.platform.open_dialog(DialogRequest {

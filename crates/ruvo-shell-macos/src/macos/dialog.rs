@@ -335,6 +335,8 @@ mod tests {
 			role,
 			disabled: false,
 			checked: false,
+			icon: String::new(),
+			separator_before: false,
 		}
 	}
 
