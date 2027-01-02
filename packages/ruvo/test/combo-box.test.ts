@@ -6,7 +6,7 @@ import type { MockNode } from "./mock-host.ts";
 import type { ComboBoxProps } from "ruvo";
 
 const host = installMockHost();
-const { BottomTabs, render, ComboBox, ScrollView } = await import("ruvo");
+const { BottomTabs, render, ComboBox, ScrollView, VirtualList } = await import("ruvo");
 const { jsx } = await import("ruvo/jsx-runtime");
 const engine = (globalThis as any).__ruvo;
 const commit = engine.commit.bind(engine);
@@ -208,6 +208,42 @@ test("the list follows its parent but ignores its own scroll and stays above the
 	assert.match(panel(), /bottom: 588px/);
 });
 
+test("入れ子の横スクロールと仮想一覧のどちらにも候補が追従する", async () => {
+	calls.length = 0;
+	engine.hostInfo = { name: "windows" };
+	host.emit(0, "viewport", { width: 400, height: 800, keyboardHeight: 0 });
+	render(jsx(ScrollView, {
+		class: "outer", horizontal: true,
+		children: jsx(VirtualList<number>, {
+			class: "inner", itemSize: 50, height: 180,
+			data: Array.from({ length: 30 }, (_, i) => i),
+			renderItem: (index: number) => index === 0
+				? jsx(ComboBox, { value: "", options: ["Tokyo", "Nagoya"] })
+				: String(index),
+		}),
+	}, ++version));
+	const input = all("ruvo-combo-input")[0];
+	const outer = all("outer")[0];
+	const inner = all("inner")[0];
+
+	host.emit(input.id, "focus");
+	await measured(190);
+	host.emit(outer.id, "scroll", { left: 10, top: 0 });
+	host.emit(inner.id, "scroll", { left: 0, top: 25 });
+	await tick();
+	const panel = all("ruvo-combo-list")[0];
+
+	assert.match(String(panel.props.style), /left: 10px/);
+	assert.match(String(panel.props.style), /top: 217px/);
+	host.emit(outer.id, "scroll", { left: 280, top: 0 });
+	await tick();
+	assert.equal(all("ruvo-combo-list").length, 0);
+	host.emit(outer.id, "scroll", { left: 0, top: 0 });
+	await tick();
+	assert.match(String(all("ruvo-combo-list")[0].props.style), /left: 20px/);
+	assert.ok(!calls.some((op) => op[2] === "measure"));
+});
+
 test("a pending measurement is discarded after blur and pressing a row keeps the list open", async () => {
 	const input = show();
 
@@ -234,7 +270,8 @@ test("Windows の広い入力欄に幅を合わせ、候補を回してもタブ
 	engine.hostInfo = { name: "windows" };
 	host.emit(0, "viewport", { width: 900, height: 600, keyboardHeight: 0 });
 	render(jsx(BottomTabs, {
-		value: "home", items: [{ value: "home", label: "家" }], minimizeBehavior: "onScrollDown",
+		value: "home", items: [{ value: "home", label: "家" }],
+		minimizeBehavior: "onScrollDown", minimizeStyle: "hide",
 		children: jsx(ComboBox, {
 			value: "", options: Array.from({ length: 100 }, (_, index) => String(index)),
 		}),

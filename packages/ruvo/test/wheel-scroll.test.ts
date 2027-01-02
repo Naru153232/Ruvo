@@ -21,7 +21,8 @@ engine.commit = (ops: unknown[][]) => {
 test("a fallback wheel cannot minimize the enclosing tab bar", () => {
 	engine.hostInfo = { name: "windows" };
 	render(jsx(BottomTabs, {
-		value: "home", items: [{ value: "home", label: "家" }], minimizeBehavior: "onScrollDown",
+		value: "home", items: [{ value: "home", label: "家" }],
+		minimizeBehavior: "onScrollDown", minimizeStyle: "hide",
 		children: jsx(WheelPicker, { value: "b", options: ["a", "b", "c"] }),
 	}));
 	const wheel = host.find((node) => String(node.props.class).includes("ruvo-wheel-list"));

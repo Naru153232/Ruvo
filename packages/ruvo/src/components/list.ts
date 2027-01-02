@@ -5,9 +5,10 @@ import { useViewport } from "ruvo/app";
 import { Spinner } from "ruvo/controls";
 import { builtinLabel } from "ruvo/locale";
 import {
-	listColumns, listPart, listRow, scrollAttributes, TabScrollContext, trackScroll,
+	listColumns, listPart, listRow, scrollAttributes, ScrollerContext, TabScrollContext,
+	trackScroll, useScrollSource,
 } from "ruvo/layout";
-import type { ListItemsProps, ScrollProps } from "ruvo/layout";
+import type { ListItemsProps, ScrollPosition, ScrollProps } from "ruvo/layout";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
 	ElementHandle,
@@ -653,6 +654,12 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 
 		return horizontal ? `${to},` : `,${to}`;
 	});
+	const startOffset = (inverted ? -1 : 1) * position;
+	const scroll = useRef<ScrollPosition>({
+		left: startAt && horizontal ? startOffset : passed.contentOffset?.x ?? 0,
+		top: startAt && !horizontal ? startOffset : passed.contentOffset?.y ?? 0,
+	});
+	const source = useScrollSource(scroll.current);
 
 	const names = [
 		"ruvo-scroll-view ruvo-virtual-list",
@@ -683,7 +690,7 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		sized = typeof sized === "string" ? `${text} ${sized}` : { ...size, ...sized };
 	}
 
-	return jsx("view", {
+	const list = jsx("view", {
 		// 中身が収まっていても、引いて更新できるようにする。
 		...(onRefresh ? { alwaysBounceVertical: !horizontal } : {}),
 		...rest,
@@ -727,8 +734,8 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		// 今回の配置だけ行を追わない。次の実測が JS の再描画より先でも補正を再開できる。
 		ruvoReorder: ruvoReordered || undefined,
 		onScroll: (event: ScrollEvent) => {
-			// 外側の `ScrollView` が、この一覧の位置を自分の位置と数えないようにする。
-			trackScroll({ element: null, top: 0 }, event);
+			// 同じ行が見えていても、行の中で開いた候補の位置は更新する。
+			trackScroll(scroll.current, event);
 
 			// 逆向きに並べた一覧では、始まりから負の向きに動く。
 			const at = Math.abs(horizontal ? event.left : event.top);
@@ -759,4 +766,6 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 			ListFooterComponent === undefined ? null : listPart(ListFooterComponent),
 		],
 	});
+
+	return jsx(ScrollerContext.Provider, { value: source, children: list });
 }

@@ -186,16 +186,32 @@ function withSticky(children: Child, indices: readonly number[]): Child[] {
 	});
 }
 
-/** 縦にスクロールする入れ物。中の部品が、指で引いている間に自動でスクロールするのに使う。 */
-export type Scroller = {
-	element: ElementHandle | null;
+/** 開いている候補にだけ、欄が画面上で動いた距離を伝える。 */
+export type ScrollPosition = {
 	top: number;
-	/** 中の欄から開いた面だけに、欄が画面上で動いた距離を伝える。 */
-	listeners?: Set<(dy: number) => void>;
+	left?: number;
+	listeners?: Set<(dx: number, dy: number) => void>;
 };
 
-/** 一番近い縦の `ScrollView`。 */
-export const ScrollerContext = createContext<{ current: Scroller } | null>(null);
+/** 指で引いている間に自動でスクロールする縦の入れ物。 */
+export type Scroller = ScrollPosition & { element: ElementHandle | null };
+type ScrollSource = {
+	current: Scroller | null;
+	position: ScrollPosition;
+	parent: ScrollSource | null;
+};
+
+/** 並べ替えには一番近い縦の ScrollView を渡し、開いた候補には途中の一覧の移動も伝える。 */
+export const ScrollerContext = createContext<ScrollSource | null>(null);
+
+/** スクロールのたびにコンテキストを作り直したり、行を描き直したりしない。 */
+export function useScrollSource(position: ScrollPosition, vertical?: Scroller): ScrollSource {
+	const parent = useContext(ScrollerContext);
+
+	return useMemo(() => ({
+		current: vertical ?? parent?.current ?? null, position, parent,
+	}), [vertical, position, parent]);
+}
 
 /** 下タブの内容にある縦の入れ物が、移動前後の位置を知らせる。横の入れ物は除く。 */
 export const TabScrollContext = createContext<((top: number, before: number) => void) | undefined>(undefined);
@@ -205,23 +221,19 @@ export function withoutTabScroll(children: Child): VNode {
 	return jsx(TabScrollContext.Provider, { value: undefined, children });
 }
 
-/**
- * スクロールの位置を覚える。通知は外側へも伝わるので、一番内側の入れ物だけが数え、
- * 通知に印を付ける。
- */
-export function trackScroll(scroller: Scroller, event: ScrollEvent): void {
-	const seen = event as ScrollEvent & { ruvoScroller?: boolean };
+/** 通知は動いた要素だけに届く。移動前の位置との差を、購読中の欄に伝える。 */
+export function trackScroll(scroller: ScrollPosition, event: ScrollEvent): void {
+	const left = event.left ?? 0;
+	const top = event.top ?? 0;
+	const dx = (scroller.left ?? 0) - left;
+	const dy = scroller.top - top;
 
-	if (!seen.ruvoScroller) {
-		const before = scroller.top;
+	scroller.left = left;
+	scroller.top = top;
 
-		seen.ruvoScroller = true;
-		scroller.top = event.top;
-
-		if (scroller.listeners && before !== event.top) {
-			for (const update of scroller.listeners) {
-				update(before - event.top);
-			}
+	if (scroller.listeners && (dx || dy)) {
+		for (const update of scroller.listeners) {
+			update(dx, dy);
 		}
 	}
 }
@@ -244,22 +256,26 @@ export const ScrollView: Component<ScrollViewProps> = (props) => {
 	const { horizontal, contentContainerStyle, centerContent, stickyHeaderIndices, ...given } =
 		props;
 	const rest = scrollAttributes(given);
-	const own = useRef<Scroller>({ element: null, top: 0 });
-	const outer = useContext(ScrollerContext);
+	const own = useRef<Scroller>({
+		element: null, top: given.contentOffset?.y ?? 0, left: given.contentOffset?.x ?? 0,
+	});
+	const source = useScrollSource(own.current, horizontal ? undefined : own.current);
 	const tabScroll = useContext(TabScrollContext);
 	const attach = useMemo(() => shareRef(own.current, given.ref), [given.ref]);
+	const onScroll = rest.onScroll;
 
-	// 横向きは数えず、中の部品には外側の縦の入れ物を見せる。
 	if (!horizontal) {
-		const onScroll = rest.onScroll;
-
 		rest.ref = attach;
-		rest.onScroll = (event: ScrollEvent) => {
-			tabScroll?.(event.top, own.current.top);
-			trackScroll(own.current, event);
-			onScroll?.(event);
-		};
 	}
+
+	rest.onScroll = (event: ScrollEvent) => {
+		if (!horizontal) {
+			tabScroll?.(event.top, own.current.top);
+		}
+
+		trackScroll(own.current, event);
+		onScroll?.(event);
+	};
 
 	if (stickyHeaderIndices?.length) {
 		rest.children = withSticky(rest.children, stickyHeaderIndices);
@@ -275,7 +291,7 @@ export const ScrollView: Component<ScrollViewProps> = (props) => {
 	}
 
 	return jsx(ScrollerContext.Provider, {
-		value: horizontal ? outer : own,
+		value: source,
 		children: view(horizontal ? "ruvo-scroll-view ruvo-horizontal" : "ruvo-scroll-view", rest),
 	});
 };

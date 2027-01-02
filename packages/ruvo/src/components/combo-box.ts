@@ -60,7 +60,7 @@ function matches(options: readonly string[], value: string, shown: boolean): rea
 	return options.filter((option) => option.toLowerCase().includes(query));
 }
 
-/** 親の縦スクロールの間、固定表示の候補を欄の移動に合わせる。 */
+/** 入れ子の一覧や横スクロールでも、固定表示の候補を欄の移動に合わせる。 */
 function useAnchor(): ReturnType<typeof useState<Box | null>> {
 	const parent = useContext(ScrollerContext);
 	const [box, setBox] = useState<Box | null>(null);
@@ -71,20 +71,23 @@ function useAnchor(): ReturnType<typeof useState<Box | null>> {
 			return;
 		}
 
-		const owner = parent.current;
-		const listeners = owner.listeners ??= new Set();
-
 		/** 次のレイアウト測定を待たず、親が動いた量だけ移す。 */
-		const move = (dy: number): void => {
-			setBox((old) => old && { ...old, y: old.y + dy });
+		const move = (dx: number, dy: number): void => {
+			setBox((old) => old && { ...old, x: old.x + dx, y: old.y + dy });
 		};
 
-		listeners.add(move);
-		return () => {
-			listeners.delete(move);
+		for (let node: typeof parent | null = parent; node; node = node.parent) {
+			(node.position.listeners ??= new Set()).add(move);
+		}
 
-			if (!listeners.size) {
-				owner.listeners = undefined;
+		return () => {
+			for (let node: typeof parent | null = parent; node; node = node.parent) {
+				const { position } = node;
+
+				position.listeners?.delete(move);
+				if (!position.listeners?.size) {
+					position.listeners = undefined;
+				}
 			}
 		};
 	}, [parent, shown]);
