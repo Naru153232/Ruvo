@@ -44,7 +44,7 @@ import styles from "./App.module.css";
 | `Avatar` | `image` (`ruvo-avatar-image`)、`text` (`ruvo-avatar-text`) |
 | `Badge` | `badge` (`ruvo-badge`)、`text` (`ruvo-badge-text`) |
 | `BottomSheet` | `overlay` (`ruvo-bottom-sheet-overlay`)、`grip` (`ruvo-bottom-sheet-grip`)、`handle` (`ruvo-bottom-sheet-handle`)、`body` (`ruvo-bottom-sheet-body`)、`content` (`ruvo-bottom-sheet-content`) |
-| `BottomTabs` | `bar` (`ruvo-bottom-bar`)、`tab` (`ruvo-bottom-tab`)、`icon` (`ruvo-bottom-icon`)、`badge` (`ruvo-bottom-badge`)、`indicator` (`ruvo-bottom-indicator`)、`content` (`ruvo-bottom-tabs-content`) |
+| `BottomTabs`、`BottomTab.View` | `bar`、`tab`、`label`、`icon`、`badge`、`indicator`、`dock`、`accessory`、`search`、`compact`、`sidebar`、`sidebarHeader`、`sidebarFooter`、`section`（`ruvo-bottom-*`、例 `ruvo-bottom-sidebar-header`）、`content`（`ruvo-bottom-tabs-content`）、`customBar`（`ruvo-bottom-custom`） |
 | `Chart` | `plot` (`ruvo-chart-plot`)、`legend` (`ruvo-chart-legend`)、`key` (`ruvo-chart-key`)、`swatch` (`ruvo-chart-swatch`)、`readout` (`ruvo-chart-readout`)、`empty` (`ruvo-chart-empty`) |
 | `Checkbox` | `mark` (`ruvo-checkbox-mark`)、`knob` (`ruvo-checkbox-knob`) |
 | `Chip` | `label` (`ruvo-chip-label`)、`remove` (`ruvo-chip-remove`) |
