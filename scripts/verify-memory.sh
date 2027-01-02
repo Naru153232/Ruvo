@@ -269,14 +269,16 @@ run_android() {
 		settings='LD_HWASAN=1'
 	fi
 	runtime="$(ls "$tools"/lib/clang/*/lib/linux/libclang_rt."$name"-"$arch"-android.so | head -n 1)"
-	remote=/data/local/tmp/ruvo-memory
+	# 同時に別の検査をしていても、その作業場所を消さない。
+	remote="/data/local/tmp/ruvo-memory-$$"
 	mkdir -p "$output/android"
-	runner="$(cd "$output/android" && pwd)/run.sh"
+	runner="$(cd "$output/android" && pwd)/run-$$.sh"
 	(
 		export MSYS_NO_PATHCONV=1
-		adb shell "rm -rf $remote && mkdir -p $remote"
-		adb push "$runtime" "$remote/" > /dev/null
+		adb shell "mkdir $remote"
 	)
+	trap 'rm -f "$runner"; MSYS_NO_PATHCONV=1 adb shell "rm -rf $remote" >/dev/null 2>&1 || :' EXIT
+	MSYS_NO_PATHCONV=1 adb push "$runtime" "$remote/" > /dev/null
 	write_runner "$runner" "$remote" "$settings"
 	(
 		android_env "$tools"
