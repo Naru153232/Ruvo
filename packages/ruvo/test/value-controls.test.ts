@@ -196,6 +196,27 @@ test("SystemButton falls back when the host cannot tint it", () => {
 	assert.deepEqual(spec(all("ruvo-system-button")[0]).items, ["保存"]);
 });
 
+test("SystemButton は削除の色と種類を OS に渡し、無効なときは押下を無視する", () => {
+	const controls = { "button:bordered": support(["tint"]) };
+	let pressed = 0;
+	const props = {
+		title: "消す", variant: "bordered", destructive: true, onPress: () => pressed++,
+	};
+
+	for (const disabled of [false, true]) {
+		show(jsx(SystemButton, { ...props, disabled }), controls);
+
+		const [button] = all("ruvo-system-bordered");
+
+		assert.ok(all("ruvo-system-destructive").includes(button));
+		assert.deepEqual(spec(button), {
+			kind: "button", variant: "bordered", items: ["消す"], tint: "#dc2626", disabled,
+		});
+		host.emit(button.id, "control", { phase: "change", value: 1 });
+		assert.equal(pressed, 1);
+	}
+});
+
 test("Popover points its arrow at the anchor on any side, except on glass", async () => {
 	host.emit(0, "viewport", { width: 400, height: 800 });
 	show(jsx(Popover, { visible: true, placement: "right", content: "x" }));

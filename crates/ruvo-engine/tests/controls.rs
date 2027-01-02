@@ -45,6 +45,48 @@ fn a_control_replaces_the_drawn_part() {
 	assert_eq!(control.track, None);
 }
 
+/// OS のボタンを使わないときも、フォーカスと押下の面はボタンの角に沿う。
+#[test]
+fn system_button_focus_and_press_follow_its_shape() {
+	for (variant, custom, radius) in [
+		("plain", "", 18.0),
+		("bordered ruvo-system-destructive", "", 18.0),
+		("prominent", "", 18.0),
+		("bordered", "border-radius:6px", 6.0),
+	] {
+		let ops = format!(
+			"['create',1,'view'],['root',1],['create',2,'button'],\
+			['prop',2,'class','ruvo-system-button ruvo-system-{variant}'],['insert',1,2,null]"
+		);
+		let css = format!(
+			"button{{box-sizing:border-box;width:100px;height:36px;margin:8px;{custom}}}\
+			button:active{{background:red}}"
+		);
+		let mut app = App::with_ops(&ops, &css);
+
+		assert!(app.key("Tab"));
+
+		let commands = &app.engine.frame().commands;
+		let ring = commands.iter().find_map(|command| match command {
+			Command::Ring { outer, inner, .. } => Some((outer, inner)),
+			_ => None,
+		});
+		let (outer, inner) = ring.expect("選んだボタンに輪郭がない");
+
+		assert_eq!(inner.rect.height, 40.0);
+		assert_eq!(inner.radii.map(|corner| corner.width), [radius + 2.0; 4]);
+		assert_eq!(outer.radii.map(|corner| corner.height), [radius + 4.0; 4]);
+		app.pointer(PointerKind::Mouse, PointerPhase::Down, 32.0, 24.0);
+
+		let commands = &app.engine.frame().commands;
+
+		assert!(!commands.iter().any(|c| matches!(c, Command::Ring { .. })));
+		assert!(commands.iter().any(|c| matches!(
+			c, Command::Fill { shape, .. } if shape.radii.iter().all(|corner| corner.width == radius)
+		)));
+	}
+}
+
 /// 変形したつまみや、位置を指定したつまみも、重ねた部品の中身として扱い、描かない。
 #[test]
 fn moved_parts_stay_inside_the_control() {
