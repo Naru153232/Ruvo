@@ -663,3 +663,17 @@ No answer was entered	ไม่ได้ป้อนคำตอบ
 Checking packages	กำลังตรวจสอบแพ็กเกจ
 ruvo {} is up to date	ruvo {} เป็นเวอร์ชันล่าสุดแล้ว
 Using ruvo {}	กำลังใช้ ruvo {}
+Install the build on a connected device and open it, without a development server	ติดตั้งบิลด์ลงอุปกรณ์ที่เชื่อมต่ออยู่และเปิด โดยไม่ต้องใช้เซิร์ฟเวอร์พัฒนา
+Device name or ID for --install (without a value: choose from a list)	ชื่อหรือ ID อุปกรณ์สำหรับ --install (ไม่ระบุค่า: เลือกจากรายการ)
+--install supports only ios and android	--install รองรับเฉพาะ ios และ android
+"{wanted}" is not a connected device	"{wanted}" ไม่ใช่อุปกรณ์ที่เชื่อมต่ออยู่
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	ไม่มีอุปกรณ์เชื่อมต่อ ต่อด้วยสาย ปลดล็อก และเปิดโหมดนักพัฒนา (iOS) หรือการแก้ไขข้อบกพร่อง USB (Android)
+Several devices are connected. Choose one with --device	มีอุปกรณ์เชื่อมต่อหลายเครื่อง เลือกด้วย --device
+The device CPU {other} is not supported	ไม่รองรับ CPU {other} ของอุปกรณ์
+Installing on {}	กำลังติดตั้งลง {}
+The app was installed but could not be opened. Open it on the device	ติดตั้งแอปแล้วแต่เปิดไม่ได้ โปรดเปิดบนอุปกรณ์
+--install requires an appId specific to the app	--install ต้องใช้ appId เฉพาะของแอป
+Preparing development signing with Xcode	กำลังเตรียมการลงนามสำหรับพัฒนาด้วย Xcode
+Xcode did not create a provisioning profile	Xcode ไม่ได้สร้างโปรไฟล์ provisioning
+Cannot read the code signature	อ่านลายเซ็นโค้ดไม่ได้
+Installed on the device	ติดตั้งลงอุปกรณ์แล้ว

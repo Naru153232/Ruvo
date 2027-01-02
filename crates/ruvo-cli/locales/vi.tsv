@@ -663,3 +663,17 @@ No answer was entered	Chưa nhập câu trả lời nào
 Checking packages	Đang kiểm tra gói
 ruvo {} is up to date	ruvo {} đã là phiên bản mới nhất
 Using ruvo {}	Đang dùng ruvo {}
+Install the build on a connected device and open it, without a development server	Cài bản build lên thiết bị đã kết nối và mở, không cần máy chủ phát triển
+Device name or ID for --install (without a value: choose from a list)	Tên hoặc ID thiết bị cho --install (không có giá trị: chọn từ danh sách)
+--install supports only ios and android	--install chỉ hỗ trợ ios và android
+"{wanted}" is not a connected device	"{wanted}" không phải thiết bị đang kết nối
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	Không có thiết bị nào kết nối. Cắm cáp, mở khóa và bật Chế độ nhà phát triển (iOS) hoặc gỡ lỗi USB (Android)
+Several devices are connected. Choose one with --device	Có nhiều thiết bị đang kết nối. Chọn một thiết bị bằng --device
+The device CPU {other} is not supported	CPU {other} của thiết bị không được hỗ trợ
+Installing on {}	Đang cài lên {}
+The app was installed but could not be opened. Open it on the device	Đã cài ứng dụng nhưng không mở được. Hãy mở trên thiết bị
+--install requires an appId specific to the app	--install cần appId riêng của ứng dụng
+Preparing development signing with Xcode	Đang chuẩn bị chữ ký phát triển bằng Xcode
+Xcode did not create a provisioning profile	Xcode không tạo hồ sơ provisioning
+Cannot read the code signature	Không đọc được chữ ký mã
+Installed on the device	Đã cài lên thiết bị

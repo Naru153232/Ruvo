@@ -666,3 +666,17 @@ No answer was entered	何も入力されませんでした
 Checking packages	パッケージを確認しています
 ruvo {} is up to date	ruvo {} は最新です
 Using ruvo {}	ruvo {} を使用しています
+Install the build on a connected device and open it, without a development server	開発サーバーなしで、つないだ実機にビルドを入れて開く
+Device name or ID for --install (without a value: choose from a list)	--install で使う端末の名前か ID (値なし: 一覧から選ぶ)
+--install supports only ios and android	--install で使えるのは ios と android だけです
+"{wanted}" is not a connected device	「{wanted}」はつながっている端末にありません
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	端末がつながっていません。ケーブルでつないでロックを解除し、デベロッパモード (iOS) か USB デバッグ (Android) を有効にしてください
+Several devices are connected. Choose one with --device	端末が複数つながっています。--device で選んでください
+The device CPU {other} is not supported	端末の CPU {other} には対応していません
+Installing on {}	{} に入れています
+The app was installed but could not be opened. Open it on the device	アプリは入りましたが、開けませんでした。端末で開いてください
+--install requires an appId specific to the app	--install にはアプリ専用の appId が必要です
+Preparing development signing with Xcode	Xcode で開発用の署名を準備しています
+Xcode did not create a provisioning profile	Xcode がプロビジョニングプロファイルを作りませんでした
+Cannot read the code signature	コード署名を読めません
+Installed on the device	端末に入れました

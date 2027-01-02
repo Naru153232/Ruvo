@@ -211,6 +211,8 @@ export default function App() {
 
 ここにない機能と正確な型は、SDK のソースを読んでください。作成したアプリでは `node_modules/ruvo/src/`、Ruvo のリポジトリでは `packages/ruvo/src/` です。推測で props を足さないでください。
 
+つないだ実機に直接入れて開く（サーバー不要、`docs/use/device-install.md`）: `ruvo build ios --install` / `ruvo build android --install`。
+
 ストアに提出するファイルは次のコマンドで作る（`docs/use/release.md`）。
 
 ```sh

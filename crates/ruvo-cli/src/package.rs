@@ -27,8 +27,10 @@ pub struct Request {
 	/// 配布しない対応表と照合用の一覧の置き場所。
 	pub symbols: Option<PathBuf>,
 	pub config: Config,
-	/// ストア向けに作るときの署名の指定。
+	/// ストア向けと iOS の実機向けに作るときの署名の指定。
 	pub release: Option<Release>,
+	/// Android の実機に入れるときの、端末の CPU。
+	pub device_abi: Option<ruvo_android_package::Abi>,
 }
 
 impl Request {
@@ -96,9 +98,10 @@ impl Request {
 				self.config.identifier(platform)
 			);
 		}
-		let driver = match &self.release {
-			Some(release) => platform.release_driver(release)?,
-			None => platform.driver(None)?,
+		let driver = match (&self.release, self.device_abi) {
+			(Some(release), _) => platform.release_driver(release)?,
+			(None, Some(abi)) => platform.device_driver(abi)?,
+			(None, None) => platform.driver(None)?,
 		};
 		let artifact = match cache::prepare(
 			home,

@@ -1839,8 +1839,20 @@ textarea:focus {
 	padding: 8px 12px;
 }
 
+/* 浮かぶバーと左右の端をそろえる。iOS の OS のタブバーは、さらに内側に浮かぶ。 */
+.ruvo-bottom-glass > .ruvo-bottom-main > .ruvo-bottom-dock {
+	padding-left: calc(16px + env(safe-area-inset-left));
+	padding-right: calc(16px + env(safe-area-inset-right));
+}
+
+.ruvo-bottom-ios.ruvo-bottom-system > .ruvo-bottom-main > .ruvo-bottom-dock {
+	padding-left: calc(21px + env(safe-area-inset-left));
+	padding-right: calc(21px + env(safe-area-inset-right));
+}
+
 .ruvo-bottom-accessory,
 .ruvo-bottom-search {
+	box-sizing: border-box;
 	min-height: 48px;
 	justify-content: center;
 	padding: 4px 16px;
@@ -2064,11 +2076,11 @@ textarea:focus {
 
 .ruvo-bottom-compact > .ruvo-bottom-tab {
 	box-sizing: border-box;
-	flex: 0 1 auto;
+	flex: 0 0 auto;
 	min-width: 48px;
 	max-width: 33%;
 	height: 48px;
-	padding: 4px 12px;
+	padding: 4px 8px;
 	border-radius: 24px;
 	background-color: #f1f2f5;
 }
@@ -3373,6 +3385,19 @@ textarea:focus {
 
 .ruvo-tree {
 	align-self: stretch;
+}
+
+/* 行は現れるときに上から少し下りながら出る。件数が多い一覧は、最初に出るときに全体を動かす。 */
+.ruvo-tree > .ruvo-tree-enter,
+.ruvo-tree-appear > .ruvo-virtual-list {
+	animation: ruvo-tree-appear 0.2s ease-out backwards;
+}
+
+@keyframes ruvo-tree-appear {
+	from {
+		opacity: 0;
+		transform: translateY(-6px);
+	}
 }
 
 .ruvo-tree-row {

@@ -663,3 +663,17 @@ No answer was entered	未輸入任何內容
 Checking packages	正在檢查套件
 ruvo {} is up to date	ruvo {} 已是最新版本
 Using ruvo {}	正在使用 ruvo {}
+Install the build on a connected device and open it, without a development server	不需開發伺服器,將建置安裝到已連接的裝置並開啟
+Device name or ID for --install (without a value: choose from a list)	--install 使用的裝置名稱或 ID(不帶值:從清單中選擇)
+--install supports only ios and android	--install 僅支援 ios 和 android
+"{wanted}" is not a connected device	「{wanted}」不是已連接的裝置
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	沒有連接裝置。請用傳輸線連接並解鎖,開啟開發者模式(iOS)或 USB 偵錯(Android)
+Several devices are connected. Choose one with --device	連接了多台裝置。請用 --device 選擇
+The device CPU {other} is not supported	不支援裝置的 CPU {other}
+Installing on {}	正在安裝到 {}
+The app was installed but could not be opened. Open it on the device	App 已安裝,但無法開啟。請在裝置上開啟
+--install requires an appId specific to the app	--install 需要 App 專用的 appId
+Preparing development signing with Xcode	正在用 Xcode 準備開發簽署
+Xcode did not create a provisioning profile	Xcode 未建立描述檔
+Cannot read the code signature	無法讀取程式碼簽章
+Installed on the device	已安裝到裝置

@@ -78,6 +78,13 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 	/** まだ作っていない行へ移るときの、移り先。 */
 	const pending = useRef<string | null>(null);
 	const virtual = rows.length > VIRTUAL_ROWS;
+	/** 一度でも仮想化したか。戻るときに行を作り直すので、その後は行を動かさない。 */
+	const virtualized = useRef(virtual);
+	/** 最初の仮想化した一覧が残っている間だけ、全体を動かす。作り直した一覧は動かさない。 */
+	const appearing = useRef(virtual);
+
+	virtualized.current ||= virtual;
+	appearing.current &&= virtual;
 
 	/** 開閉を切り替えて知らせる。 */
 	const toggle = (id: string): void => {
@@ -150,7 +157,11 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 		const checked = selected === node.id;
 
 		return jsx("view", {
-			class: checked ? "ruvo-tree-row ruvo-checked" : "ruvo-tree-row",
+			class: [
+				"ruvo-tree-row",
+				!virtualized.current && "ruvo-tree-enter",
+				checked && "ruvo-checked",
+			].filter(Boolean).join(" "),
 			style: { "padding-left": `${8 + depth * 20}px` },
 			role: "treeitem",
 			"aria-label": node.label,
@@ -212,7 +223,9 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 		role: "tree",
 		...rest,
 		disabled,
-		class: ["ruvo-tree", className ?? name].filter(Boolean).join(" "),
+		class: ["ruvo-tree", appearing.current && "ruvo-tree-appear", className ?? name]
+			.filter(Boolean)
+			.join(" "),
 		children: virtual
 			? jsx(VirtualList<TreeRow>, {
 				ref: list,
