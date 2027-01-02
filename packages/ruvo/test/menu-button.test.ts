@@ -100,20 +100,27 @@ test("iOS のドロップダウンは回転時に再測定し、閉じた後の�
 	render(null);
 });
 
-test("iOS で OS の位置決めを明示するとボタンの枠を渡す", async () => {
+test("iOS の MenuButton は既定で、ドロップダウンは明示したときに OS に枠を渡す", async () => {
 	engine.hostInfo = { name: "ios", dialogs: { menu: true } };
-	render(jsx(MenuButton, {
-		native: true, items: [{ label: "変更", onPress: () => {} }], children: "操作",
-	}));
-	host.emit(host.find((node) => node.tag === "button").id, "click");
-	await measure(box);
+	const items = [{ label: "変更", onPress: () => {} }];
 
-	const [opened] = calls.splice(0);
+	for (const element of [
+		jsx(MenuButton, { items, children: "操作" }),
+		jsx(ContextMenu, {
+			mode: "dropdown", native: true, items, children: jsx("button", { children: "操作" }),
+		}),
+	]) {
+		render(element);
+		host.emit(host.find((node) => node.tag === "button").id, "click");
+		await measure(box);
 
-	assert.equal(opened[0], "dialog");
-	assert.deepEqual(opened[2].anchor, [30, 360, 96, 44]);
-	host.emit(0, "dialog", { id: opened[1], button: null, text: "" });
-	render(null);
+		const [opened] = calls.splice(0);
+
+		assert.equal(opened[0], "dialog");
+		assert.deepEqual(opened[2].anchor, [30, 360, 96, 44]);
+		host.emit(0, "dialog", { id: opened[1], button: null, text: "" });
+		render(null);
+	}
 });
 
 /** iOS のボタンを持つホスト。 */

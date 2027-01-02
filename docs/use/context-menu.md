@@ -30,7 +30,7 @@ import { Button, ContextMenu } from "ruvo";
 </ContextMenu>;
 ```
 
-`MenuButton` は、押すと同じメニューを開くボタンです。
+`MenuButton` は、押すと OS のメニューを開くボタンです。対応していない環境では Ruvo が描きます。
 
 ```tsx
 import { MenuButton } from "ruvo";
@@ -105,12 +105,12 @@ Ruvo が描く `"auto"` では、行数と見出しから高さを見積もり�
 ### `native`
 
 `false` で、OS のメニューがあっても Ruvo が描きます。
-通常のドロップダウンを iOS のメニューにするには `native={true}` と `placement="auto"` を指定します。
+ドロップダウンを iOS のメニューにするには `native={true}` と `placement="auto"` を指定します。
 OS が位置を決めるのでボタンに重なることがあります。長押しの動きは変わりません。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
-| `boolean` | iOS の通常のドロップダウンは `false`、ほかは `true` | すべて |
+| `boolean` | iOS の `ContextMenu mode="dropdown"` は `false`、`MenuButton` を含むほかの組み合わせは `true` | すべて |
 
 ### `variant`
 

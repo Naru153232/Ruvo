@@ -46,7 +46,7 @@ export type ContextMenuProps = ElementProps["view"] & {
 	/** メニューを開いたときと閉じたときに呼ぶ。 */
 	onOpen?: () => void;
 	onClose?: () => void;
-	/** `false` で Ruvo が描く。iOS の通常のドロップダウンは `true` で OS に位置を任せる。 */
+	/** `false` で Ruvo が描く。iOS の `mode="dropdown"` は `true` で OS に位置を任せる。 */
 	native?: boolean;
 	/**
 	 * iOS と Android の長押しで浮かせて見せる中身。省略すると子。
@@ -211,10 +211,7 @@ export function useMenu(options: MenuOptions, target?: { current: ElementHandle 
 			return;
 		}
 
-		// iOS は OS のメニューが基準のボタンに重なることがある。通常の押下では枠を避ける。
-		const anchored = anchor.width !== undefined && Platform.os === "ios" && native !== true;
-
-		if (native === false || anchored || anchor.side || !hasDialog("menu")) {
+		if (native === false || anchor.side || !hasDialog("menu")) {
 			setAt(anchor);
 			onOpen?.();
 			return;
@@ -399,8 +396,10 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 		preview, placement, mode = "context", class: given, className, ...rest
 	} = props;
 	const { anchor, attach } = useAnchor(rest.ref);
+	// iOS の標準メニューは基準の子に重なることがある。MenuButton と長押しの既定値は保つ。
+	const anchored = mode === "dropdown" && Platform.os === "ios";
 	const { open, lift, drop, isOpen, menu } = useMenu({
-		items, title, onOpen, onClose, native, placement,
+		items, title, onOpen, onClose, native: native ?? !anchored, placement,
 	}, anchor);
 	/** 開いた OS のメニューの項目の処理。開いた後に項目が変わっても取り違えない。 */
 	const chosen = useRef<((() => void) | undefined)[]>([]);
