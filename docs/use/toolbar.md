@@ -1,6 +1,6 @@
 # Toolbar、ControlGroup、EmptyState
 
-画面の上下の操作の並び、ボタンをまとめる枠、中身がないときの表示です。どの OS でも Ruvo が描きます。
+画面の上下の操作の並び、ボタンをまとめる枠、中身がないときの表示です。iOS の `Toolbar` の帯は OS の標準の部品、ほかは Ruvo が描きます。
 
 ```tsx
 import { Button, ControlGroup, EmptyState, Toolbar } from "ruvo";
@@ -28,6 +28,21 @@ export default function App() {
 操作を一つのボタンにまとめるときは、`leading`、`trailing`、`bottom` に
 [`MenuButton`](context-menu.md) を置けます。iOS でボタンから直接標準メニューを開くには、
 `<MenuButton variant="bordered" items={items}>操作</MenuButton>` のように指定します。
+
+## iOS の標準の帯
+
+iOS では、上の帯は `UINavigationBar`、下の帯は `UIToolbar` になります。iOS 26 以降は Liquid Glass です。書き方はほかの OS と同じです。
+
+帯ごとに、中身が次のものだけのときに OS の部品にします。
+
+- `Button`、[SystemButton](system-button.md)、[MenuButton](context-menu.md)
+- 上のボタンをまとめる `ControlGroup` (横向き) と `<>...</>`
+- ボタンの中の文字と [SymbolView](symbol-view.md)。絵柄だけのボタンには `aria-label` を付けます
+- 上の帯の `title` は文字列
+
+ほかの部品を置いたり、`style`、`class` などボタンの見た目の指定を付けたりした帯は、Ruvo が描きます。色は `Button` の `color` と `SymbolView` の `color` を `#rrggbb` で指定します。`MenuButton` に `onOpen` か `onClose` を付けた帯も Ruvo が描きます。
+
+帯の見た目をアプリの CSS で変えたいときは `native={false}` にします。`classNames` か `styles` を指定した場合も Ruvo が描きます。
 
 ## Props
 
@@ -62,6 +77,14 @@ export default function App() {
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
 | `Child` | なし | すべて |
+
+### `native`
+
+`false` にすると、iOS でも `Toolbar` の帯を Ruvo が描きます。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `boolean` | `true` | iOS |
 
 ### `vertical`
 
