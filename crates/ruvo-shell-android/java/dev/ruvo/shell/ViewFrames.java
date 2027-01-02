@@ -102,19 +102,28 @@ final class ViewFrames {
 		flush();
 	}
 
-	/** 通常のフレームと回転直後の描画で、同じ順に部品と読み上げを更新する。 */
+	/** JS の時計だけを進めた場合も、続きの予約や入力の依頼は受け取る。 */
 	void draw() {
 		frameScheduled = false;
-		Native.draw(view.hostId());
+		if (Native.drawFrame(view.hostId())) {
+			afterDraw();
+		}
+
+		flush();
+	}
+
+	/** 通常のフレームと回転直後の描画で、同じ順に部品と読み上げを更新する。 */
+	private void afterDraw() {
 		controls.apply();
 		input.accessibility.afterDraw();
-		flush();
 	}
 
 	/** 同じ内容の予約を取り消して、OS が画面を表示する前に描く。 */
 	void redrawNow() {
 		cancelFrame();
-		draw();
+		Native.draw(view.hostId());
+		afterDraw();
+		flush();
 	}
 
 	/** 先に描画面ができていた場合に、新しいホストへ渡す。 */

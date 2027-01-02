@@ -279,6 +279,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let services = engine.platform.service_support();
 		let media = engine.platform.media_support();
 		let dialogs = engine.platform.dialog_support();
+		// Windows の暦など、標準寸法を調べるために実物を作る部品もある。
+		// SDK への通知と色の判定には同じ一度の問い合わせ結果を使う。
+		let controls = engine.platform.controls();
 		let host = json!({
 			"name": engine.platform.name(), "locale": engine.platform.locale(), "storage": storage, "files": files,
 			"clipboardWrite": support.clipboard_write, "haptics": support.haptics,
@@ -305,12 +308,13 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"audio": media.audio, "video": media.video,
 			"widgets": engine.platform.supports_widgets(),
 			"native": services.native,
-			"controls": engine.platform.controls().iter().map(|control| (control_key(control), json!({
+			"controls": controls.iter().map(|control| (control_key(control), json!({
 				"width": control.width, "height": control.height, "options": control.options,
 			}))).collect::<serde_json::Map<_, _>>(),
 		});
 
-		engine.tintable = (engine.platform.controls().iter())
+		engine.tintable = controls
+			.into_iter()
 			.filter(|control| control.options.contains(&"tint"))
 			.map(|control| (control.kind, control.variant))
 			.collect();
