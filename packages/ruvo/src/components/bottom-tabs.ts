@@ -51,10 +51,13 @@ export type BottomTabState = {
 	press: () => void;
 };
 
-/** タブに添える内容の表示位置と操作。layout は画面の幅に応じて決まった後の値。 */
+/**
+ * タブに添える内容の表示位置と操作。layout は画面の幅に応じて決まった後の値。
+ * placement は SwiftUI の `tabViewBottomAccessoryPlacement` と同じ名前にする。
+ */
 export type BottomAccessoryState = {
 	selected: string | undefined;
-	placement: "above" | "inline";
+	placement: "expanded" | "inline";
 	minimized: boolean;
 	searching: boolean;
 	layout: "bottom" | "side";
@@ -78,7 +81,7 @@ export type BottomTabsProps = ElementProps["view"] & {
 	inactiveTint?: string;
 	/** `false` は見出しを隠して、アイコンだけにする。`selected` は選んだタブだけに出す (Ruvo が描く)。 */
 	labels?: boolean | "selected";
-	/** バーの上の欄。縮小時には選択中のタブの横に並ぶ。 */
+	/** バーの上に浮かぶガラスの欄。縮小時には選択中のタブと検索タブの間に並ぶ。 */
 	accessory?: TabContent;
 	/** `role: "search"` のタブを選んでいる間に、OS の検索欄を出す。 */
 	search?: BottomTabSearch;
@@ -89,9 +92,15 @@ export type BottomTabsProps = ElementProps["view"] & {
 	/** 左のバーの項目の上と下に固定する内容。 */
 	sidebarHeader?: TabContent;
 	sidebarFooter?: TabContent;
-	/** `onScrollDown` は、中身を下へスクロールする間はバーを隠し、上へ戻すと出す。 */
-	minimizeBehavior?: "never" | "onScrollDown";
-	/** バーを隠す代わりに、選択中のタブ、上の欄、検索タブを1行に残す。 */
+	/**
+	 * バーを縮小する向き。`onScrollDown` は下へのスクロールで縮小し、上へ戻すと展開する。
+	 * `onScrollUp` はその逆。`automatic` (省略時) と `never` は縮小しない。
+	 */
+	minimizeBehavior?: "automatic" | "never" | "onScrollDown" | "onScrollUp";
+	/**
+	 * 縮小の形。`compact` (省略時) は SwiftUI と同じく、選択中のタブ、上の欄、検索タブを1行に残す。
+	 * `hide` はバーを隠す。
+	 */
 	minimizeStyle?: "hide" | "compact";
 	/** バーを隠す。 */
 	hidden?: boolean;
@@ -237,8 +246,12 @@ export function useBottomTabs(
 	return { selected, press };
 }
 
-/** 小さな揺れは除き、下へ8px進むと縮め、上へ8px戻すか先頭に着くと広げる。 */
-function useMinimize(enabled: boolean, selected: string | undefined, style: BottomTabsProps["minimizeStyle"]) {
+/** 小さな揺れは除き、指定の向きへ8px進むと縮め、逆へ8px戻すか先頭に着くと広げる。 */
+function useMinimize(
+	behavior: "onScrollDown" | "onScrollUp" | undefined,
+	selected: string | undefined, style: BottomTabsProps["minimizeStyle"],
+) {
+	const enabled = behavior !== undefined;
 	const [minimized, setMinimized] = useState(false);
 	// スクロールのたびに再描画せず、表示が変わったときだけ通知する。
 	const tracker = useMemo(() => {
@@ -264,7 +277,8 @@ function useMinimize(enabled: boolean, selected: string | undefined, style: Bott
 			}
 
 			// 先頭の引き伸ばしが戻る分を、次の下方向の移動に足さない。
-			const delta = top - Math.max(0, before);
+			const moved = top - Math.max(0, before);
+			const delta = behavior === "onScrollUp" ? -moved : moved;
 
 			distance = Math.max(0, distance + (small ? -delta : delta));
 
@@ -282,7 +296,7 @@ function useMinimize(enabled: boolean, selected: string | undefined, style: Bott
 		};
 
 		return { move, onScroll, expand: () => change(false) };
-	}, [enabled, selected, style]);
+	}, [behavior, selected, style]);
 
 	useLayoutEffect(() => setMinimized(false), [tracker]);
 
@@ -391,10 +405,8 @@ function expandedBar(
 }
 
 /** 縮小した行でもアクセサリーの親とキーを変えず、内部の状態を引き継ぐ。 */
-function strip(
-	props: BottomTabsProps, visible: BottomTabItem[], state: BottomAccessoryState, glass: boolean,
-): VNode | null {
-	const accessory = slot("ruvo-bottom-accessory", props.accessory, state, glass);
+function strip(props: BottomTabsProps, visible: BottomTabItem[], state: BottomAccessoryState): VNode | null {
+	const accessory = slot("ruvo-bottom-accessory", props.accessory, state, true);
 
 	if (state.placement !== "inline") {
 		return accessory ? jsx("view", { class: "ruvo-bottom-strip", children: accessory }, "strip") : null;
@@ -403,7 +415,7 @@ function strip(
 	const current = visible.find((item) => item.value === state.selected)!;
 	const search = !state.searching && visible.find((item) => item.role === "search");
 	/** 数が少ないときにも、選択中の検索タブを二重に表示しない。 */
-	const make = (item: BottomTabItem): VNode => tab(item, tabState(item, state), props, true, glass);
+	const make = (item: BottomTabItem): VNode => tab(item, tabState(item, state), props, true, true);
 
 	return jsx("view", {
 		class: "ruvo-bottom-strip ruvo-bottom-bar ruvo-bottom-compact",
@@ -420,7 +432,8 @@ function dock(
 	system: boolean, inset: boolean, typing: boolean, showBar: boolean,
 ): VNode | null {
 	const glass = system || props.appearance === "glass";
-	const row = typing ? null : strip(props, visible, state, glass);
+	// SwiftUI の下の欄と縮小した行は、バーの見た目に関係なくガラスになる。
+	const row = typing ? null : strip(props, visible, state);
 	const field = searchField(props, state, glass);
 
 	if (!row && !field) {
@@ -431,7 +444,9 @@ function dock(
 
 	if (props.appearance === "glass" && state.layout === "bottom") {
 		const safe = inset ? "env(safe-area-inset-bottom)" : "0px";
-		const below = !showBar ? safe : system ? `calc(49px + ${safe})`
+		// 縮小した行は、下に浮かぶバーと同じ高さに置く。欄の下の余白 8px を引く。
+		const resting = state.placement === "inline" ? `calc(max(${safe}, 12px) - 8px)` : safe;
+		const below = !showBar ? resting : system ? `calc(49px + ${safe})`
 			: `calc(max(${safe}, 12px) + 66px)`;
 
 		style = { position: "absolute", left: "0px", right: "0px", bottom: typing ? "0px" : below };
@@ -451,7 +466,7 @@ export const BottomTabs: Component<BottomTabsProps> = (props) => {
 		items, value, onChange, appearance, renderTab, renderBar, renderSearch, children,
 		tint, inactiveTint, labels, hidden, safeArea, class: given, className, native = true,
 		accessory, search, sidebarHeader, sidebarFooter, layout = "bottom", minimizeBehavior,
-		minimizeStyle = "hide", ...rest
+		minimizeStyle = "compact", ...rest
 	} = props;
 	const viewport = useViewport();
 	const nested = useContext(InsideBottomTabs);
@@ -462,16 +477,18 @@ export const BottomTabs: Component<BottomTabsProps> = (props) => {
 	const typing = viewport.keyboardHeight > 0;
 	const inset = safeArea ?? !nested;
 	// 縮小したタブが押せない場合は、一覧に戻れるよう展開したままにする。
-	const enabled = minimizeBehavior === "onScrollDown" && !side && !typing && !hidden
+	const enabled = !side && !typing && !hidden
 		&& (minimizeStyle === "hide" || (!!current && !current.disabled));
-	const { minimized, onScroll, move, expand } = useMinimize(enabled, selected, minimizeStyle);
+	const behavior = enabled && (minimizeBehavior === "onScrollDown" || minimizeBehavior === "onScrollUp")
+		? minimizeBehavior : undefined;
+	const { minimized, onScroll, move, expand } = useMinimize(behavior, selected, minimizeStyle);
 	const compact = minimized && minimizeStyle === "compact";
 	const showBar = (side || !typing) && !hidden && !minimized;
 	const system = native && appearance !== "standard" && !renderTab && !renderBar
 		&& !side && labels !== "selected" && nativeAvailable("tabBar");
 	const state: BottomAccessoryState = {
 		selected, minimized, searching: current?.role === "search",
-		layout: side ? "side" : "bottom", placement: compact ? "inline" : "above",
+		layout: side ? "side" : "bottom", placement: compact ? "inline" : "expanded",
 		/** 縮小中の再押下は展開だけを行い、Router の履歴を残す。 */
 		select(next) {
 			if (!visible.some((item) => item.value === next && !item.disabled)) {
