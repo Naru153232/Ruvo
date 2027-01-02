@@ -1,6 +1,7 @@
 /**
  * `@ruvodev/core`、`@ruvodev/cli`、`@ruvodev/source`（Rust のソース）、各 OS と CPU 向けの本体を npm に公開する。
  * `--dry-run` を付けると、公開せずに中身だけを表示する。
+ * 最初に空のアプリを作って `ruvo check` を実行し、失敗したら公開しない。
  *
  * Mac で実行すると 6 種類すべてを作る。先に `brew install zig` と
  * `cargo install --locked cargo-zigbuild` が必要。公開済みの版は飛ばすので、途中からやり直せる。
@@ -10,6 +11,7 @@ import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, 
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkNewApp } from "./lib/app-check.ts";
 import { notifyCliMirror } from "./lib/notify-cli-mirror.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "");
@@ -148,6 +150,9 @@ function writeReadme(directory: string, name: string, summary: string): void {
 if (process.platform !== "darwin") {
 	throw new Error("Apple 向けの本体も作るため、Mac で実行してください");
 }
+
+// 時間のかかる本体のビルドより先に調べる。失敗したら何も公開しない。
+checkNewApp(root);
 
 run(root, "rustup", ["target", "add", ...targets.map((target) => target.triple)]);
 
