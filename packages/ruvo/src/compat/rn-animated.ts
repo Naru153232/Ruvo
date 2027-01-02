@@ -698,6 +698,9 @@ function loop(animation: Animation, config: { iterations?: number; resetBeforeIt
 					animation.reset();
 				}
 
+				// 空の sequence や不正な終点は同期で完了する。再帰してスタックを使い切らない。
+				let asynchronous = false;
+
 				animation.start((result) => {
 					if (!result.finished) {
 						callback?.(result);
@@ -707,7 +710,7 @@ function loop(animation: Animation, config: { iterations?: number; resetBeforeIt
 					done++;
 
 					// 軽減が有効なら、1 回分の終点で止める。
-					if (reduced()) {
+					if (!asynchronous || reduced()) {
 						callback?.({ finished: !stopped });
 						return;
 					}
@@ -722,6 +725,7 @@ function loop(animation: Animation, config: { iterations?: number; resetBeforeIt
 
 					run();
 				});
+				asynchronous = true;
 			};
 
 			stopped = false;
