@@ -1826,6 +1826,10 @@ textarea:focus {
 .ruvo-bottom-dock {
 	flex-shrink: 0;
 	gap: 8px;
+	padding: 8px calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));
+}
+
+.ruvo-bottom-inline > .ruvo-bottom-main > .ruvo-bottom-dock {
 	padding: 8px 12px;
 }
 
@@ -2001,7 +2005,7 @@ textarea:focus {
 }
 
 /* appearance="glass" と NativeBottomTabs の代わりの表示。中身はバーの後ろまで広がる。 */
-.ruvo-bottom-glass .ruvo-bottom-bar {
+.ruvo-bottom-glass > .ruvo-bottom-bar {
 	position: absolute;
 	left: 16px;
 	right: 16px;
@@ -2014,17 +2018,17 @@ textarea:focus {
 	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
 }
 
-.ruvo-bottom-glass .ruvo-bottom-tab {
+.ruvo-bottom-glass > .ruvo-bottom-bar > .ruvo-bottom-tab {
 	height: 56px;
 	border-radius: 28px;
 }
 
-.ruvo-bottom-glass .ruvo-bottom-tab.ruvo-checked {
+.ruvo-bottom-glass > .ruvo-bottom-bar > .ruvo-bottom-tab.ruvo-checked {
 	background-color: rgba(120, 120, 128, 0.18);
 }
 
 @media (prefers-color-scheme: dark) {
-	.ruvo-bottom-glass .ruvo-bottom-bar {
+	.ruvo-bottom-glass > .ruvo-bottom-bar {
 		border-color: rgba(255, 255, 255, 0.14);
 		background-color: rgba(30, 30, 32, 0.6);
 	}
@@ -2042,6 +2046,59 @@ textarea:focus {
 	padding: 4px;
 }
 
+/* 縮小時はタブの文字と絵柄を基準に幅を決め、残りを中央の欄に渡す。 */
+.ruvo-bottom-bar.ruvo-bottom-compact {
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 0;
+	border: none;
+	background-color: transparent;
+}
+
+.ruvo-bottom-compact > .ruvo-bottom-tab {
+	box-sizing: border-box;
+	flex: 0 1 auto;
+	min-width: 48px;
+	max-width: 33%;
+	height: 48px;
+	padding: 4px 12px;
+	border-radius: 24px;
+	background-color: #f1f2f5;
+}
+
+.ruvo-bottom-compact > .ruvo-bottom-tab > .ruvo-bottom-indicator {
+	min-width: 0;
+}
+
+.ruvo-bottom-compact > .ruvo-bottom-accessory,
+.ruvo-bottom-compact > .ruvo-bottom-custom {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.ruvo-bottom-compact > .ruvo-bottom-accessory {
+	box-sizing: border-box;
+	padding: 4px 12px;
+}
+
+.ruvo-bottom-compact > .ruvo-glass,
+.ruvo-bottom-sidebar.ruvo-glass {
+	background-color: rgba(255, 255, 255, 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+	.ruvo-bottom-compact > .ruvo-bottom-tab {
+		background-color: #27272a;
+	}
+
+	.ruvo-bottom-compact > .ruvo-glass,
+	.ruvo-bottom-sidebar.ruvo-glass {
+		background-color: rgba(30, 30, 32, 0.6);
+	}
+}
+
 /* 左に置く縦のバー (navigation rail、サイドバー)。 */
 .ruvo-bottom-side {
 	flex-direction: row-reverse;
@@ -2052,13 +2109,30 @@ textarea:focus {
 	justify-content: flex-start;
 	flex-shrink: 0;
 	min-width: 88px;
+	max-width: 45%;
 	gap: 4px;
 	padding: calc(env(safe-area-inset-top) + 12px) 8px env(safe-area-inset-bottom) calc(env(safe-area-inset-left) + 8px);
 	border-top: none;
 	border-right: 1px solid rgba(120, 120, 128, 0.3);
 }
 
-.ruvo-bottom-side > .ruvo-bottom-bar > .ruvo-bottom-tab {
+.ruvo-bottom-inline.ruvo-bottom-side > .ruvo-bottom-bar {
+	padding: 12px 8px;
+}
+
+.ruvo-bottom-sidebar-header,
+.ruvo-bottom-sidebar-footer {
+	flex-shrink: 0;
+}
+
+.ruvo-bottom-sidebar-items {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	gap: 4px;
+}
+
+.ruvo-bottom-sidebar-items > .ruvo-bottom-tab {
 	flex: 0 0 auto;
 	min-height: 56px;
 }

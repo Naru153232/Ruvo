@@ -139,6 +139,10 @@ export { GlassPanel } from "ruvo/glass-panel";
 export type { GlassPanelProps } from "ruvo/glass-panel";
 export { BottomTab } from "ruvo/bottom-tab";
 export type { BottomTabViewOptions, BottomTabViewProps } from "ruvo/bottom-tab";
+export { BottomTabs } from "ruvo/bottom-tabs";
+export type {
+	BottomAccessoryState, BottomTabItem, BottomTabSearch, BottomTabState, BottomTabsProps,
+} from "ruvo/bottom-tabs";
 export { isSymbolAvailable, SymbolView } from "ruvo/symbol-view";
 export type { SymbolViewProps } from "ruvo/symbol-view";
 export { Tab } from "ruvo/tab";
