@@ -12,6 +12,10 @@ import { SectionList, Text } from "ruvo";
 />;
 ```
 
+## 高さと行の大きさを CSS で決める
+
+[VirtualList](virtual-list.md#高さと行の大きさを-css-で決める) と同じです。`height` と `itemSize` を省いても、CSS の class や親で決まった高さを実測して仮想化します。見出しと行の大きさは、それぞれの中身の CSS で決まります。
+
 ## Props
 
 ### `ItemSeparatorComponent`

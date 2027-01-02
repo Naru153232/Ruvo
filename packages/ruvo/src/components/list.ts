@@ -92,7 +92,19 @@ export type VirtualListProps<T> =
 /** 大きさが確定した行の位置と、それより前の見積もりとの差の累計。`extra` は1つ多い。 */
 type Measured = { indices: number[]; extra: number[] };
 
-type MeasureEvent = { width: number; height: number; stopPropagation(): void };
+type MeasureEvent = {
+	width: number;
+	height: number;
+	/** 一覧の内側の計測だけに付く、子が占める大きさ。 */
+	contentWidth?: number;
+	contentHeight?: number;
+	stopPropagation(): void;
+};
+
+/**
+ * 一覧の内側の長さ。`grown` は中身に合わせた長さで、CSS や親が長さを決めていないことを表す。
+ */
+export type ScrollRange = { total?: number; extent?: number; grown?: boolean };
 
 type ListLayout<T> = {
 	items: readonly T[];
@@ -196,7 +208,7 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	const { ruvoKeep: keep, ruvoReordered, ruvoScrollRange, ...passed } = others as typeof others & {
 		ruvoKeep?: number;
 		ruvoReordered?: boolean;
-		ruvoScrollRange?: { total?: number; extent?: number };
+		ruvoScrollRange?: ScrollRange;
 	};
 	const rest = scrollAttributes(passed);
 	const items = givenItems ?? data ?? [];
@@ -239,9 +251,15 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 
 	// 以降の番号は行の番号。1行の値は `columns` 件。
 	const count = Math.ceil(items.length / columns);
-	// 並べ替え中は CSS や親による伸縮も反映し、実際の表示範囲を覆うだけの行を作る。
-	const extent = ruvoScrollRange?.extent ??
-		(horizontal ? (width ?? viewport.width) : (height ?? viewport.height));
+	// CSS の class や親の伸縮で決まった実際の長さで、表示範囲を覆うだけの行を作る。中身に
+	// 合わせて伸びた長さは全件の長さなので使わず、指定の値か画面の大きさで仮想化する。
+	const [room] = useState(() => ({ inner: undefined as number | undefined, grown: false }));
+	const fixed = horizontal ? width : height;
+	const extent = room.inner === undefined || room.grown
+		? fixed ?? (horizontal ? viewport.width : viewport.height)
+		: room.inner;
+	// 並べ替え一覧は、長さの指定がなければ外側の入れ物でスクロールするので、全行を作る。
+	const all = ruvoScrollRange !== undefined && fixed === undefined && room.grown;
 
 	/** 行を見分ける値。 */
 	const keyAt = (index: number): Key =>
@@ -382,9 +400,9 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	// 件数が減ると Engine はスクロールを戻すが通知しないので、ここでも範囲に収める。
 	const first = Math.min(scrolled, Math.max(count - covering(count - 1, -1), 0));
 	const extra = Math.max(Math.floor(overscan), 0);
-	const start = Math.max(first - extra, 0);
+	const start = all ? 0 : Math.max(first - extra, 0);
 	// 先頭の行は大部分が画面の外にあり得るので、次の行から数える。
-	const end = Math.min(first + 1 + covering(first + 1, 1) + extra, count);
+	const end = all ? count : Math.min(first + 1 + covering(first + 1, 1) + extra, count);
 
 	// 行が減っても表示範囲の通知に古い位置を使わない。件数が戻っても同じ位置を保つ。
 	const hasHeader = ListHeaderComponent !== undefined || refreshing;
@@ -449,8 +467,8 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	const along = (size: number) => (horizontal ? { width: size } : { height: size });
 
 	/** 大きさを Engine に知らせてもらう属性。 */
-	const measuring = (set: (size: number) => void, mode: true | "content" = true) => ({
-		"data-ruvo-measure": mode,
+	const measuring = (set: (size: number) => void) => ({
+		"data-ruvo-measure": true,
 		onMeasure: (event: MeasureEvent) => {
 			event.stopPropagation();
 			set(horizontal ? event.width : event.height);
@@ -669,14 +687,32 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		// 中身が収まっていても、引いて更新できるようにする。
 		...(onRefresh ? { alwaysBounceVertical: !horizontal } : {}),
 		...rest,
-		// 枠線や余白を除いた内側の大きさだけを受け取る。通常の行の計測は変えない。
-		...(ruvoScrollRange && measuring((size) => {
-			ruvoScrollRange.extent = size;
+		// 枠線や余白を除いた内側の大きさと、子が占める大きさを受け取る。
+		"data-ruvo-measure": "content",
+		onMeasure: (event: MeasureEvent) => {
+			event.stopPropagation();
 
-			if (size !== extent) {
-				setMeasured((version) => version + 1);
+			const inner = horizontal ? event.width : event.height;
+			const content = horizontal ? event.contentWidth : event.contentHeight;
+			const grown = content !== undefined && Math.abs(content - inner) < 0.5;
+
+			if (ruvoScrollRange) {
+				ruvoScrollRange.extent = inner;
+				ruvoScrollRange.grown = grown;
 			}
-		}, "content")),
+
+			if (room.inner !== inner || room.grown !== grown) {
+				// 中身に合わせた長さは行を作るほど変わる。使わないので、描き直さない。
+				const redraw = room.grown !== grown || !grown;
+
+				room.inner = inner;
+				room.grown = grown;
+
+				if (redraw) {
+					setMeasured((version) => version + 1);
+				}
+			}
+		},
 		ref: ref ? attach : undefined,
 		class: names,
 		style: sized,

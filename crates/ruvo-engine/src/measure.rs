@@ -1,7 +1,9 @@
 //! 行の大きさを SDK に知らせ、先の行の大きさが変わっても見えている位置を保つ。
 //!
 //! `data-ruvo-measure` を持つ要素は、配置した大きさが変わると `measure` で通知する。
-//! 値が `content` の入れ物では、枠と余白の内側に行を置ける大きさを通知する。
+//! 値が `content` の入れ物では、枠と余白の内側に行を置ける大きさと、子が占める大きさ
+//! (`contentWidth`、`contentHeight`)を通知する。二つが同じなら中身に合わせた大きさで、
+//! SDK はその向きに高さ(幅)の指定がないとみなす。
 //! `data-ruvo-anchor`(`x` か `y`)を持つスクロール要素は、見えている先頭の行を同じ位置に残す。
 //! SDK の VirtualList が使う。`onLayout` を持つ要素には、位置と大きさを `layout` で通知する。
 
@@ -18,7 +20,8 @@ use crate::tree::{Content, Node, Tree};
 /// 配置の後にまとめて送る通知と、前に知らせた大きさ。
 #[derive(Default)]
 pub(crate) struct Measures {
-	reported: HashMap<NodeId, (f32, f32)>,
+	/// 最後の二つは子が占める大きさ。`content` でない要素では 0。
+	reported: HashMap<NodeId, [f32; 4]>,
 	/// `onLayout` で最後に知らせた、親の左上からの位置と大きさ。
 	layouts: HashMap<NodeId, Rect>,
 	moved: Vec<NodeId>,
@@ -80,6 +83,36 @@ fn row_span(container: &Node, row: &Node, horizontal: bool) -> (f32, f32) {
 		true => (whole - start - size, size),
 		false => (start, size),
 	}
+}
+
+/// 子が占める大きさ。並びの始まりと終わりの子の端の差で、スクロール量には左右されない。
+fn children_size(tree: &Tree, node: &Node) -> (f32, f32) {
+	let mut bounds: Option<[f32; 4]> = None;
+
+	for &id in &node.children {
+		let Some(child) = tree.get(id) else {
+			continue;
+		};
+		let rect = child.layout.rect;
+
+		// 配置されない子(`display: none` など)は数えない。
+		if rect.width == 0.0 && rect.height == 0.0 {
+			continue;
+		}
+
+		let [left, top, right, bottom] = bounds.unwrap_or([rect.x, rect.y, rect.x, rect.y]);
+
+		bounds = Some([
+			left.min(rect.x),
+			top.min(rect.y),
+			right.max(rect.x + rect.width),
+			bottom.max(rect.y + rect.height),
+		]);
+	}
+
+	bounds.map_or((0.0, 0.0), |[left, top, right, bottom]| {
+		(right - left, bottom - top)
+	})
 }
 
 /// 配置し直す前に、各スクロール要素で見えている先頭の行を覚える。
@@ -168,14 +201,19 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				continue;
 			};
 			let rect = node.layout.rect;
-			let measured = match mode.as_str() {
-				Some("content") => crate::paint::content_rect(node, rect),
-				_ => rect,
+			let content = mode.as_str() == Some("content");
+			let measured = match content {
+				true => crate::paint::content_rect(node, rect),
+				false => rect,
 			};
-			let size = (measured.width, measured.height);
+			let (inner_width, inner_height) = match content {
+				true => children_size(&self.tree, node),
+				false => (0.0, 0.0),
+			};
+			let size = [measured.width, measured.height, inner_width, inner_height];
 
 			// 非表示の中の行は配置されない。大きさ 0 と伝えると、SDK が全件を作ってしまう。
-			if size == (0.0, 0.0) {
+			if measured.width == 0.0 && measured.height == 0.0 {
 				continue;
 			}
 
@@ -221,11 +259,28 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 
 			// 通知前に再配置を挟んだときも、変化の判定に使った最後の値を送る。
-			let Some(&(width, height)) = self.measures.reported.get(&id) else {
+			let Some(&[width, height, content_width, content_height]) =
+				self.measures.reported.get(&id)
+			else {
 				continue;
 			};
+			let content = self
+				.tree
+				.get(id)
+				.and_then(|node| prop(node, "data-ruvo-measure"))
+				.and_then(Value::as_str)
+				== Some("content");
+			let detail = match content {
+				true => json!({
+					"width": width,
+					"height": height,
+					"contentWidth": content_width,
+					"contentHeight": content_height,
+				}),
+				false => json!({ "width": width, "height": height }),
+			};
 
-			self.emit(id, "measure", json!({ "width": width, "height": height }));
+			self.emit(id, "measure", detail);
 		}
 
 		for id in std::mem::take(&mut self.measures.moved) {

@@ -82,7 +82,7 @@ export default function App(): JSXElement {
 | `SplashView` | `visible` `animation` `exit` `duration` `onDismiss` (動きは `Animated` と同じ名前)。子がなければアプリのアイコンを中央に表示（起動画面） |
 | `RefreshView` | `refreshing` `onRefresh` `tintColor` `title` `enabled` |
 | `List` | `data` `renderItem` `keyExtractor` `ListHeaderComponent` `ItemSeparatorComponent` `numColumns` |
-| `VirtualList` | `List` の props と `itemSize` `height` `onEndReached` `onRefresh` `refreshing` `inverted` `initialScrollIndex`、`ref` の `scrollToIndex`（件数が多い一覧） |
+| `VirtualList` | `List` の props と `itemSize` `height` `onEndReached` `onRefresh` `refreshing` `inverted` `initialScrollIndex`、`ref` の `scrollToIndex`（件数が多い一覧。`height` と `itemSize` は省ける。高さは CSS の class か `flex: 1`、行の大きさは中身の CSS） |
 | `SectionList` | `sections={[{ title, data }]}` `renderItem` `renderSectionHeader` |
 | `Checkbox` `Radio` `Switch` | `checked` `onChange(next)` `color`（`Switch` は `trackColor` `thumbColor`）。OS の部品があればそれで表示し、`native={false}` で Ruvo が描く（`Slider` `Progress` `Select` `DatePicker` なども同じ） |
 | `SegmentedControl` `Stepper` `PageControl` | `options` `value` / `value` `min` `max` `step` / `count` `index`、`onChange(next)` |
@@ -113,7 +113,7 @@ export default function App(): JSXElement {
 | `DataTable` | `columns`（`{ key, title, width, align, sortable, render }`） `data` `keyExtractor` `sort` `onSortChange` `selected` `onSelectionChange` |
 | `SplitView` | `sidebar` `content` `detail` `inspector` `column` `onColumnChange` `resizable`（広い画面は並べ、狭い画面は1欄） |
 | `ViewThatFits` `TimelineView` | 入る最初の子を表示 / `interval` と `children={(date) => …}` |
-| `ReorderableList` | `data` `renderItem` `keyExtractor` `onMove(from, to)`（`moveItem` で配列を作り直す） `onDelete` `height`（件数が多いとき） |
+| `ReorderableList` | `data` `renderItem` `keyExtractor` `onMove(from, to)`（`moveItem` で配列を作り直す） `onDelete` `height`（省くと CSS で決まる高さを使う） |
 | `Chart` | `type="bar" \| "line" \| "area" \| "point" \| "pie"` `labels` `series={[{ name, values }]}` `height` `formatValue` |
 | `ErrorBoundary` | `fallback={(error, reset) => …}` `onError` |
 | `Suspense` | `fallback={…}`（子の読み込みを待つ） |

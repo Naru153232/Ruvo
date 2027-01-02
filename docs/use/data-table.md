@@ -117,7 +117,7 @@ export default function App() {
 
 ### `height`
 
-行が多いときの、行を出す部分の高さ(px)。
+行が多いとき(100 行を超えるとき)の、行を出す部分の高さ(px)。省いたときは CSS の `.ruvo-table-content > .ruvo-virtual-list { height: … }` でも変えられます。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
