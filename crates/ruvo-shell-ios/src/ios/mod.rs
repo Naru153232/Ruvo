@@ -53,6 +53,7 @@ mod text_view;
 #[cfg(feature = "development")]
 mod timing;
 mod touch;
+mod trace;
 mod transition;
 mod undo;
 mod viewport;

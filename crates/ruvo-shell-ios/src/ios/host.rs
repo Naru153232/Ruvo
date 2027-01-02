@@ -192,8 +192,12 @@ impl Host {
 
 	/// 画面を描く。写しの作成とレイヤーへの反映は、借用が解けてから画面側で行う。
 	pub(super) fn draw(&mut self) -> Option<Frame> {
+		let traced = super::trace::enabled().then(super::trace::now);
+
 		self.engine.enable_scroll_layer();
 		self.engine.frame_for_display()?;
+
+		let engine_ms = traced.map(super::trace::millis);
 
 		// 途中で失敗して戻ったときは、次の描画で全部を描き直す。
 		let stale = std::mem::replace(&mut self.stale, true);
@@ -205,6 +209,7 @@ impl Host {
 			Some(_) => stale || self.base.as_ref() != Some(scene),
 			None => changed,
 		};
+		let painted = traced.map(|_| super::trace::now());
 		let image = if redraws {
 			self.renderer.set_scroll_layer(self.engine.scroll_layer());
 
@@ -219,6 +224,11 @@ impl Host {
 		} else {
 			None
 		};
+		let base_ms = painted.map(super::trace::millis);
+		let moving_started = traced.map(|_| super::trace::now());
+		// 描き直す前に比べて、手前の面の画素を作り直すかを記録する。
+		let front_redraws =
+			traced.is_some() && front.is_some_and(|front| self.moving.as_ref() != Some(&front.scene));
 		let moving = match front {
 			Some(front) => Some(Prepared::new(&mut self.renderer, &mut self.moving, front)?),
 			None => {
@@ -233,13 +243,41 @@ impl Host {
 
 		self.stale = false;
 
+		if let (Some(engine_ms), Some(base_ms), Some(moving_started)) =
+			(engine_ms, base_ms, moving_started)
+		{
+			super::trace::log(format_args!(
+				"draw engine={engine_ms:.2}ms base={base_ms:.2}ms base_redraw={redraws} \
+				 front={:.2}ms front_redraw={front_redraws} offset={:?} commands={} \
+				 front_commands={} note={:?}",
+				super::trace::millis(moving_started),
+				front.map(|front| (front.offset.x, front.offset.y)),
+				scene.commands.len(),
+				front.map_or(0, |front| front.scene.commands.len()),
+				self.engine.front_note(),
+			));
+		}
+
 		Some(Frame {
 			transition: self.engine.take_transition(),
 			image,
 			moving,
 			top: self.glass_top(changed),
 			children: self.glass_images(stale),
-			nodes: (!self.engine.defer_semantics()).then(|| self.engine.semantics()),
+			nodes: (!self.engine.defer_semantics()).then(|| {
+				let started = super::trace::enabled().then(super::trace::now);
+				let nodes = self.engine.semantics();
+
+				if let Some(started) = started {
+					super::trace::log(format_args!(
+						"semantics {:.2}ms nodes={}",
+						super::trace::millis(started),
+						nodes.len()
+					));
+				}
+
+				nodes
+			}),
 		})
 	}
 

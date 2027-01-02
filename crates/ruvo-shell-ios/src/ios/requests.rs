@@ -117,7 +117,20 @@ impl RootController {
 
 			// スクロール中は読み上げ情報を作り直さない。
 			if let Some(nodes) = nodes {
+				let started = super::trace::enabled().then(super::trace::now);
+
 				self.text_view().sync_accessibility(nodes);
+
+				if let Some(started) = started {
+					super::trace::log(format_args!(
+						"accessibility {:.2}ms",
+						super::trace::millis(started)
+					));
+				}
+			}
+
+			if super::trace::enabled() {
+				super::trace::log(format_args!("layers-set"));
 			}
 		}
 

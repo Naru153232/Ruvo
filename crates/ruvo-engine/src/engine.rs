@@ -95,6 +95,8 @@ pub struct Engine<P, J, T> {
 	glass_children: Option<Vec<(NodeId, Scene)>>,
 	/// 手前の面に分けた動いている画面。
 	front: Option<ruvo_platform::Front>,
+	/// 直前の描画での、手前の面の採否の理由。
+	front_note: Option<crate::paint::FrontNote>,
 	pub(crate) input: Input,
 	/// 行の大きさの通知。
 	pub(crate) measures: Measures,
@@ -251,6 +253,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			top: Scene::default(),
 			glass_children: None,
 			front: None,
+			front_note: None,
 			input: Input::default(),
 			measures: Default::default(),
 			image_results: Default::default(),
@@ -708,7 +711,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	}
 
 	/// 次の描画か JS の呼び出しが要るかを返す。背面にいる間はどちらも休む。
-	pub(crate) fn needs_frame(&self) -> bool {
+	pub fn needs_frame(&self) -> bool {
 		!self.background && (self.js_frame || self.needs_paint())
 	}
 
@@ -883,6 +886,11 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.front.as_ref()
 	}
 
+	/// 直前の描画で、動いている画面を手前の面に分けたかどうかの理由。対象がなければ `None`。
+	pub fn front_note(&self) -> Option<(&'static str, f32, f32)> {
+		self.front_note
+	}
+
 	/// 直前の画面で、OS のガラスより手前の面に描くもの。ガラスがなければ None。
 	pub fn glass_layer(&self) -> Option<&Scene> {
 		(!self.top.commands.is_empty()).then_some(&self.top)
@@ -984,6 +992,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			top,
 			glass_children,
 			front,
+			front_note,
 			..
 		} = painted;
 
@@ -1001,6 +1010,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		};
 
 		self.glass_children = glass_children;
+		self.front_note = front_note;
 		self.replace_scene(scene, top, front);
 		self.update_overlays(overlays);
 		self.dirty = false;
@@ -1067,6 +1077,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			controls: crate::paint::Controls::new(self.covered.clone(), self.tintable.clone()),
 			separates: self.platform.separates_moving(),
 			moving: None,
+			front_note: None,
 		}
 	}
 

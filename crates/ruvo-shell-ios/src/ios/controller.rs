@@ -237,7 +237,15 @@ ruvo_host_apple::guarded_class!(
 
 		/// 画面更新に合わせて1回描く。続きが必要なら、Engine の依頼で再び動き出す。
 		#[unsafe(method(tick:))]
-		fn tick(&self, _link: &CADisplayLink) {
+		fn tick(&self, link: &CADisplayLink) {
+			if super::trace::enabled() {
+				super::trace::log(format_args!(
+					"tick at={:.6} target={:.6}",
+					link.timestamp(),
+					link.targetTimestamp()
+				));
+			}
+
 			self.ivars().events.draw(self, Self::draw);
 		}
 
