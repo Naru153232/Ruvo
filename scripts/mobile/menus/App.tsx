@@ -1,10 +1,12 @@
 /** ドロップダウンとツールバーの標準メニュー、ガラスボタンの表示範囲を比べる。 */
-import { Button, ContextMenu, GlassView, MenuButton, SystemButton, Text, Toolbar, View, useState } from "ruvo";
+import { Button, ContextMenu, GlassView, MenuButton, Popover, SystemButton, Text, Toolbar, View, useState } from "ruvo";
 import type { JSXElement } from "ruvo";
 
 /** ボタンが見切れる場所も作り、ほかのボタンの影だけが枠の外に出ることを確かめる。 */
 export default function App(): JSXElement {
 	const [result, setResult] = useState("待機中");
+	const [open, setOpen] = useState(false);
+	const [values, setValues] = useState([10, 2]);
 	const actions = [
 		{ label: "保存する", onPress: () => setResult("保存した") },
 		{ label: "選択中", checked: true, onPress: () => setResult("選択した") },
@@ -43,6 +45,18 @@ export default function App(): JSXElement {
 						<Text>項目を選択</Text>
 					</GlassView>
 				</ContextMenu>
+				<Popover visible={open} placement="bottom" onClose={() => setOpen(false)}
+					nativeWheels={{
+						columns: [
+							{ min: 1, max: 500, value: values[0], suffix: "個" },
+							{ min: 1, max: 12, value: values[1], suffix: "組" },
+						],
+						onCommit: setValues,
+					}}
+					content={<Text>通常の面</Text>}>
+					<Button onPress={() => setOpen(true)}>数量を選択</Button>
+				</Popover>
+				<Text>{values.join(" × ")}</Text>
 			</View>
 		</Toolbar>
 	);

@@ -1,8 +1,9 @@
 // OS の警告、操作の一覧、メニュー、日付と時刻の選択を開く、部品どうしで共通の処理。アプリは直接使わない。
+import type { PopoverWheelColumn } from "ruvo/popover";
 import { onAppEvent } from "ruvo/app";
 import { byteLength, host } from "ruvo/operation";
 
-export type DialogKind = "alert" | "sheet" | "menu" | "date" | "time" | "month" | "color";
+export type DialogKind = "alert" | "sheet" | "menu" | "date" | "time" | "month" | "color" | "popover";
 
 export type DialogButton = {
 	label: string;
@@ -27,6 +28,11 @@ export type DialogRequest = {
 	at?: readonly [number, number];
 	/** メニューを出すもとの要素の枠 `[x, y, 幅, 高さ]`。iOS と Android は、OS がこれを避けて位置を決める。 */
 	anchor?: readonly [number, number, number, number];
+	/** OS の吹き出しの寸法と、列ごとの数値の範囲。 */
+	popover?: {
+		width: number; padding: number; rowHeight: number; arrow: boolean;
+		placement?: string; columns: readonly PopoverWheelColumn[];
+	};
 	/** 日付(`YYYY-MM-DD`)、時刻(`HH:MM`)、年月(`YYYY-MM`)の最初の値と範囲、分の刻み。 */
 	moment?: { value: string; min?: string; max?: string; step?: number };
 };
@@ -44,7 +50,7 @@ function fits(request: DialogRequest): boolean {
 	const count = limits?.maxButtons ?? 256;
 	const { title, message, input, moment, buttons } = request;
 
-	if (!Array.isArray(buttons) || buttons.length < 1 || buttons.length > count) {
+	if (!Array.isArray(buttons) || (buttons.length === 0) !== (request.kind === "popover") || buttons.length > count) {
 		return false;
 	}
 

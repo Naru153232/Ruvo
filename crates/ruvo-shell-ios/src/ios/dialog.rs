@@ -23,6 +23,7 @@ use ruvo_platform::{DialogAnswer, DialogKind, DialogRequest, DialogRole, DialogS
 use super::color_dialog::ColorScreen;
 use super::controller::RootController;
 use super::menu::{self, MenuButton};
+use super::popover::PopoverScreen;
 
 /// 開いている表示。
 #[derive(Clone)]
@@ -31,6 +32,7 @@ enum Shown {
 	Picker(Retained<UINavigationController>),
 	Menu(Retained<MenuButton>),
 	Color(ColorScreen),
+	Popover(PopoverScreen),
 }
 
 /// 開いている表示と、結果に付ける番号。
@@ -53,6 +55,7 @@ pub fn supported() -> DialogSupport {
 		date: true,
 		time: true,
 		color: true,
+		popover: true,
 		steps: true,
 	}
 }
@@ -68,7 +71,7 @@ impl RootController {
 		let left = self.ivars().dialog.borrow().as_ref().map(|open| open.id);
 
 		if let Some(id) = left {
-			self.close_dialog(id);
+			self.dismiss_dialog(id);
 			self.finish_dialog(id, DialogAnswer::default());
 		}
 
@@ -77,6 +80,20 @@ impl RootController {
 			DialogKind::Menu => self.open_menu(request),
 			DialogKind::Date | DialogKind::Time | DialogKind::Month => self.open_moment(request),
 			DialogKind::Color => self.open_color(request),
+			DialogKind::Popover => {
+				let Some(popover) = PopoverScreen::new(self, request) else {
+					let id = request.id;
+					self.drive(move |host| host.engine.answer_dialog(id, DialogAnswer::default()));
+					return;
+				};
+				let screen = popover.screen.clone();
+				*self.ivars().dialog.borrow_mut() = Some(Open {
+					id: request.id,
+					shown: Shown::Popover(popover),
+				});
+				self.top_screen()
+					.presentViewController_animated_completion(&screen, true, None);
+			}
 		}
 	}
 
@@ -360,6 +377,16 @@ impl RootController {
 
 	/// 開いた表示を、アプリに答えずに閉じる。
 	pub(super) fn close_dialog(&self, id: u32) {
+		self.dismiss_dialog(id);
+		// アプリから閉じた吹き出しには利用者の操作がない。通知を作らず、保持していた列を解放する。
+		self.ivars()
+			.dialog
+			.borrow_mut()
+			.take_if(|open| open.id == id && matches!(open.shown, Shown::Popover(_)));
+	}
+
+	/// UIKit から表示を外す。別の依頼で置き換えた場合の通知は呼び出し側が行う。
+	fn dismiss_dialog(&self, id: u32) {
 		// 閉じる途中で答えが届くことがあるので、借用を終えてから閉じる。
 		let shown = self
 			.ivars()
@@ -375,6 +402,11 @@ impl RootController {
 			}
 			Some(Shown::Picker(screen)) => {
 				screen.dismissViewControllerAnimated_completion(true, None);
+			}
+			Some(Shown::Popover(popover)) => {
+				popover
+					.screen
+					.dismissViewControllerAnimated_completion(false, None);
 			}
 			Some(Shown::Color(color)) => {
 				color

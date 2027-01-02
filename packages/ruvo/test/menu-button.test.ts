@@ -18,7 +18,7 @@ engine.commit = (ops: any[][]) => {
 	commit(ops.filter((op) => !command(op)));
 };
 
-const { ContextMenu, MenuButton, Select, Toolbar, render } = await import("ruvo");
+const { ContextMenu, MenuButton, Popover, Select, Toolbar, render } = await import("ruvo");
 const { jsx } = await import("ruvo/jsx-runtime");
 const { runtime } = await import("ruvo/runtime");
 const { takeGesture } = await import("ruvo/operation");
@@ -262,5 +262,72 @@ test("側の指定、独自の中身、OS の非対応時には通常のボタ�
 		assert.equal(find("ruvo-system-bordered").props["data-control"], undefined);
 	}
 
+	render(null);
+});
+
+test("OS の吹き出しは開いた時点の範囲を一度だけ渡し、閉じるときに確定する", async () => {
+	engine.hostInfo = { name: "ios", dialogs: { popover: true } };
+	const events: string[] = [];
+	/** 対応端末では通常の面を組み立てない。 */
+	function unused(): never {
+		throw new Error("通常の面が描かれた");
+	}
+	/** 背景の再描画で変わる値と関数を渡す。 */
+	function draw(value: number, visible = true): void {
+		render(jsx(Popover, {
+			visible, placement: "bottom", content: jsx(unused, {}), children: "選ぶ",
+			nativeWheels: {
+				columns: [{ min: -20, max: 80, value, suffix: "度" }, { min: 1, max: 12, value: 4 }],
+				onCommit: (numbers: number[]) => events.push(value + "=" + numbers.join(",")),
+			},
+			onClose: () => events.push("閉じる"), onDismiss: () => events.push("終了"),
+		}));
+	}
+
+	calls.length = 0;
+	draw(1);
+	draw(2);
+	await measure(box);
+	const [[kind, id, request]] = calls.splice(0);
+	assert.equal(kind, "dialog");
+	assert.equal(request.kind, "popover");
+	assert.deepEqual(request.anchor, [30, 360, 96, 44]);
+	assert.equal(request.popover.placement, "bottom");
+	assert.equal(request.popover.columns[0].value, 1);
+	assert.equal(request.popover.columns.length, 2);
+	draw(3);
+	assert.equal(calls.length, 0);
+	host.emit(0, "dialog", { id, button: null, text: "-1,6" });
+	host.emit(0, "dialog", { id, button: null, text: "1,4" });
+	draw(3, false);
+	assert.deepEqual(events.splice(0), ["3=-1,6", "閉じる", "終了"]);
+
+	for (const text of ["3,4", "2,13", "", "1,", "2,4,1"]) {
+		draw(3);
+		await measure(box);
+		const [[, nextId]] = calls.splice(0);
+		host.emit(0, "dialog", { id: nextId, button: null, text });
+		draw(3, false);
+		assert.deepEqual(events.splice(0), ["閉じる", "終了"]);
+	}
+
+	draw(5);
+	await measure(box);
+	const [[, last]] = calls.splice(0);
+	render(null);
+	assert.deepEqual(calls.splice(0), [["dialog", last, null]]);
+	host.emit(0, "dialog", { id: last, text: "2,3" });
+	assert.deepEqual(events, ["終了"]);
+});
+
+test("OS の吹き出しがない端末は通常の中身を描く", async () => {
+	engine.hostInfo = { name: "android" };
+	render(jsx(Popover, {
+		visible: true, children: "選択", content: jsx("text", { class: "fallback", children: "候補" }),
+		nativeWheels: { columns: [{ min: 0, max: 4, value: 1 }] },
+	}));
+	await measure(box);
+	assert.equal(find("fallback").tag, "text");
+	assert.equal(calls.length, 0);
 	render(null);
 });

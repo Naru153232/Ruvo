@@ -318,6 +318,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			"dialogs": {
 				"alert": dialogs.alert, "sheet": dialogs.sheet, "menu": dialogs.menu,
 				"date": dialogs.date, "time": dialogs.time, "steps": dialogs.steps,
+				"popover": dialogs.popover,
 				"month": dialogs.month,
 				"color": dialogs.color,
 				"maxButtons": crate::dialog::MAX_BUTTONS,

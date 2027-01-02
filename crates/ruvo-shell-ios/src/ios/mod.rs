@@ -37,6 +37,7 @@ mod overlay;
 mod picker;
 mod picture;
 mod platform;
+mod popover;
 mod requests;
 mod screen;
 mod selection;

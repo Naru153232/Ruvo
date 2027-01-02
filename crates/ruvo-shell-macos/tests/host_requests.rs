@@ -41,6 +41,7 @@ fn cancels_only_the_requested_dialog() {
 			input: None,
 			at: None,
 			anchor: None,
+			popover: None,
 			moment: Default::default(),
 		});
 	}

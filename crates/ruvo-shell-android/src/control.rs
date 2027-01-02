@@ -149,7 +149,7 @@ pub fn dialog(request: &DialogRequest) -> String {
 			DialogKind::Date | DialogKind::Month => "date",
 			DialogKind::Time => "time",
 			DialogKind::Color => "color",
-			DialogKind::Alert | DialogKind::Sheet => "alert",
+			DialogKind::Alert | DialogKind::Sheet | DialogKind::Popover => "alert",
 		},
 		"title": request.title,
 		"message": request.message,

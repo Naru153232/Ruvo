@@ -30,6 +30,35 @@ iOS では `Popover` の背景にガラスを使い、指す要素へしっぽ�
 
 ## Props
 
+### `nativeWheels`
+
+iOS では、数値を回して選ぶ吹き出しを標準のピッカーで表示できます。1〜8 列を横に並べ、各列は連続する整数を最大 10,000 行まで扱います。表示する行の文字だけを OS の要求に応じて作ります。
+
+```tsx
+<Popover
+	visible={open}
+	placement="bottom"
+	onClose={() => setOpen(false)}
+	nativeWheels={{
+		width: 280, rowHeight: 40, padding: 12,
+		columns: [
+			{ min: 1, max: 100, value: count, suffix: "個" },
+			{ min: 1, max: 10, value: sets, suffix: "組" },
+		],
+		onCommit: ([n, s]) => { setCount(n); setSets(s); },
+	}}
+	content={<QuantityForm />}
+>
+	<Button onPress={() => setOpen(true)}>数量</Button>
+</Popover>
+```
+
+- `value` は `min` 以上 `max` 以下です。各値は符号付き 32 ビット整数です。`prefix` と `suffix` はそれぞれ UTF-8 で最大 128 バイトです。
+- 寸法は整数で、幅は 80〜1024、行の高さは 20〜100、余白は 0〜64 です。左右の余白の合計は幅未満にします。既定値は例のとおりで、3 行分と上下の余白を合わせた高さを OS に伝えます。
+- 開いたときの値を保ち、外側を押して閉じると変更がある場合だけ `onCommit`、続けて `onClose` と `onDismiss` を呼びます。親が閉じた場合や部品が外れた場合は確定しません。
+- 背面は見えたまま操作が止まります。面の外観は OS に任せ、`placement` と `arrow` で向きと矢印を指定します。
+- 対応していないホストでは `content` を表示します。上の `QuantityForm` はアプリが用意する部品です。選択肢の配列をこの部品内で作ると、iOS で配列を作る処理も省けます。
+
 ### `onDismiss`
 
 `Popover` だけ。閉じる動きが終わって、面が消えたときに呼びます。

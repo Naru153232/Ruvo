@@ -29,6 +29,7 @@ export type Engine = {
 			alert: boolean; sheet: boolean; menu: boolean; date?: boolean; time?: boolean; month?: boolean;
 			/** 時刻の選択で、分の刻みを指定できる。 */
 			steps?: boolean;
+			popover?: boolean;
 			color?: boolean;
 			/** 1 つの文字列の UTF-8 バイト数と、キャンセルを含むボタン数の上限。 */
 			maxTextBytes?: number;

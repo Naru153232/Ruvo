@@ -41,6 +41,7 @@ pub const SUPPORT: DialogSupport = DialogSupport {
 	date: true,
 	time: true,
 	month: false,
+	popover: false,
 	steps: false,
 	color: true,
 };

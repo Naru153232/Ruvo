@@ -240,6 +240,25 @@ final class RuvoTests: XCTestCase {
 		app.buttons["通知を消す"].tap()
 	}
 
+	/// 複数列を回して外側で確定し、再度開いても値が残る。
+	func testPopoverWheels() {
+		let app = openSample("menus")
+		let button = app.buttons["数量を選択"]
+		visible(button)
+		button.tap()
+		let first = app.pickerWheels.element(boundBy: 0)
+		let second = app.pickerWheels.element(boundBy: 1)
+		visible(second)
+		first.adjust(toPickerWheelValue: "14個")
+		second.adjust(toPickerWheelValue: "4組")
+		app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.12)).tap()
+		visible(app.staticTexts["14 × 4"])
+		button.tap()
+		visible(second)
+		XCTAssertEqual(first.value as? String, "14個")
+		XCTAssertEqual(second.value as? String, "4組")
+	}
+
 	/// 通常のメニューはボタンの下に出し、標準のものはボタンから選択と中止を行う。
 	func testMenus() {
 		let app = openSample("menus")
