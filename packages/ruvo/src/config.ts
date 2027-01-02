@@ -49,7 +49,7 @@ export interface InfoPlist {
 	[key: string]: string | boolean | readonly string[] | undefined;
 }
 
-/** 切り替え用のアイコン。名前 (英小文字、数字、_) と PNG の場所。 */
+/** 切り替え用のアイコンは 10 個まで。英小文字で始まる 40 文字以内の名前 (英小文字、数字、_) と PNG の場所。 */
 type AlternateIcons = Readonly<Record<string, string>>;
 type Splash = { image?: string; backgroundColor?: string };
 type Orientation = "portrait" | "landscape";
