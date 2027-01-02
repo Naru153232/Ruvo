@@ -161,6 +161,8 @@ pub struct Target {
 	generation: Cell<u64>,
 	/// メニューのために画面が物理キーの受け取りを譲ったときだけ、閉じた後に戻す。
 	resume_keys: Cell<bool>,
+	/// 選んだ項目をアプリに伝え終えた。閉じ終えたときに、選択なしの通知を重ねない。
+	delivered: Cell<bool>,
 }
 
 /// メニューを閉じる間に画面が外れたり、別の入力欄が編集を始めたりしていれば戻さない。
@@ -218,6 +220,7 @@ ruvo_host_apple::guarded_class!(
 				self.complete();
 			}
 			target.generation.set(target.generation.get().wrapping_add(1));
+			target.delivered.set(false);
 			target.phase.set(Phase::Presenting);
 
 			if let Some(owner) = target.controller.load()
@@ -244,7 +247,7 @@ ruvo_host_apple::guarded_class!(
 			}
 		}
 
-		/// メニューが閉じ始めた。選んだ項目の処理が先に届くよう、閉じ終えてから伝える。
+		/// メニューが閉じ始めた。選ばずに閉じた場合は、閉じ終えてから伝える。
 		// SAFETY: 引数の型は UIControl の宣言に合わせた。呼び出しの間だけ借りる。
 		#[unsafe(method(contextMenuInteraction:willEndForConfiguration:animator:))]
 		fn will_end(
@@ -304,6 +307,7 @@ impl MenuButton {
 			phase: Cell::new(Phase::Waiting),
 			generation: Cell::new(0),
 			resume_keys: Cell::new(false),
+			delivered: Cell::new(false),
 		});
 
 		// SAFETY: UIButton の initWithFrame: の形と一致する。メインスレッドでだけ作る。
@@ -338,6 +342,9 @@ impl MenuButton {
 	/// 終了通知と次のタップが前後しても、表示した回の選択だけを渡す。
 	fn complete(&self) {
 		let target = self.ivars();
+		#[cfg(feature = "development")]
+		super::timing::mark("menu dismissed");
+
 		if let Some(id) = target.dialog {
 			if let Some(owner) = target.controller.load() {
 				owner.finish_dialog(
@@ -348,6 +355,11 @@ impl MenuButton {
 					},
 				);
 			}
+
+			// 選択を先に伝えた場合は、ここでボタンを外す。
+			if target.delivered.get() {
+				self.detach();
+			}
 		} else {
 			target.phase.set(Phase::Waiting);
 			if target.resume_keys.take()
@@ -355,7 +367,9 @@ impl MenuButton {
 			{
 				resume_keys(&owner);
 			}
-			self.notify(false);
+			if !target.delivered.get() {
+				self.notify(false);
+			}
 		}
 	}
 
@@ -370,9 +384,58 @@ impl MenuButton {
 		}
 	}
 
-	/// 選択を覚え、閉じ終えたときに一度だけ知らせる。
+	/// 選択を覚え、閉じる動きを待たずにアプリへ伝える。
+	///
+	/// 終了の完了通知は、メニューが見えなくなった後もしばらく届かない。UIKit の操作の処理を
+	/// 抜けてから伝え、画面の移動をメニューの終了と重ねて始める。
 	pub(super) fn choose(&self, index: usize) {
 		self.ivars().chosen.set(Some(index));
+
+		#[cfg(feature = "development")]
+		super::timing::start("menu chosen");
+
+		let generation = self.ivars().generation.get();
+		let button = MainThreadBound::new(Weak::from_retained(&self.retain()), self.mtm());
+		DispatchQueue::main().exec_async(move || {
+			ruvo_host_apple::callback(|| {
+				if let Some(mtm) = MainThreadMarker::new()
+					&& let Some(button) = button.get(mtm).load()
+					&& button.ivars().generation.get() == generation
+				{
+					button.deliver();
+				}
+			});
+		});
+	}
+
+	/// まだ届けていない選択を伝える。ボタンは、閉じる動きが終わるまで画面に残す。
+	fn deliver(&self) {
+		let target = self.ivars();
+		let Some(index) = target.chosen.get() else {
+			return;
+		};
+
+		if let Some(id) = target.dialog {
+			let Some(owner) = target.controller.load() else {
+				return;
+			};
+
+			target.delivered.set(true);
+			target.chosen.set(None);
+			owner.answer_menu(
+				id,
+				DialogAnswer {
+					button: Some(index),
+					text: String::new(),
+				},
+			);
+		} else {
+			target.delivered.set(true);
+			self.notify(false);
+		}
+
+		#[cfg(feature = "development")]
+		super::timing::mark("choice delivered");
 	}
 
 	/// 画面から既に外れたボタンの通知は捨てる。項目を選ぶ操作は長押しと同じ押下として扱う。

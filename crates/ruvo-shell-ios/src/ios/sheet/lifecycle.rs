@@ -239,6 +239,9 @@ impl RootController {
 			sheet.phase = Phase::Closed;
 		}
 
+		#[cfg(feature = "development")]
+		super::super::timing::mark("sheet closed");
+
 		self.reopen_sheet();
 	}
 
@@ -311,6 +314,10 @@ impl RootController {
 		move_canvas(canvas, &presenter, screen, || parent.addSubview(canvas));
 		self.place_sheet();
 		canvas.reset_accessibility_container();
+
+		#[cfg(feature = "development")]
+		super::super::timing::mark("sheet present");
+
 		screen.show_on(&self.top_screen());
 	}
 
@@ -425,7 +432,7 @@ impl RootController {
 		};
 
 		if !animated {
-			screen.dismissViewControllerAnimated_completion(false, None);
+			screen.dismiss_whole(false, None);
 			return;
 		}
 
@@ -438,6 +445,9 @@ impl RootController {
 				}
 			});
 		});
+
+		#[cfg(feature = "development")]
+		super::super::timing::mark("sheet leave");
 
 		screen.leave(done);
 	}
