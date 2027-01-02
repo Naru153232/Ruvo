@@ -327,7 +327,13 @@ fn install(
 	fs::write(&registry, registry_source(&constructors, &views))?;
 	files.push(registry);
 	fs::create_dir_all(library.parent().unwrap_or(&folder))?;
-	compile(&files, macos, device.is_some(), names, &library)?;
+	// WidgetKit、macOS、標準機能だけのライブラリにはアプリ固有のリンク指定を渡さない。
+	let link = match code {
+		Some(code) if !macos => native::ios_link::Link::load(code.root())?,
+		_ => Default::default(),
+	};
+
+	compile(&files, macos, device.is_some(), names, &library, &link)?;
 
 	if let Some(data) = device {
 		fs::write(
@@ -400,6 +406,7 @@ fn compile(
 	device: bool,
 	names: &[&str],
 	library: &Path,
+	link: &native::ios_link::Link,
 ) -> Result<()> {
 	let arch = if cfg!(target_arch = "aarch64") {
 		"arm64"
@@ -446,6 +453,7 @@ fn compile(
 
 	key.apple(sdk)?;
 	key.feed(options.join("\n"));
+	link.fingerprint(|part| key.feed(part));
 	key.feed(name.as_encoded_bytes());
 
 	for file in files {
@@ -458,6 +466,7 @@ fn compile(
 		command
 			.args(["--sdk", sdk, "swiftc"])
 			.args(&options)
+			.args(&link.arguments)
 			.arg("-o")
 			.arg(stage.join(name))
 			.args(files);

@@ -42,3 +42,15 @@
 - `ruvo dev ios` の開発用アプリには、この表のうち `ruvo/system` と `ruvo/app-review` だけが入ります。ほかは OS への申告か権限が要るため、`ruvo build ios` で使います。画面に置く [WebView](web-view.md)、[地図](map.md)、[PDF](pdf-view.md)、[プレビュー](preview.md)、[SF Symbols](symbol-view.md) は開発用アプリでも使えます。
 - 提出用の IPA と、実機向けの App Group やプッシュ通知の権限は [リリースの手順](release.md) を参照してください。
 - 利用目的の説明文は既定の日本語で、[`permissions.messages`](permissions.md) で置き換えられます。
+
+## iOS アプリの Swift 拡張だけに静的フレームワークをリンクする
+
+`RUVO_IOS_NATIVE_LINK` に JSON を指定します。配布用と開発用のアプリの Swift ライブラリにだけ適用され、WidgetKit と macOS には渡りません。複数の Swift ファイルはひとつのライブラリになるため、ファイル単位の指定はできません。
+
+```sh
+RUVO_IOS_NATIVE_LINK='{"defines":["USE_ADS"],"frameworks":["sdk/ios-arm64-simulator/Ads.framework"],"objc":true}' ruvo build ios
+```
+
+- `frameworks` にはビルド先に合う静的な `.framework` ディレクトリを指定します。相対パスはアプリのルートから解決します。名前と同じバイナリが必要です。リソースの同梱は別途行います。
+- `defines` は Swift の条件コンパイルの名前です。`objc` はリンカーに `-ObjC` を渡します。すべて省略できます。生のコマンドラインは受け付けません。
+- 引数やフレームワークのファイルが変わると作り直します。全体に適用される `ADDITIONAL_SWIFT_DRIVER_FLAGS` は併用しないでください。
