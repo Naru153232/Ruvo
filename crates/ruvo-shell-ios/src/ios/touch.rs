@@ -17,6 +17,10 @@ use super::keyboard;
 impl RootController {
 	/// 同時に変化した指をまとめて Engine に渡す。
 	pub fn touches(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>, phase: PointerPhase) {
+		// UIKit の外側タップはメニュー自身が処理する。描画面へ届いた次の指は新しい操作。
+		if phase == PointerPhase::Down {
+			self.finish_closed_menu();
+		}
 		let modifiers = event.map_or_else(Modifiers::default, |event| {
 			keyboard::modifiers(event.modifierFlags())
 		});

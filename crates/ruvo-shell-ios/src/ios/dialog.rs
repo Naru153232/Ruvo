@@ -12,11 +12,11 @@ use objc2::{DefinedClass, MainThreadOnly, Message, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSArray, NSDate, NSString, NSTimeZone};
 use objc2_ui_kit::{
-	UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIBarButtonItem,
-	UIColor, UIContextMenuConfigurationElementOrder, UIDatePicker, UIDatePickerMode,
-	UIDatePickerStyle, UIModalPresentationStyle, UINavigationController, UIPopoverArrowDirection,
-	UISheetPresentationControllerDetent, UITextField, UITraitEnvironment, UIUserInterfaceIdiom,
-	UIViewAutoresizing, UIViewController,
+	NSObjectUIAccessibility, UIAlertAction, UIAlertActionStyle, UIAlertController,
+	UIAlertControllerStyle, UIBarButtonItem, UIColor, UIContextMenuConfigurationElementOrder,
+	UIDatePicker, UIDatePickerMode, UIDatePickerStyle, UIModalPresentationStyle,
+	UINavigationController, UIPopoverArrowDirection, UISheetPresentationControllerDetent,
+	UITextField, UITraitEnvironment, UIUserInterfaceIdiom, UIViewAutoresizing, UIViewController,
 };
 use ruvo_platform::{DialogAnswer, DialogKind, DialogRequest, DialogRole, DialogSupport};
 
@@ -331,21 +331,6 @@ impl RootController {
 	fn open_menu(&self, request: &DialogRequest) {
 		let id = request.id;
 		let [x, y] = request.at.unwrap_or_default();
-		let menu = menu::build(
-			self,
-			&request.title,
-			&request.buttons,
-			move |controller, index| {
-				controller.finish_dialog(
-					id,
-					DialogAnswer {
-						button: Some(index),
-						text: String::new(),
-					},
-				);
-			},
-		);
-
 		// UIKit は一時ボタンの位置からメニューを広げる。起点のボタン自体を覆わないよう、
 		// ドロップダウンでは上下の空きが広い側に、元と同じ幅の細い枠を置く。
 		let [left, top, width, height] = match request.anchor {
@@ -364,6 +349,14 @@ impl RootController {
 		);
 		let button = MenuButton::new(self, frame, Some(id));
 
+		let menu = menu::build(
+			&*button,
+			&request.title,
+			&request.buttons,
+			MenuButton::choose,
+		);
+
+		button.setIsAccessibilityElement(false, self.mtm());
 		button.setMenu(Some(&menu));
 		button.setShowsMenuAsPrimaryAction(true);
 		button.setPreferredMenuElementOrder(UIContextMenuConfigurationElementOrder::Fixed);
@@ -372,17 +365,38 @@ impl RootController {
 			id,
 			shown: Shown::Menu(button.clone()),
 		});
-		button.performPrimaryAction();
+		button.present();
+	}
+
+	/// SDK が開閉を判定する前に、終了中の一時メニューの応答を済ませる。
+	pub(super) fn finish_closed_menu(&self) {
+		let button = match self
+			.ivars()
+			.dialog
+			.borrow()
+			.as_ref()
+			.map(|open| &open.shown)
+		{
+			Some(Shown::Menu(button)) => button.clone(),
+			_ => return,
+		};
+		button.finish_if_closed();
 	}
 
 	/// 開いた表示を、アプリに答えずに閉じる。
 	pub(super) fn close_dialog(&self, id: u32) {
 		self.dismiss_dialog(id);
-		// アプリから閉じた吹き出しには利用者の操作がない。通知を作らず、保持していた列を解放する。
-		self.ivars()
-			.dialog
-			.borrow_mut()
-			.take_if(|open| open.id == id && matches!(open.shown, Shown::Popover(_)));
+		// 開く前の取り消しでは UIKit から終了通知が届かない。SDK に答えずに解放する。
+		let removed = self.ivars().dialog.borrow_mut().take_if(|open| {
+			open.id == id && matches!(open.shown, Shown::Popover(_) | Shown::Menu(_))
+		});
+		if let Some(Open {
+			shown: Shown::Menu(button),
+			..
+		}) = removed
+		{
+			button.detach();
+		}
 	}
 
 	/// UIKit から表示を外す。別の依頼で置き換えた場合の通知は呼び出し側が行う。
@@ -434,7 +448,7 @@ impl RootController {
 		};
 
 		if let Shown::Menu(button) = open.shown {
-			button.removeFromSuperview();
+			button.detach();
 		}
 
 		self.drive(move |host| host.engine.answer_dialog(id, answer));

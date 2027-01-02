@@ -65,6 +65,8 @@ pub struct Ivars {
 	chosen: Cell<Option<usize>>,
 	/// 前のメニューの終了通知で次のメニューを閉じないための番号。
 	generation: Cell<u64>,
+	/// 次の長押しが前の終了アニメーションを追い越したときに使う。
+	ending: Cell<bool>,
 	/// プレビューの確定時は、通常の終了通知より確定アニメーションの完了を優先する。
 	committing: Cell<bool>,
 }
@@ -174,6 +176,10 @@ ruvo_host_apple::guarded_class!(
 			_configuration: &UIContextMenuConfiguration,
 			animator: Option<&ProtocolObject<dyn UIContextMenuInteractionAnimating>>,
 		) {
+			if self.ivars().shown.get().is_none() {
+				return;
+			}
+			self.ivars().ending.set(true);
 			let done = self.completion(false);
 			match animator {
 				Some(animator) => animator.addCompletion(&done),
@@ -202,6 +208,14 @@ impl MenuDelegate {
 
 	/// `location` のメニューを作る。
 	fn configure(&self, location: CGPoint) -> Option<Retained<UIContextMenuConfiguration>> {
+		// 表示内容を上書きする前に、前回の選択を前回の要素へ届ける。
+		// プレビューの確定だけは、画面遷移のために UIKit の完了通知を待つ。
+		if self.ivars().ending.get() {
+			if self.ivars().committing.get() {
+				return None;
+			}
+			self.finish(false);
+		}
 		let mtm = self.mtm();
 		let controller = self.ivars().controller.load()?;
 		let point = Point {
@@ -306,6 +320,7 @@ impl MenuDelegate {
 
 	/// 閉じたことを、選んだ項目と一緒に一度だけ伝える。
 	fn finish(&self, preview: bool) {
+		self.ivars().ending.set(false);
 		let Some((node, ..)) = self.ivars().shown.take() else {
 			return;
 		};
@@ -348,6 +363,7 @@ pub fn attach(view: &TextView, controller: &RootController) -> Retained<MenuDele
 		preview_press: Cell::new(false),
 		chosen: Cell::new(None),
 		generation: Cell::new(0),
+		ending: Cell::new(false),
 		committing: Cell::new(false),
 	});
 	// SAFETY: NSObject の init の形と一致する。

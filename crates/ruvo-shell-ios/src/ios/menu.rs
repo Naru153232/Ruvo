@@ -4,14 +4,15 @@ use std::cell::Cell;
 use std::ptr::NonNull;
 
 use block2::RcBlock;
+use dispatch2::{DispatchQueue, MainThreadBound};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, msg_send};
-use objc2_core_foundation::CGRect;
+use objc2_core_foundation::{CGPoint, CGRect};
 use objc2_foundation::{NSArray, NSObjectProtocol, NSString};
 use objc2_ui_kit::{
 	UIAction, UIButton, UIContextMenuConfiguration, UIContextMenuInteraction,
-	UIContextMenuInteractionAnimating, UIMenu, UIMenuElement, UIMenuElementAttributes,
+	UIContextMenuInteractionAnimating, UIEvent, UIMenu, UIMenuElement, UIMenuElementAttributes,
 	UIMenuElementState, UIMenuOptions,
 };
 use ruvo_platform::{DialogAnswer, DialogButton, DialogRole, Lifecycle};
@@ -141,12 +142,23 @@ pub(super) fn build<T: MainThreadOnly + Message + 'static>(
 	)
 }
 
+/// UIKit の表示開始前と、利用者の操作を受け付ける期間、終了通知待ちを分ける。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Phase {
+	Waiting,
+	Presenting,
+	Ending,
+}
+
 /// メニューを閉じたときの届け先。
 pub struct Target {
 	controller: Weak<RootController>,
 	/// ダイアログの番号。画面に配置するボタンのときは None。
 	dialog: Option<u32>,
 	chosen: Cell<Option<usize>>,
+	phase: Cell<Phase>,
+	/// 同じボタンを続けて使う場合に、古いアニメーションの終了を見分ける。
+	generation: Cell<u64>,
 	/// メニューのために画面が物理キーの受け取りを譲ったときだけ、閉じた後に戻す。
 	resume_keys: Cell<bool>,
 }
@@ -159,6 +171,7 @@ fn resume_keys(owner: &RootController) {
 
 	if state.lifecycle.get() == Lifecycle::Active
 		&& state.events.ready()
+		&& state.dialog.borrow().is_none()
 		&& !state.typing.get()
 		&& !canvas.is_editing()
 		&& canvas.window().is_some_and(|window| window.isKeyWindow())
@@ -181,6 +194,14 @@ ruvo_host_apple::guarded_class!(
 	unsafe impl NSObjectProtocol for MenuButton {}
 
 	impl MenuButton {
+		/// 一時ボタンは配置の基準にだけ使い、次のタップを受け取らない。
+		// SAFETY: UIView と同じ座標とイベントを呼び出し中だけ借りて渡す。
+		#[unsafe(method(pointInside:withEvent:))]
+		fn contains_touch(&self, point: CGPoint, event: Option<&UIEvent>) -> bool {
+			self.ivars().dialog.is_none()
+				&& unsafe { msg_send![super(self), pointInside: point, withEvent: event] }
+		}
+
 		/// 開くときの項目を SDK に覚えさせる。ダイアログは SDK での依頼時に記録済み。
 		// SAFETY: UIControl と同じ引数を呼び出しの間だけ借りる。UIKit からメインスレッドで届く。
 		#[unsafe(method(contextMenuInteraction:willDisplayMenuForConfiguration:animator:))]
@@ -193,6 +214,11 @@ ruvo_host_apple::guarded_class!(
 			// 標準メニュー中に描画面のキーボードを呼ばないよう、物理キーだけを UIKit に譲る。
 			// 一時的なボタンで開く場合も同じ。編集中の入力欄と検索欄には触れない。
 			let target = self.ivars();
+			if target.dialog.is_none() && target.phase.get() == Phase::Ending {
+				self.complete();
+			}
+			target.generation.set(target.generation.get().wrapping_add(1));
+			target.phase.set(Phase::Presenting);
 
 			if let Some(owner) = target.controller.load()
 				&& owner.isFirstResponder()
@@ -227,6 +253,10 @@ ruvo_host_apple::guarded_class!(
 			configuration: &UIContextMenuConfiguration,
 			animator: Option<&ProtocolObject<dyn UIContextMenuInteractionAnimating>>,
 		) {
+			let generation = self.ivars().generation.get();
+			if self.ivars().phase.get() == Phase::Presenting {
+				self.ivars().phase.set(Phase::Ending);
+			}
 			// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
 			let _: () = unsafe {
 				msg_send![
@@ -237,23 +267,17 @@ ruvo_host_apple::guarded_class!(
 				]
 			};
 			let target = self.ivars();
-			let (controller, dialog) = (target.controller.clone(), target.dialog);
-			let resume = target.resume_keys.take();
+			let controller = target.controller.clone();
+			let resume = target.dialog.is_none() && target.resume_keys.get();
 			let button = Weak::from_retained(&self.retain());
 			let done = RcBlock::new(move || {
 				ruvo_host_apple::callback(|| {
-					// 選択と中止のどちらでも、ボタンが既に外れていても、画面だけで判断する。
-					// 先に戻し、続く SDK の処理が新しい入力先を選べるようにする。
-					if resume && let Some(owner) = controller.load() {
-						resume_keys(&owner);
-					}
-
-					if let Some(id) = dialog {
-						if let Some(controller) = controller.load() {
-							controller.finish_dialog(id, DialogAnswer::default());
+					if let Some(button) = button.load() {
+						if button.ivars().generation.get() == generation && button.ivars().phase.get() == Phase::Ending {
+							button.complete();
 						}
-					} else if let Some(button) = button.load() {
-						button.notify(false);
+					} else if resume && let Some(owner) = controller.load() {
+						resume_keys(&owner);
 					}
 				});
 			});
@@ -277,11 +301,73 @@ impl MenuButton {
 			controller: Weak::from_retained(&owner.retain()),
 			dialog,
 			chosen: Cell::new(None),
+			phase: Cell::new(Phase::Waiting),
+			generation: Cell::new(0),
 			resume_keys: Cell::new(false),
 		});
 
 		// SAFETY: UIButton の initWithFrame: の形と一致する。メインスレッドでだけ作る。
 		unsafe { msg_send![super(button), initWithFrame: frame] }
+	}
+
+	/// 元のタップの処理を抜けてから開く。待つ間に取り消されたボタンは開かない。
+	pub(super) fn present(&self) {
+		let button = MainThreadBound::new(Weak::from_retained(&self.retain()), self.mtm());
+		DispatchQueue::main().exec_async(move || {
+			ruvo_host_apple::callback(|| {
+				if let Some(mtm) = MainThreadMarker::new()
+					&& let Some(button) = button.get(mtm).load()
+					&& button.superview().is_some()
+				{
+					button.ivars().phase.set(Phase::Presenting);
+					button.performPrimaryAction();
+				}
+			});
+		});
+	}
+
+	/// UIKit が描画面へ新しい操作を渡した時点で、前回の終了通知が遅れていれば先に届ける。
+	pub(super) fn finish_if_closed(&self) {
+		match self.ivars().phase.get() {
+			Phase::Waiting => {}
+			Phase::Presenting if self.isHeld() => {}
+			_ => self.complete(),
+		}
+	}
+
+	/// 終了通知と次のタップが前後しても、表示した回の選択だけを渡す。
+	fn complete(&self) {
+		let target = self.ivars();
+		if let Some(id) = target.dialog {
+			if let Some(owner) = target.controller.load() {
+				owner.finish_dialog(
+					id,
+					DialogAnswer {
+						button: target.chosen.take(),
+						text: String::new(),
+					},
+				);
+			}
+		} else {
+			target.phase.set(Phase::Waiting);
+			if target.resume_keys.take()
+				&& let Some(owner) = target.controller.load()
+			{
+				resume_keys(&owner);
+			}
+			self.notify(false);
+		}
+	}
+
+	/// 一時ボタンを取り除くときだけ入力先を戻す。後から届いた完了処理では戻さない。
+	pub(super) fn detach(&self) {
+		self.ivars().phase.set(Phase::Waiting);
+		self.removeFromSuperview();
+		if self.ivars().resume_keys.take()
+			&& let Some(owner) = self.ivars().controller.load()
+		{
+			resume_keys(&owner);
+		}
 	}
 
 	/// 選択を覚え、閉じ終えたときに一度だけ知らせる。
