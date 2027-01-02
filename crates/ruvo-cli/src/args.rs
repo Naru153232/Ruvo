@@ -175,7 +175,10 @@ impl Command {
 	/// 始める前に、表示言語を尋ねてよいかを返す。出力を機械が読む場合は尋ねない。
 	pub fn asks_language(&self) -> bool {
 		match self {
-			Command::Language { .. } | Command::Version | Command::Consolidate => false,
+			Command::Language { .. }
+			| Command::Version
+			| Command::Upgrade
+			| Command::Consolidate => false,
 			Command::Inspect { json, .. }
 			| Command::Benchmark { json, .. }
 			| Command::Lint { json, .. }

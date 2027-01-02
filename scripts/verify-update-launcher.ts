@@ -24,12 +24,19 @@ function unexpected(): never {
 	throw new Error("起動役が予期しない操作を要求しました");
 }
 
-/** npm でグローバルに導入され、新しい版が公開済みの環境を用意する。 */
-async function invoke(args: string[], env: Record<string, string> = {}, development = false) {
-	const root = "/example/lib/node_modules";
+/** グローバルに導入された起動役を、公開先と端末を変えて検査する。 */
+async function invoke(
+	args: string[], env: Record<string, string> = {}, development = false,
+	latest = "1.0.1", root = "/example/lib/node_modules",
+) {
 	const script = root + "/@ruvodev/cli/bin/ruvo.mjs";
 	const devBinary = "/example/.cargo/bin/ruvo";
 	const calls = { requests: 0, installs: 0, launches: 0, restarted: false };
+	const messages: string[] = [];
+	const exit = new Error("process.exit");
+	let status: number | undefined;
+	let consolidated = 0;
+	let roots = 0;
 	const require = Object.assign(() => ({ version: "1.0.0" }), {
 		resolve: (name: string) => root + "/" + name,
 	});
@@ -44,9 +51,16 @@ async function invoke(args: string[], env: Record<string, string> = {}, developm
 					return { status: 0, stdout: "ruvo 1.0.0 (dev.42)" };
 				}
 
+				if (program === "/example/node") {
+					assert.deepEqual([...argv], [script, "consolidate"]);
+					consolidated++;
+					return { status: 0 };
+				}
+
 				assert.equal(program, "npm");
 
 				if (argv[0] === "root") {
+					roots++;
 					return { status: 0, stdout: root + "\n" };
 				}
 
@@ -84,14 +98,20 @@ async function invoke(args: string[], env: Record<string, string> = {}, developm
 	};
 	const context = createContext({
 		Buffer,
+		console: { error: (message: string) => messages.push(message), log() {} },
 		process: {
 			platform: "linux", arch: "x64", execPath: "/example/node", argv: ["node", script, ...args],
-			env: { RUVO_LANG: "en", ...env }, on() {}, exit: unexpected, stderr: { write() {} },
+			env: { RUVO_LANG: "en", ...env }, on() {}, stderr: { write() {} },
+			/** 終了した後に本体を起動しないよう、評価をここで止める。 */
+			exit(code: number) {
+				status = code;
+				throw exit;
+			},
 		},
 		/** 外に問い合わせず、次の版を返す。 */
 		async fetch() {
 			calls.requests++;
-			return { ok: true, json: async () => ({ version: "1.0.1" }) };
+			return { ok: true, json: async () => ({ version: latest }) };
 		},
 		AbortSignal: { timeout: () => undefined },
 	});
@@ -110,13 +130,40 @@ async function invoke(args: string[], env: Record<string, string> = {}, developm
 			}
 		}, { context });
 	});
-	await entry.evaluate();
+	try {
+		await entry.evaluate();
+	} catch (error) {
+		if (error !== exit) {
+			throw error;
+		}
+
+		return { ...calls, status, messages, consolidated, roots };
+	}
 
 	return calls;
 }
 
 const updated = { requests: 1, installs: 1, launches: 1, restarted: true };
 const skipped = { requests: 0, installs: 0, launches: 1, restarted: false };
+const checked = { requests: 1, installs: 0, launches: 0, restarted: false, consolidated: 0, roots: 0 };
+
+for (const folder of ["lib", "install/global", "pnpm/global", "yarn/global"]) {
+	const root = `/example/${folder}/node_modules`;
+
+	for (const latest of ["1.0.0", "0.9.9"]) {
+		assert.deepEqual(await invoke(["upgrade"], { RUVO_LANG: "ja" }, false, latest, root), {
+			...checked, status: 0, messages: ["ruvo 1.0.0 は最新です"],
+		});
+	}
+}
+
+assert.deepEqual(await invoke(["upgrade"]), {
+	...checked, status: 0, installs: 1, roots: 1, consolidated: 1,
+	messages: ["Updating ruvo to 1.0.1 with npm"],
+});
+assert.deepEqual(await invoke(["upgrade"], {}, false, ""), {
+	...checked, status: 1, messages: ["Cannot check the latest version. Check your network."],
+});
 
 for (const args of [
 	["update"], ["--package-manager", "npm", "update"], ["update", "--package-manager", "npm"],

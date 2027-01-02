@@ -70,7 +70,27 @@ fn install(source: &Path, dev: &str, extra: &[&str]) -> Result<()> {
 	Ok(())
 }
 
-/// クローンしたソースを更新して、入れ直す。
+/// 手動で pull した後や、前回のビルドに失敗した場合も、実行中の本体と比べる。
+fn is_current(source: &Path) -> bool {
+	let Some(built) = option_env!("RUVO_BUILD_COMMIT") else {
+		return false;
+	};
+
+	if built.is_empty()
+		|| source_version(source).as_deref() != Some(env!("CARGO_PKG_VERSION"))
+		|| git_output(source, &["rev-parse", "--verify", "HEAD"]).as_deref() != Some(built)
+	{
+		return false;
+	}
+
+	// Windows は作業ツリーに取り込まないので、追跡先も別に確認する。
+	!cfg!(windows)
+		|| (git_output(source, &["fetch", "--quiet"]).is_some()
+			&& git_output(source, &["rev-parse", "--verify", "@{upstream}"]).as_deref()
+				== Some(built))
+}
+
+/// クローンしたソースを確認し、実行中の本体と違うときだけ入れ直す。
 pub fn run() -> Result<()> {
 	ensure!(
 		option_env!("RUVO_DISTRIBUTION").is_none(),
@@ -84,6 +104,15 @@ pub fn run() -> Result<()> {
 		"The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli"
 	);
 
+	if !cfg!(windows) {
+		run_in(&source, "git", &["pull", "--ff-only", "--quiet"])?;
+	}
+
+	if is_current(&source) {
+		println!("ruvo {} is up to date", env!("RUVO_VERSION_TEXT"));
+		return Ok(());
+	}
+
 	// Windows は実行中のファイルを置き換えられないので、手順を示すだけにする。
 	if cfg!(windows) {
 		println!(
@@ -93,7 +122,6 @@ pub fn run() -> Result<()> {
 		return Ok(());
 	}
 
-	run_in(&source, "git", &["pull", "--ff-only"])?;
 	install(&source, &dev_version(&source), &[])?;
 
 	consolidate::run(true);
@@ -101,16 +129,21 @@ pub fn run() -> Result<()> {
 	Ok(())
 }
 
-/// クローンのコミット。分からなければ `None`。
-fn head(source: &Path) -> Option<String> {
+/// Git が成功したときだけ標準出力を受け取る。
+fn git_output(source: &Path, args: &[&str]) -> Option<String> {
 	let output = Command::new("git")
-		.args(["rev-parse", "--short", "HEAD"])
+		.args(args)
 		.current_dir(source)
 		.output()
 		.ok()
 		.filter(|output| output.status.success())?;
 
 	Some(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+/// 開発版の表示に使う短いコミット ID。分からなければ `None`。
+fn head(source: &Path) -> Option<String> {
+	git_output(source, &["rev-parse", "--short", "HEAD"])
 }
 
 /// クローンの SDK の版。

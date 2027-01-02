@@ -307,23 +307,24 @@ async function upgrade() {
 		return 1;
 	}
 
-	if (newer(latest, current)) {
-		const tool = installer();
-
-		if (!tool) {
-			console.error(
-				japanese()
-					? "グローバルに入れた ruvo ではありません。プロジェクトの依存にある @ruvodev/cli を更新してください。"
-					: "This ruvo is not installed globally. Update @ruvodev/cli in your project.",
-			);
-			return 1;
-		}
-
-		if (!install(tool, latest)) {
-			return 1;
-		}
-	} else {
+	if (!newer(latest, current)) {
 		console.error(japanese() ? `ruvo ${current} は最新です` : `ruvo ${current} is up to date`);
+		return 0;
+	}
+
+	const tool = installer();
+
+	if (!tool) {
+		console.error(
+			japanese()
+				? "グローバルに入れた ruvo ではありません。プロジェクトの依存にある @ruvodev/cli を更新してください。"
+				: "This ruvo is not installed globally. Update @ruvodev/cli in your project.",
+		);
+		return 1;
+	}
+
+	if (!install(tool, latest)) {
+		return 1;
 	}
 
 	consolidate();
