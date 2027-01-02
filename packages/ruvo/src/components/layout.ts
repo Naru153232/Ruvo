@@ -187,7 +187,12 @@ function withSticky(children: Child, indices: readonly number[]): Child[] {
 }
 
 /** 縦にスクロールする入れ物。中の部品が、指で引いている間に自動でスクロールするのに使う。 */
-export type Scroller = { element: ElementHandle | null; top: number };
+export type Scroller = {
+	element: ElementHandle | null;
+	top: number;
+	/** 中の欄から開いた面だけに、欄が画面上で動いた距離を伝える。 */
+	listeners?: Set<(dy: number) => void>;
+};
 
 /** 一番近い縦の `ScrollView`。 */
 export const ScrollerContext = createContext<{ current: Scroller } | null>(null);
@@ -203,8 +208,16 @@ export function trackScroll(scroller: Scroller, event: ScrollEvent): void {
 	const seen = event as ScrollEvent & { ruvoScroller?: boolean };
 
 	if (!seen.ruvoScroller) {
+		const before = scroller.top;
+
 		seen.ruvoScroller = true;
 		scroller.top = event.top;
+
+		if (scroller.listeners && before !== event.top) {
+			for (const update of scroller.listeners) {
+				update(before - event.top);
+			}
+		}
 	}
 }
 

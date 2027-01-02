@@ -130,7 +130,7 @@ export type { GaugeProps } from "ruvo/gauge";
 export { Rating } from "ruvo/rating";
 export type { RatingProps } from "ruvo/rating";
 export { ComboBox } from "ruvo/combo-box";
-export type { ComboBoxProps } from "ruvo/combo-box";
+export type { ComboBoxOptionState, ComboBoxProps } from "ruvo/combo-box";
 export { SystemButton } from "ruvo/system-button";
 export type { SystemButtonProps } from "ruvo/system-button";
 export { PasteButton } from "ruvo/paste-button";
