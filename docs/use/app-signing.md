@@ -41,7 +41,7 @@ export default defineConfig({
 | 欄 | 書ける項目 |
 |---|---|
 | どの欄も | `appId`、`name`、`version`、`buildNumber`、`icon` |
-| `ios` | `splash`、`orientation`、`signing`、`permissions`、`infoPlist` |
+| `ios` | `splash`、`orientation`、`signing`、`permissions`、`infoPlist`、`widgetBundleId`、`resources`、`sharedUserDefaults`、`appAttest`、[`release`](release.md#開発と配布で設定を分ける) |
 | `android` | `splash`、`orientation`、`signing`、`usesPermissions`、`metaData` |
 | `macos` | `signing`、`permissions`、`infoPlist` |
 | `windows` | `signing` |

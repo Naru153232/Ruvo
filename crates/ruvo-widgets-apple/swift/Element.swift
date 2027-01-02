@@ -60,15 +60,15 @@ extension Element {
 
 	/// 本体と同じ決まりで、このアプリの保存先を求める。
 	private static func folder() -> URL? {
-		let suffix = ".widgets"
-
-		guard let id = Bundle.main.bundleIdentifier, id.hasSuffix(suffix), let home = home() else {
+		guard let id = Bundle.main.object(forInfoDictionaryKey: "RuvoHostBundleIdentifier") as? String,
+			!id.isEmpty, let home = home()
+		else {
 			return nil
 		}
 
 		return URL(fileURLWithPath: home, isDirectory: true)
 			.appendingPathComponent("Library/Application Support/dev.ruvo.widgets", isDirectory: true)
-			.appendingPathComponent(String(id.dropLast(suffix.count)), isDirectory: true)
+			.appendingPathComponent(id, isDirectory: true)
 	}
 
 	/// サンドボックスの中のホームではなく、アプリの本体と共有する起点を返す。

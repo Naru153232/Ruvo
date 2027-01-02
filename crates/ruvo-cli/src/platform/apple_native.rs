@@ -174,7 +174,10 @@ pub(super) fn add(
 	}
 
 	for (key, value) in data.info_plist {
-		set(plist, key, value)?;
+		// URL は register_links が Router の指定と合わせて登録済み。
+		if key != "CFBundleURLTypes" {
+			set(plist, key, value)?;
+		}
 	}
 
 	Ok(())
@@ -232,6 +235,9 @@ pub(super) fn develop(
 			// 共用のアプリと同じ識別子の拡張機能にする。
 			let extension = super::apple_widgets::Extension {
 				identifier: "dev.ruvo.shell",
+				bundle_id: "dev.ruvo.shell.widgets",
+				minimum: IOS_VERSION,
+				family: None,
 				name: &code.name,
 				version: "1.0",
 				widgets: &code.widgets,
@@ -256,6 +262,14 @@ fn set(plist: &Path, key: &str, value: &Value) -> Result<()> {
 	match value {
 		Value::String(text) => command.args(["-string", text]),
 		Value::Bool(flag) => command.args(["-bool", if *flag { "YES" } else { "NO" }]),
+		Value::Number(number) => command.args([
+			if number.is_f64() {
+				"-float"
+			} else {
+				"-integer"
+			},
+			&number.to_string(),
+		]),
 		other => command.args(["-json", &other.to_string()]),
 	};
 
@@ -333,12 +347,24 @@ fn install(
 		_ => Default::default(),
 	};
 
-	compile(&files, macos, device.is_some(), names, &library, &link)?;
+	let minimum = device
+		.and_then(|app| app.info_plist.get("MinimumOSVersion"))
+		.and_then(Value::as_str)
+		.unwrap_or(IOS_VERSION);
+	compile(
+		&files,
+		macos,
+		device.is_some(),
+		names,
+		&library,
+		&link,
+		minimum,
+	)?;
 
 	if let Some(data) = device {
 		fs::write(
 			framework.join("Info.plist"),
-			framework_info(data, "RuvoNative"),
+			framework_info(data, "RuvoNative", minimum),
 		)?;
 	}
 
@@ -375,7 +401,7 @@ fn registry_source(constructors: &[String], views: &[String]) -> String {
 }
 
 /// 実機向けの framework の説明。
-pub(super) fn framework_info(data: &CompiledApp, name: &str) -> String {
+pub(super) fn framework_info(data: &CompiledApp, name: &str, minimum: &str) -> String {
 	let identifier = format!("{}.{}", data.identifier, name.to_ascii_lowercase());
 	let body: String = [
 		("CFBundleIdentifier", identifier.as_str()),
@@ -385,7 +411,7 @@ pub(super) fn framework_info(data: &CompiledApp, name: &str) -> String {
 		("CFBundleInfoDictionaryVersion", "6.0"),
 		("CFBundleShortVersionString", data.version),
 		("CFBundleVersion", "1"),
-		("MinimumOSVersion", IOS_VERSION),
+		("MinimumOSVersion", minimum),
 	]
 	.iter()
 	.map(|(key, value)| format!("\t<key>{key}</key><string>{}</string>\n", escape(value)))
@@ -407,6 +433,7 @@ fn compile(
 	names: &[&str],
 	library: &Path,
 	link: &native::ios_link::Link,
+	minimum: &str,
 ) -> Result<()> {
 	let arch = if cfg!(target_arch = "aarch64") {
 		"arm64"
@@ -416,7 +443,7 @@ fn compile(
 	let (sdk, target) = if macos {
 		("macosx", format!("{arch}-apple-macos{MACOS_VERSION}"))
 	} else if device {
-		("iphoneos", format!("arm64-apple-ios{IOS_VERSION}"))
+		("iphoneos", format!("arm64-apple-ios{minimum}"))
 	} else {
 		(
 			"iphonesimulator",

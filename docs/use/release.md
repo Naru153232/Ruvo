@@ -18,7 +18,40 @@ ruvo build android --release --submit   # Google Play の internal トラック�
 
 ## iOS
 
-`signing.ios.identity` と `provisioningProfile` を書かなければ、Xcode の自動署名になります。証明書、`<appId>` と `<appId>.widgets` の App ID、App Group (`group.<appId>`)、プロビジョニングプロファイルは Xcode が作ります。ウィジェットとライブアクティビティも追加の指定は要りません。
+`signing.ios.identity` と `provisioningProfile` を書かなければ、Xcode の自動署名になります。証明書、本体と拡張機能の App ID、App Group (`group.<appId>`)、プロビジョニングプロファイルは Xcode が作ります。ウィジェットとライブアクティビティも追加の指定は要りません。
+
+### 開発と配布で設定を分ける
+
+`ruvo build ios --release` は署名を決める前に `ios.release` を `ios` に重ねます。`ruvo dev`、通常の `ruvo build ios`、開発用の `--install` には適用しません。両方の設定の書き方を検査します。配布専用のリソースは配布時にだけ読み込みます。
+
+```ts
+export default defineConfig({
+	icon: "icon.png",
+	ios: {
+		appId: "com.example.app.dev",
+		release: {
+			appId: "com.example.app",
+			widgetBundleId: "com.example.app.widget",
+			buildNumber: 42,
+			resources: ["assets/Settings.plist", "assets/ExampleResources.bundle"],
+			infoPlist: {
+				UIDeviceFamily: [1],
+				MinimumOSVersion: "16.4",
+				CFBundleURLTypes: [{ CFBundleURLSchemes: ["exampleapp"] }],
+			},
+		},
+	},
+});
+```
+
+- `ios.release` にも `ios` と同じ項目を書けます。`infoPlist`、`signing`、`permissions` は直下のキーごとに、それ以外は配列を含め指定した項目ごとに置き換えます。署名の環境変数は設定ファイルより優先します。
+- `widgetBundleId` は本体の ID とピリオドで始まる完全な ID です。既定は `<appId>.widgets` です。既存の拡張機能を引き継ぐ場合は、自動署名を実行する前に配布済みの ID と一致させてください。共有先は拡張機能の末尾に依存しません。
+- `resources` はプロジェクトからの相対パスです。データファイルと `.bundle` ディレクトリを署名前に本体直下に同じ名前で置きます。バンドル内の `PrivacyInfo.xcprivacy` も含めます。リンクや既存ファイルへの上書きはできません。公開してよいファイルだけを指定してください。
+- `infoPlist` は文字列、数値、真偽値、配列、辞書を組み合わせられます。`CFBundleURLTypes` は `links` の未登録スキームと合わせます。ほかの `CFBundle` 項目は Ruvo が設定します。`UIDeviceFamily` は iPhone が 1、iPad が 2、既定は両方です。`MinimumOSVersion` は 15.0 以上の主版と副版で指定します。拡張機能には最低 16.0、ライブアクティビティには最低 16.2 を使います。
+- 本体が App Group の UserDefaults を使う場合は `sharedUserDefaults: true` で本体の利用理由に [1C8F.1](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype) を追加します。権限は別途必要です。標準のウィジェットはファイルを共有します。
+- 本体の配布署名に [App Attest](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.devicecheck.appattest-environment) を含めるには `appAttest: true` を指定します。自動署名では `production` を要求し、手動署名ではプロファイルの値を確認します。
+
+### 配布の準備
 
 必要なものは次のとおりです。`icon` (1024 画素の透過のない PNG) は必須です。
 
@@ -46,7 +79,7 @@ export default defineConfig({
 
 App Group の登録に失敗した場合は、Apple の開発者サイトで `group.<appId>` を作り、両方の App ID に割り当ててから、もう一度実行してください。
 
-自分の証明書とプロファイルで署名する場合は、次を指定します。権限はプロファイルの内容を使います。拡張機能には `<appId>.widgets` 用のプロファイルと App Group が必要です。
+自分の証明書とプロファイルで署名する場合は、次を指定します。権限はプロファイルの内容を使います。拡張機能にはその ID 用のプロファイル、ウィジェットには本体と共通の App Group が必要です。
 
 | 環境変数 | ruvo.config.ts | 内容 |
 |---|---|---|

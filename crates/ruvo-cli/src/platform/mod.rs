@@ -17,6 +17,7 @@ mod http;
 mod ios;
 mod ios_provision;
 mod ios_release;
+pub(crate) mod ios_resources;
 mod permissions;
 mod web;
 

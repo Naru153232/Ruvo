@@ -36,6 +36,9 @@ struct Target {
 /// 拡張機能を入れる相手の名前と、一覧に出すウィジェット。
 pub(super) struct Extension<'a> {
 	pub identifier: &'a str,
+	pub bundle_id: &'a str,
+	pub minimum: &'a str,
+	pub family: Option<&'a serde_json::Value>,
 	pub name: &'a str,
 	pub version: &'a str,
 	pub widgets: &'a [Widget],
@@ -55,6 +58,13 @@ pub(super) fn add(
 
 	let extension = Extension {
 		identifier: data.identifier,
+		bundle_id: &data.widget_identifier,
+		minimum: data
+			.info_plist
+			.get("MinimumOSVersion")
+			.and_then(|v| v.as_str())
+			.unwrap_or(IOS_VERSION),
+		family: data.info_plist.get("UIDeviceFamily"),
 		name: data.name,
 		version: data.version,
 		widgets: data.widgets,
@@ -86,7 +96,8 @@ pub(super) fn install(
 	} else {
 		app.to_path_buf()
 	};
-	let target = target(macos, live, device.is_some());
+	let minimum = ios_version(live, data.minimum);
+	let target = target(macos, minimum, device.is_some());
 	// App Store は Frameworks の直下の dylib を受け付けないので、実機向けは framework にする。
 	let framework = contents.join("Frameworks/RuvoWidgets.framework");
 	let library = if device.is_some() {
@@ -101,7 +112,7 @@ pub(super) fn install(
 	if let Some(app) = device {
 		fs::write(
 			framework.join("Info.plist"),
-			super::apple_native::framework_info(app, "RuvoWidgets"),
+			super::apple_native::framework_info(app, "RuvoWidgets", minimum),
 		)?;
 		sign(&framework, None)?;
 	} else {
@@ -136,7 +147,7 @@ pub(super) fn install(
 }
 
 /// 確認用はこの Mac の CPU に合わせ、配布用の iOS は実機向けにする。
-fn target(macos: bool, live: bool, device: bool) -> Target {
+fn target(macos: bool, minimum: &str, device: bool) -> Target {
 	let arch = if cfg!(target_arch = "aarch64") {
 		"arm64"
 	} else {
@@ -151,22 +162,27 @@ fn target(macos: bool, live: bool, device: bool) -> Target {
 	} else if device {
 		Target {
 			sdk: "iphoneos",
-			triple: format!("arm64-apple-ios{}", ios_version(live)),
+			triple: format!("arm64-apple-ios{minimum}"),
 		}
 	} else {
 		Target {
 			sdk: "iphonesimulator",
-			triple: format!("{arch}-apple-ios{}-simulator", ios_version(live)),
+			triple: format!("{arch}-apple-ios{minimum}-simulator"),
 		}
 	}
 }
 
 /// 拡張機能の最低の iOS。ライブアクティビティを入れるときは上げる。
-fn ios_version(live: bool) -> &'static str {
-	if live {
+fn ios_version(live: bool, host: &str) -> &str {
+	let minimum = if live {
 		LIVE_ACTIVITY_VERSION
 	} else {
 		IOS_VERSION
+	};
+	if crate::config::ios_version(host) > crate::config::ios_version(minimum) {
+		host
+	} else {
+		minimum
 	}
 }
 
@@ -354,11 +370,11 @@ fn plist_document(body: &str) -> String {
 	)
 }
 
-/// 拡張機能の Info.plist。識別子は、本体の識別子に `.widgets` を付ける。
+/// 拡張機能と共有データの所有元をそれぞれ明示する。
 fn info(data: &Extension, macos: bool, live: bool) -> String {
-	let identifier = format!("{}.widgets", data.identifier);
 	let values = [
-		("CFBundleIdentifier", identifier.as_str()),
+		("CFBundleIdentifier", data.bundle_id),
+		("RuvoHostBundleIdentifier", data.identifier),
 		("CFBundleExecutable", EXTENSION),
 		("CFBundleName", data.name),
 		("CFBundleDisplayName", data.name),
@@ -378,12 +394,23 @@ fn info(data: &Extension, macos: bool, live: bool) -> String {
 			 \t<key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>\n"
 		));
 	} else {
+		let family = data
+			.family
+			.and_then(|v| v.as_array())
+			.map(|values| {
+				values
+					.iter()
+					.filter_map(|v| v.as_u64())
+					.map(|v| format!("<integer>{v}</integer>"))
+					.collect::<String>()
+			})
+			.unwrap_or_else(|| "<integer>1</integer><integer>2</integer>".to_owned());
 		body.push_str(&format!(
 			"\t<key>MinimumOSVersion</key><string>{}</string>\n\
 			 \t<key>CFBundleSupportedPlatforms</key>\
 			 <array><string>iPhoneSimulator</string></array>\n\
-			 \t<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>\n",
-			ios_version(live)
+			 \t<key>UIDeviceFamily</key><array>{family}</array>\n",
+			ios_version(live, data.minimum)
 		));
 	}
 

@@ -12,6 +12,27 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::branding::{Branding, Splash};
+use crate::package::CompiledApp;
+
+/// 素材カタログと起動画面の両方に、本体と同じ対象を渡す。
+fn ios_options<'a>(data: &'a CompiledApp) -> Vec<&'a str> {
+	let minimum = data
+		.info_plist
+		.get("MinimumOSVersion")
+		.and_then(Value::as_str)
+		.unwrap_or("15.0");
+	let family = data
+		.info_plist
+		.get("UIDeviceFamily")
+		.and_then(Value::as_array);
+	let mut options = vec!["--minimum-deployment-target", minimum];
+	for (number, name) in [(1, "iphone"), (2, "ipad")] {
+		if family.is_none_or(|ids| ids.iter().any(|id| id.as_u64() == Some(number))) {
+			options.extend(["--target-device", name]);
+		}
+	}
+	options
+}
 
 /// iOS のアイコンのファイル名と一辺の画素数。
 const IOS_ICONS: [(&str, u32); 4] = [
@@ -23,16 +44,17 @@ const IOS_ICONS: [(&str, u32); 4] = [
 
 /// 署名の前に素材を置き、Info.plist から参照させる。指定がなければ何も変えない。
 pub(super) fn add(
-	branding: &Branding,
+	data: &CompiledApp,
 	app: &Path,
 	resources: &Path,
 	plist: &Path,
 	macos: bool,
 	device: bool,
 ) -> Result<()> {
+	let branding = &data.branding;
 	// App Store へ送る版は、アイコンも起動画面も一つの素材カタログにまとめる。
 	if device {
-		return ios_catalog(branding, app, plist);
+		return ios_catalog(branding, app, plist, &ios_options(data));
 	}
 
 	if let Some(icon) = &branding.icon {
@@ -47,7 +69,7 @@ pub(super) fn add(
 	if let Some(splash) = &branding.splash
 		&& !macos
 	{
-		ios_splash(splash, app, plist)?;
+		ios_splash(splash, app, plist, &ios_options(data))?;
 	}
 
 	Ok(())
@@ -123,17 +145,17 @@ fn ios_icon(icon: &Path, alternates: &[(String, PathBuf)], app: &Path, plist: &P
 }
 
 /// シミュレーター向けの起動画面を作る。
-fn ios_splash(splash: &Splash, app: &Path, plist: &Path) -> Result<()> {
+fn ios_splash(splash: &Splash, app: &Path, plist: &Path, options: &[&str]) -> Result<()> {
 	let work = tempfile::tempdir()?;
 	let catalog = new_catalog(work.path())?;
 	let screen = splash_assets(splash, &catalog)?;
 
-	run(&mut actool(&catalog, app, "iphonesimulator"))?;
+	run(&mut actool(&catalog, app, "iphonesimulator", options))?;
 	ensure!(
 		app.join("Assets.car").is_file(),
 		"Cannot create the launch screen assets"
 	);
-	screen.install(app, plist, work.path(), "iphonesimulator")
+	screen.install(app, plist, work.path(), "iphonesimulator", options)
 }
 
 /// 大文字小文字を区別しないディスクでも、別名 appicon が既定の画像を上書きしないようにする。
@@ -150,7 +172,7 @@ fn primary_icon_name(alternates: &[(String, PathBuf)]) -> &'static str {
 }
 
 /// 実機向けのアイコンと起動画面を作る。App Store が求める大きさは actool が 1 枚から作る。
-fn ios_catalog(branding: &Branding, app: &Path, plist: &Path) -> Result<()> {
+fn ios_catalog(branding: &Branding, app: &Path, plist: &Path, options: &[&str]) -> Result<()> {
 	let icon = branding.icon.as_ref().context("icon is missing")?;
 	let work = tempfile::tempdir()?;
 	let catalog = new_catalog(work.path())?;
@@ -169,7 +191,7 @@ fn ios_catalog(branding: &Branding, app: &Path, plist: &Path) -> Result<()> {
 		.transpose()?;
 	let partial = work.path().join("partial.plist");
 
-	let mut command = actool(&catalog, app, "iphoneos");
+	let mut command = actool(&catalog, app, "iphoneos", options);
 
 	for (name, _) in &branding.alternates {
 		command.args(["--alternate-app-icon", name]);
@@ -191,7 +213,7 @@ fn ios_catalog(branding: &Branding, app: &Path, plist: &Path) -> Result<()> {
 		.arg(plist))?;
 
 	if let Some(screen) = screen {
-		screen.install(app, plist, work.path(), "iphoneos")?;
+		screen.install(app, plist, work.path(), "iphoneos", options)?;
 	}
 
 	Ok(())
@@ -262,7 +284,14 @@ enum LaunchScreen {
 
 impl LaunchScreen {
 	/// 素材カタログの変換が終わったら、対応する起動画面を署名前に組み込む。
-	fn install(self, app: &Path, plist: &Path, work: &Path, sdk: &str) -> Result<()> {
+	fn install(
+		self,
+		app: &Path,
+		plist: &Path,
+		work: &Path,
+		sdk: &str,
+		options: &[&str],
+	) -> Result<()> {
 		let (name, source) = match self {
 			Self::Color(color) => {
 				return set(plist, "UILaunchScreen", &json!({ "UIColorName": color }));
@@ -274,8 +303,8 @@ impl LaunchScreen {
 		fs::write(&input, source)?;
 		run(Command::new("xcrun")
 			.args(["--sdk", sdk, "ibtool", "--errors", "--warnings"])
-			.args(["--target-device", "iphone", "--target-device", "ipad"])
-			.args(["--minimum-deployment-target", "15.0", "--compile"])
+			.args(options)
+			.arg("--compile")
 			.arg(&compiled)
 			.arg(input))?;
 		ensure!(
@@ -366,7 +395,7 @@ fn splash_assets(splash: &Splash, catalog: &Path) -> Result<LaunchScreen> {
 }
 
 /// 素材カタログを変換する `actool` を作る。
-fn actool(catalog: &Path, app: &Path, platform: &str) -> Command {
+fn actool(catalog: &Path, app: &Path, platform: &str, options: &[&str]) -> Command {
 	let mut command = Command::new("xcrun");
 
 	command
@@ -375,8 +404,7 @@ fn actool(catalog: &Path, app: &Path, platform: &str) -> Command {
 		.arg("--compile")
 		.arg(app)
 		.args(["--platform", platform])
-		.args(["--target-device", "iphone", "--target-device", "ipad"])
-		.args(["--minimum-deployment-target", "15.0"]);
+		.args(options);
 	command
 }
 
