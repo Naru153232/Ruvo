@@ -43,13 +43,14 @@ fn switch_in(view: &UIView) -> Option<Retained<UISwitch>> {
 	(view.subviews().iter()).find_map(|child| child.downcast_ref::<UISwitch>().map(Message::retain))
 }
 
-/// 触れたビューを含む、部品の切り抜きのビューを返す。
-fn guard_of(touch: &UITouch) -> Option<Retained<UIView>> {
+/// 背後の操作もあり得る部品の切り抜きを返す。暦をめくる指には親の認識器を付けず、
+/// 部品を外した後まで大きな暦のビューを保持しない。
+fn guard_of(touch: &UITouch, start_x: f32) -> Option<Retained<UIView>> {
 	let mut view = touch.view();
 
 	while let Some(current) = view {
-		if current.downcast_ref::<TouchGuard>().is_some() {
-			return Some(current);
+		if let Some(guard) = current.downcast_ref::<TouchGuard>() {
+			return ruvo_engine::watch_control_drag(*guard.ivars(), start_x).then_some(current);
 		}
 
 		view = current.superview();
@@ -126,10 +127,11 @@ impl RootController {
 		}
 
 		let drag = &self.ivars().control_drag;
-		let guard = guard_of(touch);
+		let start = touch.locationInView(Some(self.text_view()));
+		let guard = guard_of(touch, start.x as f32);
 		let found = guard.is_some();
 
-		drag.start.set(touch.locationInView(Some(self.text_view())));
+		drag.start.set(start);
 		drag.taken.set(false);
 		drag.held.replace(
 			(guard.as_deref())

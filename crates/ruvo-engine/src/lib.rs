@@ -59,7 +59,7 @@ mod window;
 
 pub use edit::{EditCommand, Motion, TextInputState};
 pub use engine::{Engine, read_resources};
-pub use input::ContextMenu;
+pub use input::{ContextMenu, watch_control_drag};
 pub use scroll::NativePage;
 pub use selection::SelectionEnd;
 pub use semantics::encode_semantics;

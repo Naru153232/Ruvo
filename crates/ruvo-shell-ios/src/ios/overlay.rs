@@ -492,7 +492,7 @@ fn create(owner: &RootController, overlay: &Overlay, layer: &OverlayLayer) -> Op
 		}
 		OverlayContent::Control(control) => {
 			let view = SystemControl::create(owner, control)?;
-			let clip = TouchGuard::new(mtm).into_super();
+			let clip = TouchGuard::new(mtm, control.kind).into_super();
 
 			clip.setClipsToBounds(true);
 			clip.setUserInteractionEnabled(false);
