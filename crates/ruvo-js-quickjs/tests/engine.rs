@@ -136,7 +136,16 @@ fn limits_follow_the_device() {
 	let mib = 1024 * 1024;
 
 	assert_eq!(Limits::packaged().with_memory_class(0).memory_bytes, base);
-	assert_eq!(Limits::packaged().with_memory_class(48).memory_bytes, 128 * mib);
-	assert_eq!(Limits::packaged().with_memory_class(256).memory_bytes, 256 * mib);
-	assert_eq!(Limits::packaged().with_physical_memory(None).memory_bytes, base);
+	assert_eq!(
+		Limits::packaged().with_memory_class(48).memory_bytes,
+		128 * mib
+	);
+	assert_eq!(
+		Limits::packaged().with_memory_class(256).memory_bytes,
+		256 * mib
+	);
+	assert_eq!(
+		Limits::packaged().with_physical_memory(None).memory_bytes,
+		base
+	);
 }

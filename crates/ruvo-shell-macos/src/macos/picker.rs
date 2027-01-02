@@ -95,7 +95,7 @@ impl HostView {
 			(false, _, _) => Err(DeviceError::Cancelled),
 			(true, None, _) => Err(DeviceError::Io),
 			(true, Some(path), None) => files::read(&path),
-			(true, Some(path), Some(data)) => export(&path, &data),
+			(true, Some(path), Some(data)) => export(&path, data),
 		};
 
 		self.service_result(token, result);

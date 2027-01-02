@@ -452,14 +452,20 @@ impl Restyler<'_> {
 			&new.motion.animations[..]
 		};
 
-		motion.set_animations(animations, self.now, reduced, &mut changes, |name, needed| {
-			let keyframes = self.keyframes(id, name)?;
+		motion.set_animations(
+			animations,
+			self.now,
+			reduced,
+			&mut changes,
+			|name, needed| {
+				let keyframes = self.keyframes(id, name)?;
 
-			Some(match needed {
-				true => self.frames(keyframes, &new, &parent, root_size, query),
-				false => Tracks::default(),
-			})
-		});
+				Some(match needed {
+					true => self.frames(keyframes, &new, &parent, root_size, query),
+					false => Tracks::default(),
+				})
+			},
+		);
 		let (shown, next) = motion.sample(&new, self.now, &mut changes);
 
 		self.tree.motion_events.queue(id, changes);

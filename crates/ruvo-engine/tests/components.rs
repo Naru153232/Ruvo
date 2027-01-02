@@ -197,7 +197,10 @@ fn still_spinner_ignores_the_base_animation() {
 	let ops = "['create',1,'view'],['prop',1,'class','ruvo-spinner ruvo-spinner-still'],['root',1]";
 
 	for (css, moves) in [
-		(".ruvo-spinner{animation:ruvo-spin 2s linear infinite}", false),
+		(
+			".ruvo-spinner{animation:ruvo-spin 2s linear infinite}",
+			false,
+		),
 		(
 			".ruvo-spinner-still{animation:ruvo-spin 2s linear infinite !important}",
 			true,

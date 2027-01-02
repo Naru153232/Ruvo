@@ -143,6 +143,9 @@ export function installMockHost(): MockHost {
 
 					detach(node);
 					host.root = node;
+				} else if (op === "command") {
+					// 描画ツリーを変えない要素向けの命令も、対象の存在を確認する。
+					get(a);
 				} else {
 					throw new Error(`unknown op ${op}`);
 				}

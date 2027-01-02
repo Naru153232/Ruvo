@@ -335,7 +335,8 @@ fn idle_frames_keep_callbacks_and_present_changes() {
 #[test]
 fn unchanged_commands_do_not_ask_for_a_repaint() {
 	let mut app = App::new();
-	let code = "const v = globalThis.__ruvo, list = [['data-note','a'],['style','background:blue']];
+	let code =
+		"const v = globalThis.__ruvo, list = [['data-note','a'],['style','background:blue']];
 		v.commit([['create',1,'view'],['prop',1,'style','background:red'],['root',1]]);
 		v.onEvent((id, type) => {
 			if (type === 'keydown') v.commit([['prop',1,...list.shift()]]);

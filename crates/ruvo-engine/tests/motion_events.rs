@@ -65,7 +65,11 @@ fn duplicate_names_finish_individually_without_repeating_after_restyle() {
 	app.advance(1000.0);
 	assert_eq!(
 		app.record.borrow().logs,
-		["2/animationend/fade/0.5/", "2/animationend/fade/1/", "1/motionend/7"]
+		[
+			"2/animationend/fade/0.5/",
+			"2/animationend/fade/1/",
+			"1/motionend/7"
+		]
 	);
 }
 
@@ -81,7 +85,10 @@ fn transitions_finish_per_property_including_delayed_ones() {
 
 	next(&mut app);
 	app.advance(500.0);
-	assert_eq!(app.record.borrow().logs, ["2/transitionend/transform-origin/0.5/"]);
+	assert_eq!(
+		app.record.borrow().logs,
+		["2/transitionend/transform-origin/0.5/"]
+	);
 	app.advance(149.0);
 	assert_eq!(app.record.borrow().logs.len(), 1);
 	app.advance(1.0);
@@ -142,7 +149,10 @@ fn a_subtree_waits_only_for_its_own_finite_motion() {
 	next(&mut app);
 	assert_eq!(app.record.borrow().logs, ["2/motionend/11"]);
 	next(&mut app);
-	assert_eq!(app.record.borrow().logs, ["2/motionend/11", "2/motionend/12"]);
+	assert_eq!(
+		app.record.borrow().logs,
+		["2/motionend/11", "2/motionend/12"]
+	);
 }
 
 /// 祖先を隠したり途中で指定を外したりした動きは、終了扱いにしない。
@@ -162,7 +172,11 @@ fn hiding_and_removing_an_animation_cancel_it() {
 	app.advance(2000.0);
 	assert_eq!(
 		app.record.borrow().logs,
-		["2/animationcancel/fade/0/", "1/motionend/1", "2/animationcancel/fade/0.5/"]
+		[
+			"2/animationcancel/fade/0/",
+			"1/motionend/1",
+			"2/animationcancel/fade/0.5/"
+		]
 	);
 }
 
@@ -197,7 +211,10 @@ fn background_completion_is_delivered_on_resume() {
 	app.engine.handle(Event::Lifecycle(Lifecycle::Active));
 	app.engine.frame();
 	app.advance(5000.0);
-	assert_eq!(app.record.borrow().logs, ["2/animationend/fade/1/", "1/motionend/9"]);
+	assert_eq!(
+		app.record.borrow().logs,
+		["2/animationend/fade/1/", "1/motionend/9"]
+	);
 }
 
 /// 動きの軽減では、全部の回数を終えたものとして一度だけ知らせ、退場の待ちも終える。
@@ -218,7 +235,10 @@ fn reduced_motion_finishes_at_once() {
 	app.engine.frame();
 	next(&mut app);
 	app.advance(1000.0);
-	assert_eq!(app.record.borrow().logs, ["2/animationend/fade/0.6/", "1/motionend/5"]);
+	assert_eq!(
+		app.record.borrow().logs,
+		["2/animationend/fade/0.6/", "1/motionend/5"]
+	);
 }
 
 /// `style` 属性の `transition` でも `var()` が使え、指定のない変数は代わりの値になる。

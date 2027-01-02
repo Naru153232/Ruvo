@@ -9,7 +9,7 @@ use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_ui_kit::{
 	NSObjectUIAccessibility, UIAccessibilityIsReduceMotionEnabled, UIColor, UIControl,
 	UIControlEvents, UIModalPresentationStyle, UIModalTransitionStyle, UIView,
-	UIViewAnimationOptions, UIViewAutoresizing, UIViewController,
+	UIViewAnimationOptions, UIViewAutoresizing,
 };
 use ruvo_platform::Rect;
 use ruvo_shell_ios::presentation::Kind;

@@ -60,7 +60,7 @@ test("退場は終了の通知まで残し、開き直した後の古い通知�
 	host.emit(host.root!.id, "motionend", { token: first });
 	assert.notEqual(host.root, null);
 	host.emit(host.root!.id, "motionend", { token: second });
-	assert.equal(host.root, null);
+	assert.deepEqual(host.root?.children, []);
 	assert.equal(dismissed, 1);
 	assert.equal(waiting.size, 0);
 	render(null);

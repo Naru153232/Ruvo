@@ -70,7 +70,7 @@ test("閉じた後も 100 行を超える一覧は、見えている行だけを
 	assert.ok(leaving.length > 0 && leaving.length < 60);
 	assert.equal(leaving[0]!.props["aria-label"], "a0");
 	assert.equal(leaving[0]!.props["aria-hidden"], true);
-	assert.equal(leaving[0]!.props.tabIndex, -1);
+	assert.equal(leaving[0]!.props.focusable, false);
 	assert.equal(leaving[0]!.props.pointerEvents, "none");
 	assert.equal(leaving[0]!.props.onPress, undefined);
 	assert.equal(leaving[0]!.props.onKeyDown, undefined);

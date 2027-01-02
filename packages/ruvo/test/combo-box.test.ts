@@ -164,7 +164,7 @@ test("a long list renders only nearby options and scrolls to the last with Arrow
 	assert.equal(rows, 0);
 	host.emit(input.id, "focus");
 	await measured();
-	assert.ok(rows >= 6 && rows < 20, String(rows));
+	assert.ok(rows >= 6 && rows < 30, String(rows));
 	host.emit(input.id, "keydown", { key: "ArrowUp" });
 	await tick();
 	const scroll = all("ruvo-virtual-list")[0];

@@ -18,11 +18,20 @@ function labels(): (string | undefined)[] {
 	return triggers().map((trigger) => trigger.children[0].text);
 }
 
-test("TimePicker shows and lists a minute between the steps", () => {
+/** 起点の測定依頼に、ホストと同じ形で答える。 */
+async function measured(): Promise<void> {
+	const request = host.batches.flat().reverse().find((op) => op[0] === "command" && op[2] === "measure");
+	assert.ok(request);
+	host.emit(request[1], "measured", { token: request[3], x: 20, y: 30, pageX: 20, pageY: 30, width: 100, height: 40 });
+	await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+test("TimePicker shows and lists a minute between the steps", async () => {
 	render(jsx(TimePicker, { value: "10:07", minuteStep: 15 }));
 	assert.deepEqual(labels(), ["10", "07"]);
 
 	host.emit(triggers()[1].id, "click", { x: 0, y: 0 });
+	await measured();
 
 	const list = host.root!.children[1].children[1].children[0];
 
@@ -39,9 +48,10 @@ test("a value that is not a number keeps the placeholder", () => {
 	assert.deepEqual(labels(), ["10", "mm"]);
 });
 
-test("only the chosen option of the list is checked", () => {
+test("only the chosen option of the list is checked", async () => {
 	render(jsx(TimePicker, { value: "10:15", minuteStep: 15 }));
 	host.emit(triggers()[1].id, "click", { x: 0, y: 0 });
+	await measured();
 
 	const list = host.root!.children[1].children[1].children[0];
 

@@ -6,7 +6,7 @@
 use block2::{DynBlock, RcBlock};
 use dispatch2::{DispatchQueue, MainThreadBound};
 use objc2::rc::Weak;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message};
+use objc2::{MainThreadMarker, MainThreadOnly, Message};
 use objc2_ui_kit::UIViewController;
 
 use super::controller::RootController;

@@ -198,7 +198,10 @@ fn timeline(
 }
 
 /// 画面とは別の木に要素を作り、明るい配色と暗い配色の両方でスタイルを決める。
-fn encode(styles: &StyleSet, input: &Input) -> Result<(Value, BTreeSet<&'static str>), DeviceError> {
+fn encode(
+	styles: &StyleSet,
+	input: &Input,
+) -> Result<(Value, BTreeSet<&'static str>), DeviceError> {
 	let mut tree = Tree::default();
 
 	for op in &input.ops {

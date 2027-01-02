@@ -88,7 +88,13 @@ fn request_numbers_continue_after_recovery() {
 	let check = r#"console.log([__ruvo.deviceId, __ruvo.dialogId, __ruvo.mediaId].join());"#;
 
 	app.update(vec![module("src/App.tsx", check)], "");
-	assert!(app.record.borrow().logs.iter().any(|log| log.contains("7,0,4")));
+	assert!(
+		app.record
+			.borrow()
+			.logs
+			.iter()
+			.any(|log| log.contains("7,0,4"))
+	);
 }
 
 /// 配布版は一度だけ自動で起動し直し、すぐにまた止まったら繰り返さない。

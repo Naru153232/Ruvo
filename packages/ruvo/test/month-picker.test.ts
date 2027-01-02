@@ -31,6 +31,6 @@ test("OS の年月の画面には YYYY-MM の値と範囲を渡す", () => {
 
 	assert.equal(requests.at(-1)?.kind, "month");
 	assert.deepEqual(requests.at(-1)?.moment, {
-		value: "2027-01", min: "2026-04", max: "2028-03",
+		value: "2027-01", min: "2026-04", max: "2028-03", step: undefined,
 	});
 });

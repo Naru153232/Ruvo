@@ -23,7 +23,7 @@ test("Tabs disables an item and styles the selected one", () => {
 	assert.equal(second.props.disabled, true);
 });
 
-test("DatePicker keeps the date inside the range", () => {
+test("DatePicker keeps the date inside the range", async () => {
 	const seen: string[] = [];
 
 	render(jsx(DatePicker, {
@@ -36,6 +36,10 @@ test("DatePicker keeps the date inside the range", () => {
 	const trigger = () => host.root!.children[2].children[0];
 
 	host.emit(trigger().id, "click", { x: 0, y: 0 });
+	const request = host.batches.flat().reverse().find((op) => op[0] === "command" && op[2] === "measure");
+	assert.ok(request);
+	host.emit(request[1], "measured", { token: request[3], x: 20, y: 30, pageX: 20, pageY: 30, width: 100, height: 40 });
+	await new Promise((resolve) => setTimeout(resolve, 0));
 
 	const list = host.root!.children[2].children[1].children[0];
 
