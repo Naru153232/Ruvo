@@ -170,3 +170,46 @@ fn press_and_expect_labels() {
 		assert!(!run(&folder, &labeled, &args).status.success());
 	}
 }
+
+/// 写真の JPEG と PNG をデータ URL のまま読み、中央の画素の色まで確認する。
+#[test]
+fn inline_photos_are_drawn() {
+	use base64::{Engine as _, engine::general_purpose::STANDARD};
+	use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
+
+	let directory = directory("inline");
+	let photo = DynamicImage::ImageRgb8(RgbImage::from_pixel(2, 2, Rgb([0, 255, 0])));
+
+	for (kind, format) in [("jpeg", ImageFormat::Jpeg), ("png", ImageFormat::Png)] {
+		let mut file = std::io::Cursor::new(Vec::new());
+
+		photo.write_to(&mut file, format).unwrap();
+
+		let source = format!(
+			"data:image/{kind};base64,{}",
+			STANDARD.encode(file.into_inner())
+		);
+		let update = ServerMessage::Update(Update {
+			rev: 1,
+			entry: "src/App.js".into(),
+			modules: vec![Module {
+				id: "src/App.js".into(),
+				code: format!(
+					"globalThis.__ruvo.commit([['create',1,'image'],
+					['prop',1,'src','{source}'],['root',1]]);"
+				),
+				map: None,
+			}],
+			..Update::default()
+		});
+		let output = run(&directory, &update.to_json(), &[]);
+
+		assert!(output.status.success(), "{output:?}");
+		let [red, green, blue, _] = center(&directory).1;
+
+		assert!(
+			red < 5 && green > 250 && blue < 5,
+			"{kind}: {red}, {green}, {blue}"
+		);
+	}
+}

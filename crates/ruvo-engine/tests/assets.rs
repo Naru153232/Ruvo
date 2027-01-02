@@ -536,3 +536,47 @@ fn hidden_svg_defers_changed_paths_until_visible() {
 		assert!(app.errors().is_empty());
 	}
 }
+
+/// 種類が異なる画像、壊れた base64、許可していない形式はファイルとして開かず、内容も記録しない。
+#[test]
+fn private_data_urls_are_checked_before_loading() {
+	for source in [
+		"data:image/jpeg;base64,iVBORw0KGgo=",
+		"data:image/png;base64,/9j/",
+		"data:image/png;base64,broken!",
+		"DATA:text/plain;base64,cHJpdmF0ZQ==",
+		"data:image/svg+xml,private",
+	] {
+		let ops = IMAGE.replace("ruvo-asset:src/logo.png", source);
+		let app = App::with_ops(&ops, "");
+
+		assert!(app.record.borrow().images.is_empty());
+		assert_eq!(
+			app.record.borrow().logs,
+			["Cannot load the temporary image"]
+		);
+	}
+}
+
+/// 画像の展開に失敗しても URL や展開側の詳細は記録しない。
+#[test]
+fn data_urls_use_the_shared_decoder_and_hide_errors() {
+	let ops = IMAGE.replace(
+		"ruvo-asset:src/logo.png",
+		"data:image/png;base64,iVBORw0KGgo=",
+	);
+	let mut app = App::with_ops(&ops, "");
+
+	assert_eq!(
+		app.record.borrow().images,
+		[(1, b"\x89PNG\r\n\x1a\n".to_vec())]
+	);
+	app.engine.handle(Event::ImageLoaded {
+		id: 1,
+		result: Err("private bytes".to_owned()),
+	});
+	assert_eq!(
+		app.record.borrow().logs,
+		["Cannot load the temporary image"]
+	);
+}

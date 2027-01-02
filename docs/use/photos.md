@@ -47,6 +47,9 @@ export default function App() {
 
 ## 制限
 
+- `Image` の `src` に `data:image/jpeg;base64,...` または `data:image/png;base64,...` を渡せます。
+  base64 を戻したファイルは 1 件 4 MiB までです。種類と中身が一致しない場合は読み込まず、
+  失敗時のログにデータ URL は含めません。headless では展開後の画素数も 16,777,216 までです。
 - 選んだ画像の合計はおよそ 2.8 MB までです。超えると `too_large` になるので、`maxDimension` か `quality` を下げます。
 - iOS と macOS の `pick` は 1 枚ずつ調べます。1 枚でも画像を読み込めない、または JPEG に変換できない場合は、選択全体が `corrupt` で失敗します。途中まで変換した画像は返しません。
 - `save` で保存できる画像や動画は、1 件 8 MiB までです。超えると `too_large` になります。

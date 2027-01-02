@@ -4473,6 +4473,8 @@ dependencies = [
 name = "ruvo-shell-headless"
 version = "0.1.28"
 dependencies = [
+ "base64 0.22.1",
+ "image",
  "png",
  "ruvo-compiler",
  "ruvo-dev-client",
