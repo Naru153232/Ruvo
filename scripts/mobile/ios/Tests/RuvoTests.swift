@@ -34,6 +34,20 @@ final class RuvoTests: XCTestCase {
 		XCTAssertTrue(item.waitForExistence(timeout: 6))
 	}
 
+	/// タブの管理者がいる描画面をシートへ移し、閉じた後も同じ画面を操作できる。
+	func testSheetWithTabs() {
+		let app = openSample("overlays")
+		visible(app.buttons["タブを表示"])
+		app.buttons["タブを表示"].tap()
+		for _ in 0..<2 {
+			visible(app.buttons["詳細を開く"])
+			app.buttons["詳細を開く"].tap()
+			visible(app.buttons["中から閉じる"])
+			app.buttons["中から閉じる"].tap()
+			visible(app.staticTexts["内側で閉じた"])
+		}
+	}
+
 	/// 実際の指の代わりに、パネル内で操作してから背景を押す。固定した画面では内側でだけ閉じる。
 	func testOverlays() {
 		let app = openSample("overlays")

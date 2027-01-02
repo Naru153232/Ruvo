@@ -1,5 +1,5 @@
 // iOS の標準の画面に TSX を載せ、内側と外側、表示の切り替えを調べる。
-import { BottomSheet, Button, Dialog, Drawer, Modal, Sheet, Text, View, useState } from "ruvo";
+import { BottomSheet, BottomTab, Button, Dialog, Drawer, Modal, Sheet, Text, View, useState } from "ruvo";
 import type { JSXElement } from "ruvo";
 
 /** どの画面でも同じ子を操作する。閉じる間は親から渡す子を空にする。 */
@@ -7,6 +7,7 @@ export default function App(): JSXElement {
 	const [open, setOpen] = useState("");
 	const [count, setCount] = useState(0);
 	const [result, setResult] = useState("開始");
+	const [tabs, setTabs] = useState(false);
 	const [again, setAgain] = useState(false);
 
 	/** 最後に閉じた方法を、背景の画面に残す。 */
@@ -44,11 +45,29 @@ export default function App(): JSXElement {
 		return { visible: open === name, onClose: () => close("外側で閉じた") };
 	}
 
+	if (tabs) {
+		return (
+			<View style={{ flex: 1 }}>
+				<BottomTab.View options={{ appearance: "glass" }}>
+					<BottomTab.Item title="一覧">
+						<View style={{ padding: 80 }}>
+							<Button onPress={() => setOpen("自動")}>詳細を開く</Button>
+							<Text>{result}</Text>
+						</View>
+					</BottomTab.Item>
+					<BottomTab.Item title="設定"><Text>設定の内容</Text></BottomTab.Item>
+				</BottomTab.View>
+				<BottomSheet {...shown("自動")} detents={["auto", "full"]}>{body("自動")}</BottomSheet>
+			</View>
+		);
+	}
+
 	return (
 		<View style={{ padding: "72px 20px", gap: 6 }}>
 			{["全画面", "確認", "固定", "左", "右", "下", "高さ", "手動"].map((name) => (
 				<Button key={name} onPress={() => setOpen(name)}>{name + "を開く"}</Button>
 			))}
+			<Button onPress={() => setTabs(true)}>タブを表示</Button>
 			<Text>{result}</Text>
 			<Modal {...shown("全画面")}>{body("全画面")}</Modal>
 			<Dialog {...shown("確認")}>{body("確認")}</Dialog>

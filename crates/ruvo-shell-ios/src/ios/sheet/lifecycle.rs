@@ -3,11 +3,46 @@
 use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadOnly, Message, msg_send};
-use objc2_ui_kit::UIViewAutoresizing;
+use objc2_ui_kit::{UIView, UIViewAutoresizing, UIViewController};
 use ruvo_platform::{Control, NodeId, Overlay, OverlayContent, Rect};
 use ruvo_shell_ios::presentation::{Kind, heights, opening};
 
 use super::{Cover, Phase, RootController, ScreenIvars, Sheet, SheetScreen, configure};
+
+/// 描画面に載った子の管理者も一緒に移す。ビューだけを移すと UIKit が表示時に親の不一致で停止する。
+/// 部品の内部のビュー階層と制約、子の選択状態は保ち、描画面の外にいる子には触れない。
+fn move_canvas(
+	canvas: &UIView,
+	from: &UIViewController,
+	to: &UIViewController,
+	insert: impl FnOnce(),
+) {
+	let children: Vec<_> = from
+		.childViewControllers()
+		.iter()
+		.filter(|child| {
+			child
+				.viewIfLoaded()
+				.is_some_and(|view| view.isDescendantOfView(canvas))
+		})
+		.collect();
+
+	for child in &children {
+		child.willMoveToParentViewController(None);
+	}
+	// ウィンドウを離れる通知は元の親の下で受け、再び入るときには新しい親を設定済みにする。
+	if !children.is_empty() {
+		canvas.removeFromSuperview();
+	}
+	for child in &children {
+		child.removeFromParentViewController();
+		to.addChildViewController(child);
+	}
+	insert();
+	for child in &children {
+		child.didMoveToParentViewController(Some(to));
+	}
+}
 
 impl RootController {
 	/// 新しい一覧の印に合わせて、シートを開く、直す、閉じる。
@@ -159,7 +194,8 @@ impl RootController {
 		let canvas = self.text_view();
 
 		canvas.setAutoresizingMask(UIViewAutoresizing::None);
-		screen.parent_of_canvas().addSubview(canvas);
+		let parent = screen.parent_of_canvas();
+		move_canvas(canvas, self, screen, || parent.addSubview(canvas));
 		self.place_sheet();
 		canvas.refresh_accessibility();
 		screen.show_on(&self.top_screen());
@@ -226,8 +262,8 @@ impl RootController {
 
 	/// 描画面を元の場所へ戻す。写しは、SDK が面を片付けるまで手前に残す。
 	pub(super) fn restore_canvas(&self) {
-		let Some(snapshot) =
-			(self.ivars().sheet.borrow().as_ref()).map(|sheet| sheet.snapshot.clone())
+		let Some((snapshot, screen)) = (self.ivars().sheet.borrow().as_ref())
+			.map(|sheet| (sheet.snapshot.clone(), sheet.screen.clone()))
 		else {
 			return;
 		};
@@ -240,7 +276,9 @@ impl RootController {
 		canvas.setAutoresizingMask(
 			UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight,
 		);
-		container.insertSubview_belowSubview(canvas, &snapshot);
+		move_canvas(canvas, &screen, self, || {
+			container.insertSubview_belowSubview(canvas, &snapshot);
+		});
 		canvas.refresh_accessibility();
 		self.becomeFirstResponder();
 	}
