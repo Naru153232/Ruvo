@@ -90,6 +90,16 @@ export type VirtualListProps<T> =
 		refreshing?: boolean;
 	};
 
+/** TreeView が閉じた枝の行を残すときに、一覧と受け渡す値。 */
+export type ListRows = {
+	/** 画面外の行をまとめた余白。各行の実測値とは分け、閉じ終えたら破棄する。 */
+	gap?: { index: number; height: number };
+	/** 直前に描いた一覧での、行の先頭の位置。一覧が入れる。 */
+	offsetOf?: (index: number) => number;
+	/** スクロールで行が入れ替わり、参照が付け直された後に呼ぶ。 */
+	afterRender?: () => void;
+};
+
 /** 大きさが確定した行の位置と、それより前の見積もりとの差の累計。`extra` は1つ多い。 */
 type Measured = { indices: number[]; extra: number[] };
 
@@ -206,11 +216,13 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		...others
 	} = props;
 	// 並べ替え中の行と確定の通知は SDK 内で使い、表示要素には渡さない。
-	const { ruvoKeep: keep, ruvoReordered, ruvoScrollRange, ...passed } = others as typeof others & {
-		ruvoKeep?: number;
-		ruvoReordered?: boolean;
-		ruvoScrollRange?: ScrollRange;
-	};
+	const { ruvoKeep: keep, ruvoReordered, ruvoScrollRange, ruvoRows, ...passed } =
+		others as typeof others & {
+			ruvoKeep?: number;
+			ruvoReordered?: boolean;
+			ruvoScrollRange?: ScrollRange;
+			ruvoRows?: ListRows;
+		};
 	const rest = scrollAttributes(passed);
 	const items = givenItems ?? data ?? [];
 	const keyOf = givenKeyOf ?? keyExtractor;
@@ -266,8 +278,11 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	const keyAt = (index: number): Key =>
 		keyOf ? keyOf(items[index * columns] as T, index * columns) : index;
 
+	const gap = ruvoRows?.gap;
+	/** 余白は他の行の実測値を使わず、大きさを固定する。 */
+	const fixedAt = (index: number) => gap?.index === index ? gap.height : itemSize;
 	/** 確定した大きさ。まだなければ見積もり。 */
-	const sizeAt = (index: number): number => itemSize ?? sizes.get(keyAt(index)) ?? estimate;
+	const sizeAt = (index: number): number => fixedAt(index) ?? sizes.get(keyAt(index)) ?? estimate;
 
 	/** 行の key から位置を引く表。行を作るたびに全件を見ないよう、items が変わったときだけ作る。 */
 	const [cache] = useState(() => ({
@@ -330,7 +345,7 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 			return cache.measured;
 		}
 
-		const rows: Array<[number, number]> = [];
+		const rows: Array<[number, number]> = gap ? [[gap.index, gap.height]] : [];
 
 		for (const [key, size] of sizes) {
 			const index = positionOf(key);
@@ -398,49 +413,6 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		return rows + 1;
 	};
 
-	// 件数が減ると Engine はスクロールを戻すが通知しないので、ここでも範囲に収める。
-	const first = Math.min(scrolled, Math.max(count - covering(count - 1, -1), 0));
-	const extra = Math.max(Math.floor(overscan), 0);
-	const start = all ? 0 : Math.max(first - extra, 0);
-	// 先頭の行は大部分が画面の外にあり得るので、次の行から数える。
-	const end = all ? count : Math.min(first + 1 + covering(first + 1, 1) + extra, count);
-
-	// 行が減っても表示範囲の通知に古い位置を使わない。件数が戻っても同じ位置を保つ。
-	const hasHeader = ListHeaderComponent !== undefined || refreshing;
-	const headerLength = hasHeader ? headerSize : 0;
-	const total = offsetOf(count) + headerLength;
-	const [last] = useState(() => ({ count, total, extent }));
-	// フッターまで進める一覧は、縮小したときだけ行の範囲に戻す。
-	const limit = Math.max(total - extent, 0);
-	const shrunk = count < last.count || total < last.total || extent > last.extent;
-	const position = ListFooterComponent === undefined || shrunk ? Math.min(offset, limit) : offset;
-
-	useEffect(() => {
-		const fewer = count < last.count;
-
-		last.count = count;
-		last.total = total;
-		last.extent = extent;
-
-		if (fewer && first !== scrolled) {
-			setScrolled(first);
-		}
-
-		if (offset !== position) {
-			setPosition(position, true);
-		}
-	}, [count, total, extent, position, offset]);
-
-	// 余分に作る行は数えず、見える範囲の末尾で判定する。
-	const visibleEnd = Math.min(first + covering(first, 1), count);
-	const endLength = extent * Math.max(onEndReachedThreshold ?? 0, 0);
-	const nearEnd = count > 0 && (onEndReachedThreshold === undefined
-		? visibleEnd >= count - Math.max(endReachedThreshold, 0)
-		: total - position - extent <= endLength);
-
-	// 複数列では末尾の行数が変わらなくても、件数が増えることがある。
-	useEndReached(items.length, nearEnd, onEndReached);
-
 	/** スクロール位置にある行の番号。 */
 	const indexAt = (offset: number): number => {
 		if (itemSize !== undefined) {
@@ -464,6 +436,51 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 		return low;
 	};
 
+	// 階層の一覧は途中の行が増減するので、覚えた番号ではなくスクロール位置から求める。
+	const current = ruvoRows ? indexAt(live.at) : scrolled;
+	// 件数が減ると Engine はスクロールを戻すが通知しないので、ここでも範囲に収める。
+	const first = Math.min(current, Math.max(count - covering(count - 1, -1), 0));
+	const extra = Math.max(Math.floor(overscan), 0);
+	const start = all ? 0 : Math.max(first - extra, 0);
+	// 先頭の行は大部分が画面の外にあり得るので、次の行から数える。
+	const end = all ? count : Math.min(first + 1 + covering(first + 1, 1) + extra, count);
+
+	// 行が減っても表示範囲の通知に古い位置を使わない。件数が戻っても同じ位置を保つ。
+	const hasHeader = ListHeaderComponent !== undefined || refreshing;
+	const headerLength = hasHeader ? headerSize : 0;
+	const total = offsetOf(count) + headerLength;
+	const [last] = useState(() => ({ count, total, extent }));
+	// フッターまで進める一覧は、縮小したときだけ行の範囲に戻す。
+	const limit = Math.max(total - extent, 0);
+	const shrunk = count < last.count || total < last.total || extent > last.extent;
+	const position = ListFooterComponent === undefined || shrunk ? Math.min(offset, limit) : offset;
+
+	useEffect(() => {
+		const fewer = count < last.count;
+
+		last.count = count;
+		last.total = total;
+		last.extent = extent;
+
+		if ((fewer || ruvoRows) && first !== scrolled) {
+			setScrolled(first);
+		}
+
+		if (offset !== position) {
+			setPosition(position, true);
+		}
+	}, [count, total, extent, position, offset, first]);
+
+	// 余分に作る行は数えず、見える範囲の末尾で判定する。
+	const visibleEnd = Math.min(first + covering(first, 1), count);
+	const endLength = extent * Math.max(onEndReachedThreshold ?? 0, 0);
+	const nearEnd = count > 0 && (onEndReachedThreshold === undefined
+		? visibleEnd >= count - Math.max(endReachedThreshold, 0)
+		: total - position - extent <= endLength);
+
+	// 複数列では末尾の行数が変わらなくても、件数が増えることがある。
+	useEndReached(items.length, nearEnd, onEndReached);
+
 	/** 主な向きの大きさを style にする。 */
 	const along = (size: number) => (horizontal ? { width: size } : { height: size });
 
@@ -482,7 +499,8 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	const rowAt = (index: number): VNode => {
 		const key = keyAt(index);
 		// 固定の大きさでは中身を切り取り、そうでなければ Engine に大きさを知らせてもらう。
-		const sizing = itemSize === undefined
+		const fixedSize = fixedAt(index);
+		const sizing = fixedSize === undefined
 			? measuring((size) => {
 				if (sizes.get(key) !== size) {
 					sizes.set(key, size);
@@ -490,7 +508,7 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 					setMeasured((version) => version + 1);
 				}
 			})
-			: { style: { ...along(itemSize), overflow: "hidden" } };
+			: { style: { ...along(fixedSize), overflow: "hidden" } };
 
 		return jsx(
 			"view",
@@ -635,6 +653,11 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	// 参照を付け直さなくても、最後に表示できた行と向きで移動する。
 	useLayoutEffect(() => {
 		box.current = layout;
+
+		if (ruvoRows) {
+			ruvoRows.offsetOf = offsetOf;
+			ruvoRows.afterRender?.();
+		}
 
 		// 持ち上げた行のはみ出しを含まない長さを、表示範囲の実測値と組み合わせる。
 		if (ruvoScrollRange) {

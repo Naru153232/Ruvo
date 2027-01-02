@@ -5,8 +5,8 @@ import { Fragment, jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, VNode } from "ruvo/jsx-runtime";
 import { host } from "ruvo/operation";
 import { screenClassName, screenPreset } from "ruvo/routes";
-import type { ScreenAnimation } from "ruvo/routes";
-import { useRef, useState } from "ruvo/state";
+import type { ScreenAnimation, TabRouter } from "ruvo/routes";
+import { useLayoutEffect, useRef, useState } from "ruvo/state";
 import { useMotionEnd } from "ruvo/timer";
 
 /**
@@ -158,6 +158,17 @@ export function useTabSelection(
 	};
 
 	return { selected, select };
+}
+
+/** 上下のタブバーで開始パスを共有する。子の Router が起動時のリンクを読む前に登録する。 */
+export function useRouterTabs(target: TabRouter | undefined, paths: readonly string[]): void {
+	const [registered] = useState<string[]>(() => []);
+
+	registered.splice(0, registered.length, ...paths);
+
+	const forget = target?.declare(registered);
+
+	useLayoutEffect(() => forget, [target]);
 }
 
 /** 内容を出す動きの、クラスと `style`。`forward` は後ろの項目を選んだとき。 */

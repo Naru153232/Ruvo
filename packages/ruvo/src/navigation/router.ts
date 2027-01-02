@@ -1,15 +1,15 @@
 // ruvo/router の公開 API。アプリ内の画面履歴を通常の SDK ツリーへ変換する。
 import { message } from "ruvo/messages";
-import { onAppEvent } from "ruvo/app";
+import { getViewport, onAppEvent, useViewport } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
-import { getViewport } from "ruvo/app";
 import { Platform } from "ruvo/environment";
 import { localeDirection, systemLocale } from "ruvo/locale";
+import { host } from "ruvo/operation";
 import { PanResponder } from "ruvo/pan-responder";
 import type { Child, KeyEvent, TransitionEvent, VNode } from "ruvo/jsx-runtime";
 import { untracked } from "ruvo/reactive";
 import { state, useEffect, useLayoutEffect, useRef, useState } from "ruvo/state";
-import { useMotionEnd } from "ruvo/timer";
+import { EXIT_LIMIT, useMotionEnd } from "ruvo/timer";
 import type { MotionEndProps } from "ruvo/timer";
 import { runtime } from "ruvo/runtime";
 import type { State } from "ruvo/runtime";
@@ -21,7 +21,9 @@ import {
 import type { Action, Entry, Navigation, NavigationSnapshot } from "ruvo/navigation";
 import { forgetHistory, keepHistory } from "ruvo/restore";
 import type { Keeper } from "ruvo/restore";
-import { definitions, formatPath, linkPath, match, screenClassName, screenPreset } from "ruvo/routes";
+import {
+	definitions, formatPath, linkPath, match, screenClassName, screenPreset, tabRouters,
+} from "ruvo/routes";
 import type {
 	ArgumentsFor, CustomScreenAnimation, Definition, Match, Path, ScreenAnimation,
 } from "ruvo/routes";
@@ -61,12 +63,12 @@ type Session = {
 /** 表示中の Router。先に描かれた部品も、表示が確定した時点でパスを読み直せるようにする。 */
 const active = state<Session | undefined>(undefined);
 
-/** 下タブが持つ開始パス。表示中の下タブごとに一つ入る。 */
+/** タブバーが持つ開始パス。表示中のバーごとに一つ入る。 */
 const tabBars = new Set<readonly string[]>();
 
 /**
- * 下タブの開始パスを知らせる。リンクや `push` でそのパスへ移ると、画面を積まずにタブを切り替える。
- * 戻り値で解除する。`ruvo/bottom-tabs` が使う。
+ * タブの開始パスを知らせる。リンクや `push` でそのパスへ移ると、画面を積まずにタブを切り替える。
+ * 戻り値で解除する。
  */
 export function declareTabs(paths: readonly string[]): () => void {
 	tabBars.add(paths);
@@ -256,6 +258,23 @@ export const router = {
 	},
 };
 
+// 上下のタブバーが同じ操作を使う。画面の履歴は Router だけが持つ。
+tabRouters.set(Router, {
+	declare: declareTabs,
+	/** 表示中のタブを追跡する。 */
+	get selected() {
+		return router.tab;
+	},
+	/** 選び直したときだけ、そのタブの最初の画面に戻る。 */
+	select(next) {
+		if (next === router.tab) {
+			router.popToTop();
+		} else {
+			router.select(next as Path);
+		}
+	},
+});
+
 /** OS の戻るキーとモーダルを閉じる Escape は、操作できたときだけ消費する。 */
 function handleKey(event: KeyEvent): void {
 	if (event.repeat) {
@@ -416,8 +435,8 @@ function exitTime(item: Entry, route: Match, props: RouterProps): number {
 	return screenClassName(name) ? duration ?? CSS_LINGER : 0;
 }
 
-/** 移り変わり中の画面の役割。`under` は下に残る画面、`leaving` は手前で消える画面。 */
-type Role = "" | "top" | "under" | "leaving";
+/** `under` は下に残る画面、`leaving` は戻る画面、`tab` は切り替える前のタブの画面。 */
+type Role = "" | "top" | "under" | "leaving" | "tab";
 
 /** 指で戻している画面。`done` は戻る動き、`cancel` は元の位置へ戻る動き。 */
 type Drag = { key: number; dx: number; phase: "drag" | "done" | "cancel" };
@@ -500,9 +519,9 @@ function content(
 /** 非表示の画面は key と内部状態を保ち、描画・入力・読み上げから外す。 */
 function screen(
 	item: Entry, route: Match, visible: boolean, canGoBack: boolean, props: RouterProps,
-	child: VNode, motion: string, role: Role = "", drag: Drag | null = null, width = 0, sign = 1,
-	system?: string, mover?: Motion,
+	child: VNode, motion: string, role: Role,
 	wait?: MotionEndProps & { onTransitionEnd?: (event: TransitionEvent) => void },
+	drag: Drag | null = null, width = 0, sign = 1, system?: string, mover?: Motion,
 ): VNode {
 	const own = motionOf(route, props);
 	// 一緒に動く前の画面は、動かす側の画面の指定に合わせる。
@@ -513,11 +532,12 @@ function screen(
 	const custom = !own.spec && name !== "default" && name !== "none"
 		&& !screenPreset(name) && !screenClassName(name);
 	const made = specAnimation(used, motion, role === "leaving");
+	const tabExit = role === "tab";
 	const classes = [
 		"ruvo-screen",
 		item.modal ? "ruvo-modal" : "",
 		motion,
-		role ? "ruvo-transition" : "",
+		tabExit ? "ruvo-tab-pane ruvo-tab-leaving" : role ? "ruvo-transition" : "",
 		role === "under" ? "ruvo-under" : "",
 		role === "leaving" ? "ruvo-leaving" : "",
 	];
@@ -528,6 +548,7 @@ function screen(
 	return jsx("view", {
 		className: classes.filter(Boolean).join(" "),
 		"aria-hidden": visible ? undefined : true,
+		pointerEvents: tabExit ? "none" : undefined,
 		// 戻れる画面だけをホストに知らせる。操作中の遷移は画面のノード番号で区別する。
 		ruvoBack: visible && canGoBack ? back : undefined,
 		// ホストが OS のアニメーションで動かす。値が変わったときに一度だけ動く。
@@ -535,11 +556,12 @@ function screen(
 		// TS で作った動きの `@keyframes`。Engine がこの要素のアニメーションで使う。
 		ruvoKeyframes: made ? used.spec!.css : undefined,
 		style: {
-			display: shown ? "flex" : "none",
+			// タブの退場は通常の Tab と同じく、表示と動きの両方を CSS に任せる。
+			display: tabExit ? undefined : shown ? "flex" : "none",
 			width: "100%",
 			height: "100%",
 			animation: made ?? (visible && custom ? name : undefined),
-			animationDuration: !made && duration !== undefined && (motion || custom)
+			animationDuration: !tabExit && !made && duration !== undefined && (motion || custom)
 				? `${duration}ms` : undefined,
 			...(role === "top" ? dragStyle(drag, width, sign) : {}),
 		},
@@ -641,9 +663,12 @@ export function Router(props: RouterProps): VNode {
 	const [motions] = useState(() => new Map<number, string>());
 	const isFirst = motions.size === 0;
 	const last = useRef(shown);
-	const tab = useRef(current.selected);
+	const selectedTab = current.tabs[current.selected];
+	const tab = useRef(selectedTab.name);
 	const [contents] = useState(() => new Map<number, Content>());
-	const moving = useRef<{ kind: "push" | "pop"; entry: Entry } | null>(null);
+	const moving = useRef<{ kind: "push" | "pop" | "tab"; entry: Entry } | null>(null);
+	const { reducedMotion } = useViewport();
+	const tabMotion = !reducedMotion && host()?.hostInfo?.motionEnd === true;
 	const drag = useRef<Drag | null>(null);
 	const width = useRef(0);
 	const height = useRef(0);
@@ -656,8 +681,10 @@ export function Router(props: RouterProps): VNode {
 	if (last.current.key !== shown.key) {
 		const before = last.current;
 		const route = match(routes, before.path);
-		const stacked = current.tabs[current.selected].stack;
+		const stacked = selectedTab.stack;
 		const removed = !current.tabs.some((tab) => tab.stack.some((item) => item.key === before.key));
+		// 復元でタブの並びが変わることがある。先頭の replace で名前だけ変わる場合も除く。
+		const switched = tab.current !== selectedTab.name && (!removed || motions.has(shown.key));
 		// 指で戻した画面は、すでに外へ出ているので動かさない。
 		const swiped = drag.current?.key === before.key && drag.current.phase === "done";
 		// 表示したことがある画面に移り、直前の画面が消えたときだけ「戻る」と扱う。
@@ -669,7 +696,7 @@ export function Router(props: RouterProps): VNode {
 		system.current = undefined;
 
 		// OS の移り変わりは、タブを Router が持たないときだけ使う。外のタブバーまで動かさない。
-		if (current.tabs.length === 1 && tab.current === current.selected) {
+		if (current.tabs.length === 1 && !switched) {
 			const area = { width: width.current, height: height.current };
 
 			if (isPush) {
@@ -679,7 +706,14 @@ export function Router(props: RouterProps): VNode {
 			}
 		}
 
-		if (system.current) {
+		if (switched) {
+			// 前のタブで見ていた一枚だけを残す。画面を積む動きや戻る動きとは重ねない。
+			if (valid && route && tabMotion && !swiped) {
+				moving.current = { kind: "tab", entry: before };
+			}
+
+			motions.set(shown.key, "");
+		} else if (system.current) {
 			motions.set(shown.key, "");
 		} else if (isBack && route && !swiped && exitTime(before, route, props) > 0) {
 			moving.current = { kind: "pop", entry: before };
@@ -692,27 +726,28 @@ export function Router(props: RouterProps): VNode {
 			motions.set(shown.key, "");
 		}
 
-		// タブの切り替えは、戻る動きにしない。
-		if (tab.current !== current.selected) {
-			motions.set(shown.key, "");
-		}
-
 		drag.current = null;
 		last.current = shown;
 	}
 
-	tab.current = current.selected;
+	tab.current = selectedTab.name;
+
+	// 途中で動きを減らしたときや、切り替え先で戻る操作を始めたときは退場を打ち切る。
+	if (moving.current?.kind === "tab" && (!tabMotion || drag.current)) {
+		moving.current = null;
+	}
 
 	const transition = moving.current;
 	const movingRoute = transition ? match(routes, transition.entry.path) : undefined;
-	const leaving = transition?.kind === "pop" && movingRoute ? transition.entry : null;
+	const tabExit = transition?.kind === "tab";
+	const leaving = transition && transition.kind !== "push" && movingRoute ? transition.entry : null;
 
-	// 追加では新しい画面、戻るときは消える画面の動きが終わるまで、両方を見せる。
-	const ending = transition?.kind === "pop" ? transition.entry : shown;
-	const endingRoute = transition ? match(routes, ending.path) : undefined;
+	// 追加では新しい画面、戻るときとタブの切り替えでは前の画面の動きの終わりを待つ。
+	const ending = leaving ?? shown;
+	const endingRoute = transition?.kind === "push" ? match(routes, shown.path) : movingRoute;
 	const arrival = useMotionEnd(
 		endingRoute ? transition : null,
-		endingRoute ? exitTime(ending, endingRoute, props) : 0,
+		endingRoute && !tabExit ? exitTime(ending, endingRoute, props) : 0,
 		() => {
 			if (!transition || moving.current !== transition) {
 				return;
@@ -726,10 +761,10 @@ export function Router(props: RouterProps): VNode {
 			moving.current = null;
 			redraw();
 		},
-		SCREEN_LIMIT,
+		tabExit ? EXIT_LIMIT : SCREEN_LIMIT,
 	);
 
-	const stacked = current.tabs[current.selected].stack;
+	const stacked = selectedTab.stack;
 	const previous = stacked[stacked.length - 2];
 	const dragging = drag.current?.key === shown.key ? drag.current : null;
 	const sign = localeDirection(systemLocale() ?? "en") === "rtl" ? -1 : 1;
@@ -836,6 +871,15 @@ export function Router(props: RouterProps): VNode {
 
 	const children = current.tabs.flatMap((tab) => tab.stack.map((item, index) => {
 		const route = required(routes, item.path);
+
+		// 履歴に残る画面は同じ位置と key で動かし、子の状態とスクロール位置を保つ。
+		if (tabExit && item.key === leaving?.key) {
+			return screen(
+				item, route, false, false, props,
+				content(contents, item.key, route, false, index), "", "tab", arrival,
+			);
+		}
+
 		const { name } = motionOf(route, props);
 		const reveal = name === "none" ? "" : "ruvo-screen-reveal";
 
@@ -862,7 +906,7 @@ export function Router(props: RouterProps): VNode {
 		if (!dragging && role === "under") {
 			mover = motionOf(required(routes, shown.path), props);
 			companion = companionClass(mover.name, "pushed");
-		} else if (item === shown && leaving && movingRoute) {
+		} else if (item === shown && leaving && !tabExit && movingRoute) {
 			mover = motionOf(movingRoute, props);
 			companion = companionClass(mover.name, "returned");
 		}
@@ -873,20 +917,20 @@ export function Router(props: RouterProps): VNode {
 		return screen(
 			item, route, item === shown, tab.stack.length > 1, props,
 			content(contents, item.key, route, item === shown, index), companion || motion, role,
-			dragging, width.current, sign, system.current, companion ? mover : undefined, wait,
+			wait, dragging, width.current, sign, system.current, companion ? mover : undefined,
 		);
 	}));
 
-	if (leaving && movingRoute) {
-		// 末尾に置いて、戻り先の画面より手前に描く。
-		const motion = enterClass(motionOf(movingRoute, props).name);
+	if (leaving && movingRoute && !alive.has(leaving.key)) {
+		// 戻る操作で履歴から消えた画面。ブラウザでタブごと戻る場合も一度だけ描く。
+		const motion = tabExit ? "" : enterClass(motionOf(movingRoute, props).name);
 
 		const index = contents.get(leaving.key)?.index ?? 1;
 
 		children.push(screen(
 			leaving, movingRoute, false, false, props,
-			content(contents, leaving.key, movingRoute, false, index), motion, "leaving",
-			null, 0, 1, undefined, undefined, arrival,
+			content(contents, leaving.key, movingRoute, false, index), motion,
+			tabExit ? "tab" : "leaving", arrival,
 		));
 	}
 

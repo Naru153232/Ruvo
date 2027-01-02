@@ -54,10 +54,15 @@ export function useMotionEnd(
 		}
 
 		const delay = watched ? fallback + limit : fallback;
-		const timer = clock.setTimeout(() => latest.current(), delay);
+		const timer = clock.setTimeout(() => {
+			// 既に届きかけていた前の時間切れで、新しい退場を終わらせない。
+			if (request.current.token === token) {
+				latest.current();
+			}
+		}, delay);
 
 		return () => clock.clearTimeout(timer);
-	}, [token, fallback]);
+	}, [token, fallback, watched, limit]);
 
 	if (!token || !watched) {
 		return {};

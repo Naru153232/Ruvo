@@ -35,6 +35,7 @@ export default function App() {
 
 - `value` はタブの最初の画面のパスです。タブごとに画面の履歴を持ちます。
 - 選んでいるタブをもう一度押すと、そのタブの最初の画面に戻ります。
+- 切り替え前の画面の退場は、[Tab と同じ CSS](tab.md#前の内容の退場) で指定できます。
 - タブの開始パスへリンクや `router.push`、`router.replace` で移ると、画面を積まずにそのタブの最初の画面を選びます。
 - `value` と `onChange` を BottomTabs に指定すると、Router を使わずに自分で切り替えられます。
 - `icon` と `selectedIcon` には `import` した画像、画像の URL、npm のアイコンの部品 (`<House />`) を指定します。詳しくは [BottomTab のアイコン](bottom-tab.md#アイコン) を見てください。`badge` には数か短い文字を指定します。

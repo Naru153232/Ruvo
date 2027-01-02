@@ -84,10 +84,11 @@ export default function App() {
 | `options.animation` | 切り替えた内容の出し方。`"none"` (省略時)、`"fade"`、`"shift"`、`Screen` の `animation` と同じ名前、CSS の `animation` |
 | `options.animationDuration` | 出すのにかける時間 (ミリ秒) |
 
-`animation` と `animationDuration` は `BottomTab.Item` にも指定でき、項目の指定が優先します。動くのは内容を持つ項目だけで、下の「Router と使う」書き方では動きません。
+`animation` と `animationDuration` は、内容を持つ項目の登場に使います。`BottomTab.Item` ごとに指定すると、その指定が優先します。
 
 前の内容の退場は、アプリの CSS で `.ruvo-tab-leaving` を指定します。書き方は
 [Tab](tab.md#前の内容の退場) と同じで、重ねる先は `.ruvo-bottom-tabs-content` です。
+Router と使う場合も同じ CSS で直前の画面が退場します。重ねる位置は Router が決めます。
 
 一度開いた内容は隠して残すので、切り替えても入力中の値などは消えません。`renderTab` と `renderBar` は [BottomTabs](bottom-tabs.md) と同じです。`Item` は `View` の直下に置きます。自分の部品で包むと項目になりません。
 

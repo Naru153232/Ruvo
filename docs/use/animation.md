@@ -81,13 +81,13 @@ Ruvo が描く部品の動きは、すべて CSS の `transition` と `animation
 | `Animated` | `.ruvo-enter` `.ruvo-enter-名前`、`.ruvo-effect-名前` | `.ruvo-exit` `.ruvo-exit-名前` |
 | `SplashView` | `.ruvo-enter-名前` | `.ruvo-splash.ruvo-leaving`、`.ruvo-exit-名前` |
 | `Router` の画面 | [画面の動き](screen-animation.md) のクラス。指で戻した後は下の変数 | `.ruvo-screen-名前.ruvo-leaving` |
-| `Tab.View` などの内容 (`animation` を指定したとき) | `.ruvo-tab-shift-next`、`.ruvo-tab-shift-previous`、`.ruvo-screen-名前` | `.ruvo-tab-pane.ruvo-tab-leaving` (`display` も指定する。省略するとすぐに隠れる) |
+| [タブの内容](tab.md#前の内容の退場) | 項目の `animation` を指定すると `.ruvo-tab-shift-next`、`.ruvo-tab-shift-previous`、`.ruvo-screen-名前` | `.ruvo-tab-pane.ruvo-tab-leaving` (Router と併用しても同じ。`display` も指定する) |
 | `Tab.View` `BottomTab` の項目 | `.ruvo-top-tab`、`.ruvo-bottom-tab` | |
 | `Progress` `Gauge` `Spinner` と輪 | `.ruvo-progress-bar`、`.ruvo-progress-indeterminate`、`.ruvo-gauge-fill`、`.ruvo-spinner`、`.ruvo-ring-indeterminate` | |
 | `Skeleton` | `.ruvo-skeleton` | |
 | `Switch` `Checkbox` `Radio` | `.ruvo-switch-mark`、`.ruvo-switch-space`、`.ruvo-checkbox-knob`、`.ruvo-radio-mark`、`.ruvo-radio-knob` | |
 | 区切り、増減、ページの点、`Chip` | `.ruvo-segments-thumb`、`.ruvo-stepper-button`、`.ruvo-page-dot`、`.ruvo-chip` | |
-| `TreeView` | `.ruvo-tree > .ruvo-tree-enter`、`.ruvo-tree-appear > .ruvo-virtual-list`、`.ruvo-tree-mark` | `.ruvo-tree-row.ruvo-leaving` (既定の動きはなく、すぐに消える) |
+| [TreeView](tree-view.md#閉じるときの動き) | `.ruvo-tree > .ruvo-tree-enter`、`.ruvo-tree-appear > .ruvo-virtual-list`、`.ruvo-tree-mark` | `.ruvo-tree-row.ruvo-leaving` (100 行を超えても使用可能。省略するとすぐに消える) |
 | `ReorderableList` | `.ruvo-reorder-row` | |
 | `SwipeActions` | `.ruvo-swipe-moving` (指を離した後) | |
 | `TouchableOpacity` と反応するガラス | `.ruvo-touchable-opacity`、`.ruvo-glass-interactive` | |

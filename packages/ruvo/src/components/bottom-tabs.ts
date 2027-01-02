@@ -7,9 +7,10 @@ import { Platform } from "ruvo/environment";
 import { jsx, withParts } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementProps, Parts, ScrollEvent, VNode } from "ruvo/jsx-runtime";
 import { nativeAvailable, nativeView } from "ruvo/native";
-import { declareTabs, router } from "ruvo/router";
+import { Router } from "ruvo/router";
+import { tabRouters } from "ruvo/routes";
 import { createContext, useContext, useLayoutEffect, useMemo, useState } from "ruvo/state";
-import { badgeText, iconView } from "ruvo/tab-items";
+import { badgeText, iconView, useRouterTabs } from "ruvo/tab-items";
 import type { TabIcon } from "ruvo/tab-items";
 
 export type BottomTabItem = {
@@ -241,26 +242,14 @@ export function useBottomTabs(
 	items: readonly BottomTabItem[],
 	value: string | undefined, onChange: ((value: string) => void) | undefined,
 ): { selected: string | undefined; press: (next: string) => void } {
-	const selected = value ?? router.tab;
-	const [paths] = useState<string[]>(() => []);
+	const routed = value === undefined ? tabRouters.get(Router) : undefined;
 
-	// 起動時のリンクは Router が結び付くときに届く。それは子の処理で先に動くので、描く間に知らせる。
-	paths.splice(0, paths.length, ...(value === undefined ? items.map((item) => item.value) : []));
-
-	const forget = declareTabs(paths);
-
-	useLayoutEffect(() => () => forget(), []);
+	useRouterTabs(routed, routed ? items.map((item) => item.value) : []);
+	const selected = value ?? routed?.selected;
 
 	/** 選び直したときは、そのタブの最初の画面に戻る。 */
 	const press = (next: string): void => {
-		if (value === undefined) {
-			if (next === router.tab) {
-				router.popToTop();
-			} else {
-				router.select(next as `/${string}`);
-			}
-		}
-
+		routed?.select(next);
 		onChange?.(next);
 	};
 

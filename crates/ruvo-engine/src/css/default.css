@@ -2193,6 +2193,11 @@ textarea:focus {
 	pointer-events: none;
 }
 
+/* Router は履歴の順に画面を保つので、どちらから切り替えても前の画面を手前に出す。 */
+.ruvo-screen.ruvo-tab-leaving {
+	z-index: 1;
+}
+
 .ruvo-top-tabs {
 	width: 100%;
 	height: 100%;

@@ -1,13 +1,11 @@
 // 階層を開閉して選ぶ一覧。どの OS でも Ruvo が描く。件数が多いときは VirtualList で表示する。
 import { useViewport } from "ruvo/app";
-import { withParts } from "ruvo/jsx-runtime";
-import type { Parts } from "ruvo/jsx-runtime";
-import { jsx } from "ruvo/jsx-runtime";
+import { jsx, withParts } from "ruvo/jsx-runtime";
 import type {
-	Child, ClickEvent, Component, ElementHandle, ElementProps, KeyEvent, MotionEndEvent, VNode,
+	Child, ClickEvent, Component, ElementHandle, ElementProps, KeyEvent, MotionEndEvent, Parts, VNode,
 } from "ruvo/jsx-runtime";
 import { VirtualList } from "ruvo/list";
-import type { VirtualListHandle } from "ruvo/list";
+import type { ListRows, VirtualListHandle } from "ruvo/list";
 import { host } from "ruvo/operation";
 import { useRef, useState } from "ruvo/state";
 import { useMotionEnd } from "ruvo/timer";
@@ -44,56 +42,104 @@ export type TreeRow = {
 	open: boolean;
 };
 
+/** 表示用の行だけに、画面外の親への参照と余白の情報を持たせる。 */
+type Row = TreeRow & {
+	up?: Row;
+	/** 残す行の前を空ける行の高さ(px)。項目の行にはない。 */
+	gap?: number;
+};
+
+/** 表示している行の操作と、その行の内容、一覧の中の番号。 */
+type Mounted = { element: ElementHandle; row: Row; index: number };
+
 /** この行数を超えたら、見えている行だけを作る。 */
 export const VIRTUAL_ROWS = 100;
 
 /** 開いている項目だけをたどって、出す順に並べる。 */
 export function visibleRows(data: readonly TreeNode[], expanded: ReadonlySet<string>): TreeRow[] {
-	const rows: TreeRow[] = [];
-	const walk = (nodes: readonly TreeNode[], depth: number, parent: string | null): void => {
+	return collectRows(data, expanded, false);
+}
+
+/** 退場を使う場合だけ、親が表示範囲の外にいても閉じた枝をたどれるようにする。 */
+function collectRows(data: readonly TreeNode[], expanded: ReadonlySet<string>, link: boolean): Row[] {
+	const rows: Row[] = [];
+	/** 開いた枝にある行を順番に加える。 */
+	const walk = (nodes: readonly TreeNode[], depth: number, up?: Row): void => {
 		for (const node of nodes) {
 			const open = node.children !== undefined && expanded.has(node.id);
+			const row: Row = { node, depth, parent: up?.node.id ?? null, open };
 
-			rows.push({ node, depth, parent, open });
+			if (link && up) {
+				row.up = up;
+			}
+
+			rows.push(row);
 
 			if (open) {
-				walk(node.children!, depth + 1, node.id);
+				walk(node.children!, depth + 1, row);
 			}
 		}
 	};
 
-	walk(data, 0, null);
+	walk(data, 0);
 
 	return rows;
 }
 
+/** 前に開いていた枝が閉じたかを、開いている項目の配列を複製せずに調べる。 */
+function closedBranch(previous: ReadonlySet<string>, expanded: ReadonlySet<string>): boolean {
+	for (const id of previous) {
+		if (!expanded.has(id)) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
 /** 閉じた枝の中にあった行を、閉じた項目の直後に残して並べる。データから消えただけの行は残さない。 */
 function withLeaving(
-	rows: readonly TreeRow[], before: readonly TreeRow[],
-): { display: readonly TreeRow[]; leaving: Set<TreeRow> } {
-	const leaving = new Set<TreeRow>();
+	rows: readonly Row[], before: readonly Mounted[], offsetOf?: (index: number) => number,
+): { display: readonly Row[]; leaving: Set<Row>; gap?: ListRows["gap"] } {
+	const leaving = new Set<Row>();
 
 	if (before.length === 0) {
 		return { display: rows, leaving };
 	}
 
-	const visible = new Map(rows.map((row) => [row.node.id, row]));
-	const parents = new Map(before.map((row) => [row.node.id, row.parent]));
-	/** 閉じた項目の `id` ごとの、残す行。 */
-	const closed = new Map<string, TreeRow[]>();
+	// 一覧全体の対応表を作らず、直前に表示した行とその祖先だけを照合する。
+	const visible = new Map<string, Row | undefined>();
 
-	for (const row of before) {
+	for (const { row } of before) {
+		let up: Row | undefined = row;
+
+		while (up && !visible.has(up.node.id)) {
+			visible.set(up.node.id, undefined);
+			up = up.up;
+		}
+	}
+
+	for (const row of rows) {
 		if (visible.has(row.node.id)) {
+			visible.set(row.node.id, row);
+		}
+	}
+
+	/** 閉じた項目の `id` ごとの、残す行。 */
+	const closed = new Map<string, Row[]>();
+
+	for (const { row } of before) {
+		if (visible.get(row.node.id)) {
 			continue;
 		}
 
-		let parent = row.parent;
+		let above = row.up;
 
-		while (parent !== null && !visible.has(parent)) {
-			parent = parents.get(parent) ?? null;
+		while (above && !visible.get(above.node.id)) {
+			above = above.up;
 		}
 
-		const branch = parent === null ? undefined : visible.get(parent);
+		const branch = above && visible.get(above.node.id);
 
 		if (branch && !branch.open && branch.node.children !== undefined) {
 			const kept = closed.get(branch.node.id) ?? [];
@@ -104,9 +150,37 @@ function withLeaving(
 		}
 	}
 
-	const display = rows.flatMap((row) => [row, ...(closed.get(row.node.id) ?? [])]);
+	if (!leaving.size) {
+		return { display: rows, leaving };
+	}
 
-	return { display, leaving };
+	const display: Row[] = [];
+	const first = before[0]!;
+	let gap: ListRows["gap"];
+
+	for (const row of rows) {
+		display.push(row);
+		const kept = closed.get(row.node.id);
+
+		if (!kept) {
+			continue;
+		}
+
+		// 表示範囲が枝の途中から始まるときだけ、それより前の行をひとつの余白にまとめる。
+		// 複数の枝を同時に閉じても、同じ余白を後の枝に足さない。
+		if (offsetOf && kept[0] === first.row && first.index > display.length) {
+			const height = offsetOf(first.index) - offsetOf(display.length);
+
+			if (height > 0) {
+				gap = { index: display.length, height };
+				display.push({ ...row, gap: height });
+			}
+		}
+
+		display.push(...kept);
+	}
+
+	return { display, leaving, gap };
 }
 
 /** 階層のある一覧。上下の矢印で移り、右で開く、左で閉じるか親へ移る。 */
@@ -117,43 +191,61 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 	} = props;
 	const [own, setOwn] = useState<readonly string[]>(() => defaultExpanded);
 	const expanded = new Set(given ?? own);
-	const rows = visibleRows(data, expanded);
-	const handles = useRef(new Map<string, ElementHandle>());
-	const list = useRef<VirtualListHandle<TreeRow> | null>(null);
-	/** まだ作っていない行へ移るときの、移り先。 */
-	const pending = useRef<string | null>(null);
-	const virtual = rows.length > VIRTUAL_ROWS;
-	/** 一度でも仮想化したか。戻るときに行を作り直すので、その後は行を動かさない。 */
-	const virtualized = useRef(virtual);
-	/** 最初の仮想化した一覧が残っている間だけ、全体を動かす。作り直した一覧は動かさない。 */
-	const appearing = useRef(virtual);
-
-	virtualized.current ||= virtual;
-	appearing.current &&= virtual;
-
 	const { reducedMotion } = useViewport();
 	// 終了を通知できないホストと動きの軽減では、閉じた行をすぐに取り除く。
 	const animated = !reducedMotion && host()?.hostInfo?.motionEnd === true;
-	/** 直前に描いた行。仮想化した一覧では持たず、全体を保持しない。 */
-	const shown = useRef<readonly TreeRow[]>([]);
+	const rows = collectRows(data, expanded, animated);
+	/** 表示している行だけを持つ。仮想化した一覧では、閉じるときに残す行もここから選ぶ。 */
+	const handles = useRef(new Map<string, Mounted>());
+	const list = useRef<VirtualListHandle<Row> | null>(null);
+	/** まだ作っていない行へ移るときの、移り先。 */
+	const pending = useRef<string | null>(null);
+	const long = rows.length > VIRTUAL_ROWS;
+	/** 直前の描画。仮想化していたか、行を残していたか、開いていた項目。 */
+	const last = useRef({ virtual: long, holding: false, expanded });
+	/** 仮想化した一覧と受け渡す、空白の行の高さと行の位置。 */
+	const layout = useRef<ListRows>({});
+	/** 一度でも仮想化したか。戻るときに行を作り直すので、その後は行を動かさない。 */
+	const virtualized = useRef(long);
+	/** 最初の仮想化した一覧が残っている間だけ、全体を動かす。作り直した一覧は動かさない。 */
+	const appearing = useRef(long);
 	const [, setSettled] = useState(0);
-	let { display, leaving } = withLeaving(rows, animated && !virtual ? shown.current : []);
+	let before: readonly Mounted[] = [];
 
-	// 残す行を足すと上限を超えるときは、動かさずに取り除く。
-	if (display.length > VIRTUAL_ROWS) {
-		display = rows;
-		leaving = new Set();
+	// 閉じたときだけ直前に作った行を調べる。表示していない子の配列を別に保存しない。
+	if (animated && (last.current.holding || closedBranch(last.current.expanded, expanded))) {
+		before = [...handles.current.values()].sort((a, b) => a.index - b.index);
 	}
 
-	shown.current = animated && !virtual ? display : [];
+	const { display, leaving, gap } = withLeaving(rows, before, layout.current.offsetOf);
+	// 仮想化した一覧は、行を残す間は作り直さない。100 行以下に戻る場合も、動きの後に戻す。
+	const holding = leaving.size > 0;
+	const virtual = long || (last.current.virtual && holding);
+
+	layout.current = { gap };
+	last.current = { virtual, holding, expanded };
+	virtualized.current ||= virtual;
+	appearing.current &&= virtual;
+
+	// 作る前に閉じた行へは、開き直してもフォーカスを移さない。
+	if (pending.current !== null && !rows.some((row) => row.node.id === pending.current)) {
+		pending.current = null;
+	}
+
+	/** 残した行を取り除く。 */
+	const finish = (): void => {
+		if (!last.current.holding) {
+			return;
+		}
+
+		last.current.holding = false;
+		setSettled((count) => count + 1);
+	};
 
 	const motion = useMotionEnd(
-		leaving.size > 0 ? [...leaving].map((row) => row.node.id).join("\n") : null,
+		holding ? JSON.stringify([...leaving].map((row) => row.node.id)) : null,
 		0,
-		() => {
-			shown.current = rows;
-			setSettled((count) => count + 1);
-		},
+		finish,
 	);
 	const token = motion["data-ruvo-motion-end"];
 	/** 今の依頼で、動きが終わった行。 */
@@ -163,17 +255,29 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 		ended.current = { token, ids: new Set() };
 	}
 
-	/** 残している行がすべて終わったら取り除く。親の山形の動きは待たない。 */
+	/** 表示している残りの行がすべて終わったら取り除く。画面外へ出た行は待たない。 */
+	const settle = (): void => {
+		for (const { node } of leaving) {
+			if (!ended.current.ids.has(node.id) && handles.current.has(node.id)) {
+				return;
+			}
+		}
+
+		finish();
+	};
+
+	if (virtual && holding) {
+		layout.current.afterRender = settle;
+	}
+
+	/** 行の終了の通知を覚える。親の山形の動きは待たない。 */
 	const end = (id: string) => (event: MotionEndEvent): void => {
 		if (event.token !== ended.current.token) {
 			return;
 		}
 
 		ended.current.ids.add(id);
-
-		if (ended.current.ids.size >= leaving.size) {
-			motion.onMotionEnd?.(event);
-		}
+		settle();
 	};
 
 	/** 開閉を切り替えて知らせる。 */
@@ -190,13 +294,14 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 
 	/** 指定した番号の行へフォーカスを移す。 */
 	const move = (index: number): void => {
-		const row = rows[Math.min(Math.max(index, 0), rows.length - 1)];
+		const target = Math.min(Math.max(index, 0), rows.length - 1);
+		const row = rows[target];
 
 		if (!row) {
 			return;
 		}
 
-		const handle = handles.current.get(row.node.id);
+		const handle = handles.current.get(row.node.id)?.element;
 
 		if (handle) {
 			handle.focus();
@@ -204,12 +309,14 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 		}
 
 		pending.current = row.node.id;
-		list.current?.scrollToIndex({ index: rows.indexOf(row), viewPosition: 0.5 });
+		list.current?.scrollToIndex({ index: holding ? display.indexOf(row) : target, viewPosition: 0.5 });
 	};
 
 	/** 矢印キーの操作。 */
-	const onKey = (row: TreeRow, index: number) => (event: KeyEvent): void => {
+	const onKey = (row: Row, position: number) => (event: KeyEvent): void => {
 		const { node, open } = row;
+		// 残している行を数えない番号。
+		const index = holding ? rows.indexOf(row) : position;
 		const branch = node.children !== undefined;
 		const actions: Record<string, () => void> = {
 			ArrowUp: () => move(index - 1),
@@ -241,10 +348,14 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 	};
 
 	/** 行を作る。`closing` は閉じた枝に残している行で、操作も読み上げも受けない。 */
-	const item = (row: TreeRow, index: number, closing = false): VNode => {
+	const item = (row: Row, index: number, closing = false): VNode => {
 		const { node, depth, open } = row;
 		const branch = node.children !== undefined;
 		const checked = selected === node.id;
+
+		if (row.gap !== undefined) {
+			return jsx("view", { "aria-hidden": true, style: { height: row.gap } }, index);
+		}
 
 		return jsx("view", {
 			class: [
@@ -273,7 +384,7 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 					return;
 				}
 
-				handles.current.set(node.id, element);
+				handles.current.set(node.id, { element, row, index });
 
 				if (!closing && pending.current === node.id) {
 					pending.current = null;
@@ -319,9 +430,6 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 		}, node.id);
 	};
 
-	/** `onKeyDown` に渡す番号は、残している行を数えない。 */
-	let position = 0;
-
 	return jsx("view", {
 		role: "tree",
 		...rest,
@@ -330,16 +438,18 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 			.filter(Boolean)
 			.join(" "),
 		children: virtual
-			? jsx(VirtualList<TreeRow>, {
+			? jsx(VirtualList<Row>, {
 				ref: list,
-				data: rows,
+				data: display,
+				ruvoRows: layout.current,
 				// 省略時の高さは Engine の default.css にあり、アプリの CSS で変えられる。
 				height,
 				estimatedItemSize: 36,
-				keyExtractor: (row: TreeRow) => row.node.id,
-				renderItem: (row: TreeRow, index: number) => item(row, index),
+				// 余白だけを数値キーにし、アプリの文字列の id と区別する。
+				keyExtractor: (row: Row, index: number) => row.gap === undefined ? row.node.id : index,
+				renderItem: (row: Row, index: number) => item(row, index, leaving.has(row)),
 			})
-			: display.map((row) => leaving.has(row) ? item(row, -1, true) : item(row, position++)),
+			: display.map((row, index) => item(row, index, leaving.has(row))),
 	});
 };
 

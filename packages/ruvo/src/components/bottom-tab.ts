@@ -36,7 +36,7 @@ export function useBottomTabView(
 	const routed = !withContent && props.value === undefined
 		&& entries.every((entry) => entry.name.startsWith("/"));
 	const { selected, select } = useTabSelection(entries, props);
-	const panes = useTabPanes(entries, selected, props);
+	const panes = useTabPanes(withContent ? entries : [], withContent ? selected : "", props);
 	const items: BottomTabItem[] = entries.map((entry) => ({
 		value: entry.name,
 		label: entry.title ?? entry.name,

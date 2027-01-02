@@ -58,6 +58,35 @@ export default function App() {
 
 見た目は CSS の `.ruvo-top-bar`、`.ruvo-top-tab`、`.ruvo-checked` で変えられます。左右のスワイプでの切り替えはありません。
 
+## Router と使う
+
+`Tab.Item` はすべて `name` に開始パスを書いて中身を空にし、`Router` を同じ階層に置きます。
+`value` を省くと Router が選択を管理します。選択中の見出しをもう一度押すと、
+そのタブの最初の画面まで戻ります。
+
+```tsx
+import { Tab, Text } from "ruvo";
+import { Router, Screen } from "ruvo/router";
+
+export default function App() {
+	return (
+		<Tab.View>
+			<Tab.Item name="/" title="新着" />
+			<Tab.Item name="/popular" title="人気" />
+			<Router>
+				<Screen path="/" component={() => <Text>新着の内容</Text>} />
+				<Screen path="/popular" component={() => <Text>人気の内容</Text>} />
+			</Router>
+		</Tab.View>
+	);
+}
+```
+
+タブを切り替えると、直前に見ていた画面だけに上の `.ruvo-tab-pane.ruvo-tab-leaving` が
+付きます。Router が重ねる位置を決めるので `.ruvo-top-content` の位置指定は省けます。
+各タブの履歴と画面の状態は残ります。同じタブ内で進むときや戻るときは
+[画面の動き](screen-animation.md) が使われます。
+
 ## Tabs からの書き換え
 
 `Tabs` は非推奨です。`items` の 1 つずつを `Tab.Item` にし、内容はその子に書きます。`value` と `onChange` はそのまま使えます。
