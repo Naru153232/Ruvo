@@ -164,6 +164,32 @@ test("ViewThatFits は入る最初の子を選び、どれも入らなければ�
 	assert.equal(pick({ room: 100, sizes }, 3), 2);
 });
 
+test("円グラフの境界は中心から外周まで平行で、割合や選択位置を変えない", () => {
+	for (const width of [100, 300]) {
+		const pieces = slices(width, 160, [2, 3], 2);
+		const [first, second] = pieces;
+		const points = (index: number) => {
+			const { command } = pieces[index]!;
+
+			assert.ok(command.type === "path");
+			return command.d.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi)!.map(Number);
+		};
+		const [tip, , start] = points(0);
+		const other = points(1);
+
+		// 12 時の境界は中心側も円周側も左右に 1px ずつ空ける。
+		assert.ok(Math.abs(tip! - width / 2 - 1) < 1e-6);
+		assert.ok(Math.abs(start! - width / 2 - 1) < 1e-6);
+		assert.ok(Math.abs(other[9]! - width / 2 + 1) < 1e-6);
+		assert.ok(Math.abs(other[11]! - width / 2 + 1) < 1e-6);
+		assert.equal(first!.share, 0.4);
+		assert.equal(first!.to, second!.from);
+	}
+
+	assert.equal(slices(100, 100, [0, 1, 0], 12)[0]!.command.type, "circle");
+	assert.equal(slices(100, 100, [1, 1000], 20).length, 2);
+});
+
 test("グラフは 1 件、負の値、空のデータで壊れない", async () => {
 	assert.ok(niceTicks(5, 5).length > 1);
 	assert.ok(niceTicks(-9, 24)[0]! <= -9);
