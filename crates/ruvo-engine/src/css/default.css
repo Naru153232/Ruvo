@@ -3981,6 +3981,53 @@ textarea:focus {
 	width: auto;
 }
 
+.ruvo-combo-field {
+	flex-direction: row;
+	align-items: center;
+	min-height: 44px;
+}
+
+.ruvo-combo-field:focus-within {
+	outline: 2px solid #3b82f6;
+}
+
+.ruvo-combo-field > .ruvo-combo-input {
+	flex: 1 1 0;
+	min-width: 0;
+	padding: 8px 0 8px 16px;
+	border: none;
+	outline: none;
+	background-color: transparent;
+}
+
+.ruvo-combo-toggle {
+	flex-shrink: 0;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border-radius: 22px;
+	background-color: transparent;
+}
+
+.ruvo-combo-indicator {
+	pointer-events: none;
+}
+
+.ruvo-combo-arrow {
+	width: 9px;
+	height: 9px;
+	margin-bottom: 4px;
+	color: #8e8e93;
+	border-right: 2px solid currentColor;
+	border-bottom: 2px solid currentColor;
+	transform: rotate(45deg);
+}
+
+.ruvo-combo-arrow.ruvo-open {
+	margin: 4px 0 0;
+	transform: rotate(225deg);
+}
+
 .ruvo-combo-list {
 	position: fixed;
 	z-index: 1100;
@@ -3989,11 +4036,22 @@ textarea:focus {
 	min-width: 160px;
 	overflow: auto;
 	padding: 4px;
+	color: #111827;
+}
+
+.ruvo-combo-plain {
 	border: 1px solid #d1d5db;
 	border-radius: 8px;
-	color: #111827;
 	background-color: #ffffff;
 	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.ruvo-combo-virtual {
+	overflow: hidden;
+}
+
+.ruvo-combo-virtual > .ruvo-virtual-list {
+	overscroll-behavior: contain;
 }
 
 .ruvo-combo-option {
@@ -4003,9 +4061,42 @@ textarea:focus {
 	cursor: pointer;
 }
 
+.ruvo-combo-list.ruvo-glass .ruvo-combo-option {
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+	box-sizing: border-box;
+	min-height: 44px;
+	border-radius: 18px;
+}
+
+.ruvo-combo-label {
+	flex-grow: 1;
+	min-width: 0;
+}
+
+.ruvo-combo-mark {
+	flex-shrink: 0;
+	color: #007aff;
+	font-weight: 600;
+}
+
+.ruvo-combo-toggle:active,
+.ruvo-combo-list.ruvo-glass .ruvo-combo-option:active {
+	background-color: rgba(118, 118, 128, 0.15);
+}
+
 .ruvo-combo-option.ruvo-checked {
 	color: #ffffff;
 	background-color: #2563eb;
+}
+
+.ruvo-combo-list.ruvo-glass .ruvo-combo-option.ruvo-checked {
+	background-color: #007aff;
+}
+
+.ruvo-combo-option.ruvo-checked > .ruvo-combo-mark {
+	color: #ffffff;
 }
 
 /* SDK の部品(system-button.ts、paste-button.ts)が付けるクラス。 */
@@ -4122,10 +4213,18 @@ textarea:focus {
 		color: #2c2c2e;
 	}
 
+	.ruvo-combo-field > .ruvo-combo-input,
 	.ruvo-combo-list {
-		border-color: #48484a;
 		color: #f2f2f7;
+	}
+
+	.ruvo-combo-plain {
+		border-color: #48484a;
 		background-color: #2c2c2e;
+	}
+
+	.ruvo-combo-mark {
+		color: #60a5fa;
 	}
 
 	.ruvo-calendar-turn,

@@ -49,7 +49,7 @@ import styles from "./App.module.css";
 | `Checkbox` | `mark` (`ruvo-checkbox-mark`)、`knob` (`ruvo-checkbox-knob`) |
 | `Chip` | `label` (`ruvo-chip-label`)、`remove` (`ruvo-chip-remove`) |
 | `ColorPicker` | `well` (`ruvo-color-well`)、`panel` (`ruvo-color-panel`)、`swatches` (`ruvo-color-swatches`)、`swatch` (`ruvo-color-swatch`)、`slider` (`ruvo-color-slider`)、`track` (`ruvo-color-track`)、`hex` (`ruvo-color-hex`)、`popover` (`ruvo-popover`) |
-| `ComboBox` | `input` (`ruvo-combo-input`)、`list` (`ruvo-combo-list`)、`option` (`ruvo-combo-option`) |
+| `ComboBox` | `field` (`ruvo-combo-field`)、`input` (`ruvo-combo-input`)、`toggle` (`ruvo-combo-toggle`)、`indicator` (`ruvo-combo-indicator`)、`list` (`ruvo-combo-list`)、`option` (`ruvo-combo-option`)、`selectedOption` (`ruvo-combo-selected`)、`activeOption` (`ruvo-combo-active`)、`label` (`ruvo-combo-label`)、`mark` (`ruvo-combo-mark`) |
 | `ContextMenu` | `overlay` (`ruvo-menu-overlay`)、`panel` (`ruvo-menu-panel`)、`title` (`ruvo-menu-title`)、`item` (`ruvo-menu-item`)、`preview` (`ruvo-menu-preview`) |
 | `DataTable` | `head` (`ruvo-table-head`)、`row` (`ruvo-table-row`)、`cell` (`ruvo-table-cell`)、`mark` (`ruvo-table-mark`)、`select` (`ruvo-table-select`) |
 | `DateDisplay` | `head` (`ruvo-calendar-head`)、`title` (`ruvo-calendar-title`)、`turn` (`ruvo-calendar-turn`)、`weekday` (`ruvo-calendar-weekday`)、`week` (`ruvo-calendar-week`)、`day` (`ruvo-calendar-day`)、`trigger` (`ruvo-select-trigger`)、`overlay` (`ruvo-menu-overlay`)、`panel` (`ruvo-popover`)、`wheels` (`ruvo-wheels`)、`wheel` (`ruvo-wheel`)、`band` (`ruvo-wheel-band`)、`wheelList` (`ruvo-wheel-list`)、`item` (`ruvo-wheel-item`)、`list` (`ruvo-select-list`)、`option` (`ruvo-select-option`) |

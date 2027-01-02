@@ -4,14 +4,14 @@ mod common;
 
 use common::App;
 use ruvo_compiler::Compiler;
-use ruvo_platform::{Command, OverlayContent};
+use ruvo_platform::{Command, Event, OverlayContent, PointerKind, PointerPhase, WheelEvent};
 
 /// TSX をコンパイルし、横400、高さ300の画面に描く。
 fn glass(body: &str, native: bool, separates: bool) -> App {
 	let folder = tempfile::tempdir().unwrap();
 	let source = format!(
 		r#"
-		import {{ GlassContainer, GlassView, Text, View }} from "ruvo";
+		import {{ ComboBox, GlassContainer, GlassView, ScrollView, Text, View }} from "ruvo";
 		export default function App() {{
 			return ({body});
 		}}
@@ -54,6 +54,119 @@ fn translated_glass_keeps_the_backdrop_with_its_background() {
 				.any(|c| matches!(c, Command::Backdrop { .. }))
 		);
 	}
+}
+
+/// 候補を開いたときだけ2枚目のガラスが現れる。OS でも Ruvo でも行を押して閉じられる。
+#[test]
+fn combo_box_opens_and_picks_on_both_glass_surfaces() {
+	let body = r#"<ComboBox value="" options={["Tokyo", "Toronto", "Osaka"]}
+		onChange={v => console.log(v)} />"#;
+
+	for native in [false, true] {
+		let mut app = glass(body, native, false);
+		// OS のガラスではタッチ、Ruvo のぼかしではマウスで押す。
+		let press = |app: &mut App, x, y| {
+			if native {
+				app.pointer(PointerKind::Touch, PointerPhase::Down, x, y);
+				app.pointer(PointerKind::Touch, PointerPhase::Up, x, y);
+				app.engine.frame();
+			} else {
+				app.click(x, y);
+			}
+		};
+		let layers = |app: &App| {
+			if native {
+				app.record.borrow().overlays.len()
+			} else {
+				backdrops(app).1
+			}
+		};
+
+		assert_eq!(layers(&app), 1);
+		press(&mut app, 20.0, 20.0);
+		app.advance(16.0);
+		assert_eq!(layers(&app), 2, "{:?}", app.errors());
+		press(&mut app, 30.0, 77.0);
+		app.advance(16.0);
+		assert_eq!(layers(&app), 1, "{:?}", app.errors());
+		assert_eq!(app.record.borrow().logs, ["Tokyo"]);
+	}
+}
+
+/// 絞り込み前の長い一覧でも、上矢印で末尾に移ったときは実際にその行を描く。
+#[test]
+fn combo_box_scrolls_to_the_last_keyboard_option() {
+	let body =
+		r#"<ComboBox value="" options={Array.from({ length: 5000 }, (_, i) => "City" + i)} />"#;
+	let mut app = glass(body, false, false);
+
+	app.click(20.0, 20.0);
+	app.advance(16.0);
+	assert!(
+		app.texts().iter().any(|text| text == "City0"),
+		"{:?}",
+		app.errors()
+	);
+	app.key("ArrowUp");
+	app.advance(16.0);
+	app.advance(16.0);
+	let shown = app.texts();
+
+	assert!(
+		shown.iter().any(|text| text == "City4999"),
+		"{shown:?} {:?}",
+		app.errors()
+	);
+}
+
+/// 親を動かしたときだけガラスの面が動き、候補をスクロールしても後ろには伝えない。
+#[test]
+fn combo_box_panel_tracks_the_field_and_contains_scroll() {
+	let body = r#"<ScrollView>
+			<View style="height:80px;flex-shrink:0" />
+			<ComboBox aria-label="City" value=""
+				options={Array.from({ length: 50 }, (_, i) => "City" + i)}
+				onChange={v => console.log(v)} />
+			<View style="height:1000px;flex-shrink:0" />
+		</ScrollView>"#;
+	let mut app = glass(body, false, false);
+
+	app.click(20.0, 100.0);
+	app.advance(16.0);
+	let position = |app: &mut App| {
+		app.boxes()
+			.into_iter()
+			.find(|rect| rect[2] == 384.0)
+			.expect("候補の面")[1]
+	};
+	let before = position(&mut app);
+
+	for (y, delta_y, expected) in [
+		(15.0, 40.0, "City0"),
+		(160.0, 88.0, "City2"),
+		(160.0, 3000.0, "City49"),
+		(160.0, 50.0, "City49"),
+	] {
+		app.engine.handle(Event::Wheel(WheelEvent {
+			x: 40.0,
+			y,
+			delta_x: 0.0,
+			delta_y,
+		}));
+		app.advance(16.0);
+		app.advance(16.0);
+		assert_eq!(position(&mut app), before - 40.0);
+		assert!(app.texts().iter().any(|text| text == expected));
+	}
+
+	app.advance(200.0);
+	let nodes = app.engine.semantics();
+	let row = nodes.iter().find(|item| item.label == "City49").unwrap();
+
+	assert!(row.pressable);
+	assert!(app.engine.accessibility_activate(row.id));
+	app.advance(16.0);
+	assert_eq!(app.record.borrow().logs, ["City49"]);
 }
 
 /// ガラスが画面外に出たら、移動中の画面を手前の面へ一度だけ移す。
