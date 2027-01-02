@@ -42,6 +42,8 @@ check_compiler() {
 check_cli() {
 	check cli-tests cargo test --locked --no-fail-fast -p ruvo-cli --bin ruvo --test distribution
 	if cargo build --locked -p ruvo-cli; then
+		check config-migration node --experimental-strip-types scripts/verify-config-migration.ts \
+			"${CARGO_TARGET_DIR:-target}/debug/ruvo"
 		check update-packages node --experimental-strip-types scripts/verify-update-packages.ts \
 			"${CARGO_TARGET_DIR:-target}/debug/ruvo"
 	else

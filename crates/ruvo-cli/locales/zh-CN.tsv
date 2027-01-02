@@ -392,6 +392,11 @@ Update types/ruvo of a generated project to this CLI's SDK	将生成项目的 ty
 Type check TypeScript including unused declarations and missing returns	对 TypeScript 做类型检查，包括未使用的声明和遗漏的返回值
 Show names and identifiers of available virtual devices	显示可用虚拟设备的名称和标识符
 Diagnose development tools and SDKs	诊断开发工具和 SDK
+Migrate ruvo.config.ts to platform sections	将 ruvo.config.ts 按平台分组
+Updated ruvo.config.ts to use platform sections	已将 ruvo.config.ts 按平台分组
+Run ruvo check --fix to migrate ruvo.config.ts	请运行 ruvo check --fix 迁移 ruvo.config.ts
+ruvo.config.ts is read-only	ruvo.config.ts 为只读文件
+ruvo.config.ts changed while migrating. Try again	ruvo.config.ts 在迁移期间发生了更改，请重试
 Check TypeScript types, TSX and CSS, and dependencies	检查 TypeScript 类型、TSX 和 CSS 以及依赖
 Build an app that does not connect to the development server	构建不连接开发服务器的应用
 Output directory inside the project (default: dist/<platform>)	项目内的输出目录（默认：dist/<platform>）

@@ -194,7 +194,13 @@ fn run(cli: Cli) -> Result<()> {
 			iterations,
 			json,
 		} => return project.benchmark(&source, iterations, json),
-		Command::Check { root, entry, json } => {
+		Command::Check {
+			root,
+			entry,
+			json,
+			fix,
+		} => {
+			let migration = config::migrate(&root, fix, json)?;
 			if !json {
 				doctor::ensure_tools(&root, &source, &[], false, yes);
 			}
@@ -204,7 +210,11 @@ fn run(cli: Cli) -> Result<()> {
 			project::check(&root, &source, &entry)?;
 
 			if json {
-				report::success("check", serde_json::json!({}));
+				let mut data = serde_json::json!({});
+				if migration {
+					data["configMigration"] = if fix { "applied" } else { "available" }.into();
+				}
+				report::success("check", data);
 			}
 
 			return Ok(());
@@ -319,6 +329,7 @@ fn run(cli: Cli) -> Result<()> {
 			frozen,
 			mut options,
 		} => {
+			config::migrate_at_start(&root, frozen)?;
 			let config = config::Config::load(&root)?;
 
 			options.skip_browser = !config.development.open_browser && options.browser.is_none();

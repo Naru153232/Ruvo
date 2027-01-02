@@ -22,6 +22,12 @@
 
 CLI のソース参照先は `--source`、`RUVO_SOURCE`、CLI をコンパイルした場所の順です。npm 版は起動役が `@ruvodev/source` を指定し、指定がなければ同じ版を取得します。保存先は `RUVO_HOME` で変更できます。`setup` はプロジェクトを指定せずに実行できます。
 
+## 設定の移行
+
+`ruvo check` は移せる設定を案内します。`ruvo check --fix`、通常の `ruvo dev` と
+`ruvo update` では [ruvo.config.ts](api/configuration.md) の指定を各 OS の欄に移します。
+登録済みの公開設定を維持し、未登録の環境変数を公開することはありません。
+
 ## 起動
 
 ```sh

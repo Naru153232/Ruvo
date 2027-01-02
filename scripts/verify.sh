@@ -30,6 +30,7 @@ fi
 cli="$(cd "${CARGO_TARGET_DIR:-target}/release" && pwd)/ruvo"
 
 # この 2 件は専用の npm の代役とローカルのレジストリを使う。
+check config-migration node --experimental-strip-types scripts/verify-config-migration.ts "$cli"
 check update-packages node --experimental-strip-types scripts/verify-update-packages.ts "$cli"
 check sdk-version node --experimental-strip-types scripts/verify-sdk-version.ts "$cli"
 

@@ -392,6 +392,11 @@ Update types/ruvo of a generated project to this CLI's SDK	Aktualisiert types/ru
 Type check TypeScript including unused declarations and missing returns	Prüft TypeScript-Typen einschließlich ungenutzter Deklarationen und fehlender Rückgaben
 Show names and identifiers of available virtual devices	Zeigt Namen und Kennungen der verfügbaren virtuellen Geräte
 Diagnose development tools and SDKs	Diagnostiziert Entwicklungswerkzeuge und SDKs
+Migrate ruvo.config.ts to platform sections	ruvo.config.ts in Plattformabschnitte aufteilen
+Updated ruvo.config.ts to use platform sections	ruvo.config.ts wurde in Plattformabschnitte aufgeteilt
+Run ruvo check --fix to migrate ruvo.config.ts	ruvo check --fix ausführen, um ruvo.config.ts zu migrieren
+ruvo.config.ts is read-only	ruvo.config.ts ist schreibgeschützt
+ruvo.config.ts changed while migrating. Try again	ruvo.config.ts wurde während der Migration geändert. Erneut versuchen
 Check TypeScript types, TSX and CSS, and dependencies	Prüft TypeScript-Typen, TSX und CSS sowie Abhängigkeiten
 Build an app that does not connect to the development server	Baut eine App, die sich nicht mit dem Entwicklungsserver verbindet
 Output directory inside the project (default: dist/<platform>)	Ausgabeverzeichnis innerhalb des Projekts (Standard: dist/<platform>)

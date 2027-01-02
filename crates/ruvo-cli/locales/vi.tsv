@@ -392,6 +392,11 @@ Update types/ruvo of a generated project to this CLI's SDK	Cập nhật types/ru
 Type check TypeScript including unused declarations and missing returns	Kiểm tra kiểu TypeScript, gồm cả khai báo không dùng và return bị thiếu
 Show names and identifiers of available virtual devices	Hiện tên và mã định danh của các thiết bị ảo có sẵn
 Diagnose development tools and SDKs	Chẩn đoán công cụ phát triển và SDK
+Migrate ruvo.config.ts to platform sections	Sắp xếp ruvo.config.ts theo nền tảng
+Updated ruvo.config.ts to use platform sections	Đã sắp xếp ruvo.config.ts theo nền tảng
+Run ruvo check --fix to migrate ruvo.config.ts	Chạy ruvo check --fix để chuyển đổi ruvo.config.ts
+ruvo.config.ts is read-only	ruvo.config.ts chỉ cho phép đọc
+ruvo.config.ts changed while migrating. Try again	ruvo.config.ts đã thay đổi trong khi chuyển đổi. Hãy thử lại
 Check TypeScript types, TSX and CSS, and dependencies	Kiểm tra kiểu TypeScript, TSX, CSS và phụ thuộc
 Build an app that does not connect to the development server	Build ứng dụng không kết nối tới máy chủ phát triển
 Output directory inside the project (default: dist/<platform>)	Thư mục đầu ra trong dự án (mặc định: dist/<platform>)

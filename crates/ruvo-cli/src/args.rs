@@ -102,6 +102,9 @@ pub enum Command {
 	},
 	/// Check TypeScript types, TSX and CSS, and dependencies
 	Check {
+		/// Migrate ruvo.config.ts to platform sections
+		#[arg(long)]
+		fix: bool,
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
 		#[arg(long)]
