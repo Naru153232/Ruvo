@@ -208,10 +208,21 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 警告、操作の一覧、メニューを利用者が閉じたことを伝える。ボタンの押下と同じく扱う。
 	pub fn answer_dialog(&mut self, id: u32, answer: DialogAnswer) {
 		if id == DIAGNOSTIC_ID {
-			// 1つ目が再読み込み。閉じた内容は覚えておき、同じエラーは出し直さない。
-			if answer.button == Some(0) {
-				self.diagnostic = None;
-				self.platform.send(EngineMessage::Reload);
+			// ボタンは「コピー」「再読み込み」「閉じる」の順。
+			// 閉じた内容は覚えておき、同じエラーは出し直さない。
+			match answer.button {
+				Some(0) => {
+					// OS の警告はボタンを押すと閉じるので、全文を写してから出し直す。
+					if let Some(message) = self.diagnostic.take() {
+						self.platform.write_clipboard(&message);
+						self.show_diagnostic(Some(message));
+					}
+				}
+				Some(1) => {
+					self.diagnostic = None;
+					self.platform.send(EngineMessage::Reload);
+				}
+				_ => {}
 			}
 
 			return;
@@ -242,7 +253,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		})
 	}
 
-	/// 「再読み込み」と「閉じる」のある警告でエラーを出す。`None` なら閉じる。
+	/// 「コピー」「再読み込み」「閉じる」のある警告でエラーを出す。`None` なら閉じる。
 	fn show_diagnostic(&mut self, message: Option<String>) {
 		if self.diagnostic == message {
 			return;
@@ -271,6 +282,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			title: msg!("diagnostic.title").to_owned(),
 			message: message.chars().take(MAX_DIAGNOSTIC).collect(),
 			buttons: vec![
+				button(msg!("diagnostic.copy"), DialogRole::Normal),
 				button(msg!("diagnostic.reload"), DialogRole::Normal),
 				button(msg!("diagnostic.dismiss"), DialogRole::Cancel),
 			],
