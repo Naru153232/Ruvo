@@ -1,6 +1,6 @@
 // 同梱版の実機能を検証するため、サンプルの内容を一時的な専用アプリに組み込む。
 import { execFileSync } from "node:child_process";
-import { cpSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const cli = resolve(process.env.CARGO_TARGET_DIR ?? "target", "release/ruvo");
@@ -10,6 +10,13 @@ export function buildSample(root: string, os: "ios" | "android", name: string, i
 	const dir = join(root, name);
 
 	execFileSync(cli, ["init", dir]);
+	// init は npm の実行をアプリに任せる。この検査は同じソースの SDK と型でビルドする。
+	const sdk = join(dir, "node_modules/ruvo");
+
+	if (!existsSync(sdk)) {
+		mkdirSync(join(dir, "node_modules"), { recursive: true });
+		symlinkSync(resolve(import.meta.dirname, "../../packages/ruvo"), sdk, "junction");
+	}
 
 	const sample = name === "denied" ? "notifications" : name;
 	const suffix = os === "android" ? id.match(/\.v(\d+)\./)?.[1].slice(-6) ?? "" : "";
@@ -18,8 +25,8 @@ export function buildSample(root: string, os: "ios" | "android", name: string, i
 	const permission = os === "android" && sample === "location"
 		? ', permissions: { location: "approximate" }' : "";
 
-	// 安全な保存、ガラスの表示、日時選択は、検査専用の小さなアプリで確かめる。
-	const source = sample === "secrets" || sample === "glass" || sample === "dates"
+	// 安全な保存、ガラス、日時選択、重ねる画面は、検査専用の小さなアプリで確かめる。
+	const source = ["secrets", "glass", "dates", "overlays"].includes(sample)
 		? join("scripts/mobile", sample) : join("examples", sample, "src");
 
 	cpSync(source, join(dir, "src"), { recursive: true });

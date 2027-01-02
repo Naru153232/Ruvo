@@ -34,6 +34,38 @@ final class RuvoTests: XCTestCase {
 		XCTAssertTrue(item.waitForExistence(timeout: 6))
 	}
 
+	/// 実際の指の代わりに、パネル内で操作してから背景を押す。固定した画面では内側でだけ閉じる。
+	func testOverlays() {
+		let app = openSample("overlays")
+		let center = CGVector(dx: 0.5, dy: 0.5)
+
+		for (index, name) in ["確認", "左", "右", "固定"].enumerated() {
+			let open = app.buttons[name + "を開く"]
+
+			visible(open)
+			open.tap()
+			let add = app.buttons["加算"]
+
+			visible(add)
+			add.coordinate(withNormalizedOffset: center).tap()
+			visible(app.staticTexts["合計\(index + 1)"])
+			let outside = CGVector(dx: name == "左" ? 0.95 : 0.05, dy: 0.8)
+
+			app.coordinate(withNormalizedOffset: outside).tap()
+
+			if name == "固定" {
+				let close = app.buttons["中から閉じる"]
+
+				visible(close)
+				close.coordinate(withNormalizedOffset: center).tap()
+			}
+
+			visible(app.staticTexts[name == "固定" ? "内側で閉じた" : "外側で閉じた"])
+			let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: add)
+			wait(for: [gone], timeout: 3)
+		}
+	}
+
 	/// このテストで作った通知サンプルの確認画面を、専用シミュレーターで一度だけ操作する。
 	private func decide(_ app: XCUIApplication, allow: Bool) {
 		#if targetEnvironment(simulator)
