@@ -18,7 +18,6 @@ use super::SheetScreen;
 use crate::ios::controller::RootController;
 use crate::ios::dialog::is_menu;
 use crate::ios::present::holds_menu;
-use crate::ios::timing;
 use crate::ios::transition::moved;
 
 /// 背景を暗くする強さ。
@@ -227,7 +226,6 @@ impl SheetScreen {
 			&& !self.isBeingDismissed()
 			&& let Some(owner) = self.ivars().owner.load()
 		{
-			timing::mark("dismiss not started (menu)");
 			owner.set_dismiss_refused(self);
 		}
 	}

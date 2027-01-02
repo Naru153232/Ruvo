@@ -380,6 +380,18 @@ impl MenuButton {
 		}
 
 		if let Some(id) = target.dialog {
+			// 通常は選択を先に伝えていて、ここの答えは使われない。
+			super::timing::mark_for(
+				target.operation.get(),
+				if target.delivered.get() {
+					"finish_dialog ignored (already delivered)"
+				} else if target.chosen.get().is_some() {
+					"finish_dialog fallback (choice)"
+				} else {
+					"finish_dialog fallback (cancel)"
+				},
+			);
+
 			if let Some(owner) = target.controller.load() {
 				owner.finish_dialog(
 					id,

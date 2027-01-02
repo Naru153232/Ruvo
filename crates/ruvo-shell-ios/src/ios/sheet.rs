@@ -55,6 +55,10 @@ pub struct Sheet {
 	refused: bool,
 	/// メニューと重なって UIKit が退場を始めず、やり直しを待っている。
 	stuck: bool,
+	/// 何回目の退場か。前の回の遅い完了で、今の退場を終わらせない。
+	round: u32,
+	/// 今の退場を起こした操作の番号。やり直しと完了の記録に使い、退場が終われば空にする。
+	operations: Vec<u32>,
 }
 
 /// [`SheetScreen`] が持つ状態。

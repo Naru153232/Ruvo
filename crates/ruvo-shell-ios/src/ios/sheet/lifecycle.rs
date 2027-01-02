@@ -8,6 +8,7 @@ use ruvo_platform::{Control, NodeId, Overlay, OverlayContent, Rect};
 use ruvo_shell_ios::presentation::{Kind, foremost, heights, opening};
 
 use super::super::present::holds_menu;
+use super::super::timing;
 use super::{Cover, Phase, RootController, ScreenIvars, Sheet, SheetScreen, configure};
 
 /// 描画面に載った子の管理者も一緒に移す。ビューだけを移すと UIKit が表示時に親の不一致で停止する。
@@ -210,6 +211,7 @@ impl RootController {
 				sheet.phase = Phase::Open;
 				sheet.index = index;
 				sheet.stuck = false;
+				sheet.operations.clear();
 
 				let settings = (kind == Kind::Sheet).then(|| sheet.control.clone());
 
@@ -228,20 +230,25 @@ impl RootController {
 		}
 	}
 
-	/// 退場した本人からの完了だけを受け取る。別の面を出した後の通知は無視する。
-	fn sheet_closed(&self, sender: &SheetScreen) {
+	/// 退場した本人の、今の回の完了だけを受け取る。別の面を出した後の通知は無視する。
+	fn sheet_closed(&self, sender: &SheetScreen, round: u32) -> bool {
 		{
 			let mut slot = self.ivars().sheets.borrow_mut();
 			let Some(sheet) = slot.last_mut().filter(|sheet| {
-				sheet.phase == Phase::Leaving && std::ptr::eq(&*sheet.screen, sender)
+				sheet.phase == Phase::Leaving
+					&& sheet.round == round
+					&& std::ptr::eq(&*sheet.screen, sender)
 			}) else {
-				return;
+				return false;
 			};
 
 			sheet.phase = Phase::Closed;
+			sheet.stuck = false;
+			sheet.operations.clear();
 		}
 
 		self.reopen_sheet();
+		true
 	}
 
 	/// 画面の写しを残して描画面をシートへ移し、シートを出す。
@@ -295,6 +302,8 @@ impl RootController {
 			phase: Phase::Open,
 			refused: false,
 			stuck: false,
+			round: 0,
+			operations: Vec::new(),
 		});
 		self.show_sheet(&screen);
 	}
@@ -316,7 +325,7 @@ impl RootController {
 		self.place_sheet();
 		canvas.reset_accessibility_container();
 
-		super::super::timing::mark("sheet present");
+		timing::mark("sheet present");
 
 		screen.show_on(self, None);
 	}
@@ -366,6 +375,7 @@ impl RootController {
 			&& std::ptr::eq(&*sheet.screen, sender)
 		{
 			sheet.stuck = true;
+			timing::mark_all(&sheet.operations, "dismiss not started (menu)");
 		}
 	}
 
@@ -377,22 +387,22 @@ impl RootController {
 
 	/// メニューが外れた後に、同じシートの退場だけをもう一度頼む。
 	///
-	/// 上に何かを出している間に閉じると、その表示だけが閉じるので待つ。
-	pub(in crate::ios) fn retry_stuck_sheet(&self) {
+	/// 上に何かを出している間に閉じると、その表示だけが閉じるので待つ。頼み直したら `true`。
+	pub(in crate::ios) fn retry_stuck_sheet(&self) -> bool {
 		let screen = {
 			let mut slot = self.ivars().sheets.borrow_mut();
 			let Some(sheet) = slot
 				.last_mut()
 				.filter(|sheet| sheet.stuck && sheet.phase == Phase::Leaving)
 			else {
-				return;
+				return false;
 			};
 
 			if sheet.screen.presentedViewController().is_some()
 				|| (sheet.screen.presentingViewController())
 					.is_some_and(|parent| holds_menu(&parent))
 			{
-				return;
+				return false;
 			}
 
 			sheet.stuck = false;
@@ -400,13 +410,19 @@ impl RootController {
 			// 既に外れたか、閉じている途中なら、何も頼まない。
 			if sheet.screen.presentingViewController().is_none() || sheet.screen.isBeingDismissed()
 			{
-				return;
+				return false;
 			}
 
 			sheet.screen.clone()
 		};
 
-		self.leave_sheet(&screen);
+		self.leave_sheet(&screen, true);
+		true
+	}
+
+	/// 最前面のシートが退場の完了を待っているか。
+	pub(in crate::ios) fn has_leaving_sheet(&self) -> bool {
+		(self.ivars().sheets.borrow().last()).is_some_and(|sheet| sheet.phase == Phase::Leaving)
 	}
 
 	/// 届いた指定に合わせて、開いているシートを直す。
@@ -516,6 +532,9 @@ impl RootController {
 				Phase::Closed
 			};
 			sheet.control.text = "closing".to_owned();
+			sheet.round = sheet.round.wrapping_add(1);
+			// この時点の操作を覚える。やり直しは別の実行ループなので、後からは分からない。
+			sheet.operations = timing::operations();
 			sheet.screen.clone()
 		};
 
@@ -536,29 +555,48 @@ impl RootController {
 			return;
 		}
 
-		self.leave_sheet(&screen);
+		self.leave_sheet(&screen, false);
 	}
 
-	/// 閉じる動きを頼み、完了でシートの状態を進める。
-	fn leave_sheet(&self, screen: &SheetScreen) {
+	/// 閉じる動きを頼み、完了でシートの状態を進める。`retry` はメニューの後の頼み直し。
+	fn leave_sheet(&self, screen: &SheetScreen, retry: bool) {
 		let owner = Weak::from_retained(&self.retain());
 		let sender = Weak::from_retained(&screen.retain());
-		// 後から届く完了には、この退場を起こした操作の番号を持たせる。
-		let operations = super::super::timing::operations();
+		let Some((round, operations)) = (self.ivars().sheets.borrow().last())
+			.map(|sheet| (sheet.round, sheet.operations.clone()))
+		else {
+			return;
+		};
+		let (request, completion) = if retry {
+			(
+				"screen.leave retry",
+				"sheet UIKit dismiss completed (retry)",
+			)
+		} else {
+			("screen.leave", "sheet UIKit dismiss completed (initial)")
+		};
+
+		timing::mark_all(&operations, request);
+
+		if holds_menu(screen) {
+			timing::mark_all(&operations, "menu still presented");
+		}
+
 		let done = RcBlock::new(move || {
 			ruvo_host_apple::callback(|| {
-				super::super::timing::mark_all(&operations, "sheet UIKit dismiss completed");
+				let Some((owner, sender)) = owner.load().zip(sender.load()) else {
+					return;
+				};
 
-				if let Some((owner, sender)) = owner.load().zip(sender.load()) {
-					owner.sheet_closed(&sender);
+				timing::mark_all(&operations, completion);
+
+				if !owner.sheet_closed(&sender, round) {
+					timing::mark_all(&operations, "dismiss completion ignored (stale)");
 				}
-			});
-		});
 
-		super::super::timing::mark(if holds_menu(screen) {
-			"screen.leave (menu still presented)"
-		} else {
-			"screen.leave"
+				// 退場を待っていた表示があれば出す。
+				owner.retry_blocked_later();
+			});
 		});
 
 		screen.leave(done);

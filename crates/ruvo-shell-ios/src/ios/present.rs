@@ -87,7 +87,10 @@ impl RootController {
 
 	/// 止まった退場を先に進め、次にシートを下から順に、その後でダイアログを一つ出す。
 	fn present_blocked(&self) {
-		self.retry_stuck_sheet();
+		// 退場を頼み直した回は、ほかの画面を出さない。完了の知らせで続きを出す。
+		if self.retry_stuck_sheet() || self.has_leaving_sheet() {
+			return;
+		}
 
 		// 表示の途中の画面には重ねない。完了の知らせか、次の指でやり直す。
 		if self.top_screen().isBeingPresented() {
