@@ -292,6 +292,9 @@ Unsupported condition	Condição não compatível
 Replace it with a supported at-rule and condition.	Substitua por uma regra @ e uma condição compatíveis.
 Check for missing parentheses, colons or semicolons.	Verifique se faltam parênteses, dois-pontos ou ponto e vírgula.
 Warning {}:{} {} {}	Aviso {}:{} {} {}
+{} is deprecated. Use {}.	{} está obsoleto. Use {}.
+{} is unavailable on {}. Provide {}.	{} não está disponível em {}. Indique {}.
+{} is not exported by ruvo. Try {}.	ruvo não exporta {}. Tente {}.
 \n  Did you mean this property: {}	\n  Você quis dizer esta propriedade? {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Como corrigir: {} ("CSS warnings" em docs/cli.md)
 Type check failed. {}	A verificação de tipos falhou. {}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	Atualiza types/ruvo d
 Type check TypeScript including unused declarations and missing returns	Verifica os tipos do TypeScript, incluindo declarações não usadas e retornos ausentes
 Show names and identifiers of available virtual devices	Mostra nomes e identificadores dos dispositivos virtuais disponíveis
 Diagnose development tools and SDKs	Diagnostica ferramentas de desenvolvimento e SDKs
+Migrate ruvo.config.ts to platform sections	Organizar ruvo.config.ts por plataforma
+Updated ruvo.config.ts to use platform sections	ruvo.config.ts foi organizado por plataforma
+Run ruvo check --fix to migrate ruvo.config.ts	Execute ruvo check --fix para migrar ruvo.config.ts
+ruvo.config.ts is read-only	ruvo.config.ts é somente leitura
+ruvo.config.ts changed while migrating. Try again	ruvo.config.ts mudou durante a migração. Tente novamente
 Check TypeScript types, TSX and CSS, and dependencies	Verifica tipos do TypeScript, TSX e CSS, e dependências
 Build an app that does not connect to the development server	Compila um app que não se conecta ao servidor de desenvolvimento
 Output directory inside the project (default: dist/<platform>)	Pasta de saída dentro do projeto (padrão: dist/<platform>)
@@ -653,3 +661,5 @@ Upload failed. The app must first be created in Play Console, and the service ac
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Defina signing.ios.identity e signing.ios.provisioningProfile, ou nenhum para assinatura automática
 No answer was entered	Nenhuma resposta foi digitada
 Checking packages	Verificando pacotes
+ruvo {} is up to date	ruvo {} já está atualizado
+Using ruvo {}	Usando o ruvo {}

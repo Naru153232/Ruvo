@@ -292,6 +292,9 @@ Unsupported condition	Điều kiện không được hỗ trợ
 Replace it with a supported at-rule and condition.	Thay bằng at-rule và điều kiện được hỗ trợ.
 Check for missing parentheses, colons or semicolons.	Kiểm tra dấu ngoặc, dấu hai chấm hoặc chấm phẩy bị thiếu.
 Warning {}:{} {} {}	Cảnh báo {}:{} {} {}
+{} is deprecated. Use {}.	{} không còn được khuyến nghị. Hãy dùng {}.
+{} is unavailable on {}. Provide {}.	{} không khả dụng trên {}. Hãy chỉ định {}.
+{} is not exported by ruvo. Try {}.	ruvo không xuất {}. Hãy thử {}.
 \n  Did you mean this property: {}	\n  Ý bạn là thuộc tính này: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Cách sửa: {} ("CSS warnings" trong docs/cli.md)
 Type check failed. {}	Kiểm tra kiểu thất bại. {}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	Cập nhật types/ru
 Type check TypeScript including unused declarations and missing returns	Kiểm tra kiểu TypeScript, gồm cả khai báo không dùng và return bị thiếu
 Show names and identifiers of available virtual devices	Hiện tên và mã định danh của các thiết bị ảo có sẵn
 Diagnose development tools and SDKs	Chẩn đoán công cụ phát triển và SDK
+Migrate ruvo.config.ts to platform sections	Sắp xếp ruvo.config.ts theo nền tảng
+Updated ruvo.config.ts to use platform sections	Đã sắp xếp ruvo.config.ts theo nền tảng
+Run ruvo check --fix to migrate ruvo.config.ts	Chạy ruvo check --fix để chuyển đổi ruvo.config.ts
+ruvo.config.ts is read-only	ruvo.config.ts chỉ cho phép đọc
+ruvo.config.ts changed while migrating. Try again	ruvo.config.ts đã thay đổi trong khi chuyển đổi. Hãy thử lại
 Check TypeScript types, TSX and CSS, and dependencies	Kiểm tra kiểu TypeScript, TSX, CSS và phụ thuộc
 Build an app that does not connect to the development server	Build ứng dụng không kết nối tới máy chủ phát triển
 Output directory inside the project (default: dist/<platform>)	Thư mục đầu ra trong dự án (mặc định: dist/<platform>)
@@ -653,3 +661,5 @@ Upload failed. The app must first be created in Play Console, and the service ac
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Đặt cả signing.ios.identity và signing.ios.provisioningProfile, hoặc bỏ cả hai để ký tự động
 No answer was entered	Chưa nhập câu trả lời nào
 Checking packages	Đang kiểm tra gói
+ruvo {} is up to date	ruvo {} đã là phiên bản mới nhất
+Using ruvo {}	Đang dùng ruvo {}

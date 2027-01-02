@@ -102,6 +102,9 @@ pub enum Command {
 	},
 	/// Check TypeScript types, TSX and CSS, and dependencies
 	Check {
+		/// Migrate ruvo.config.ts to platform sections
+		#[arg(long)]
+		fix: bool,
 		#[arg(long, default_value = ".")]
 		root: PathBuf,
 		#[arg(long)]
@@ -175,7 +178,10 @@ impl Command {
 	/// 始める前に、表示言語を尋ねてよいかを返す。出力を機械が読む場合は尋ねない。
 	pub fn asks_language(&self) -> bool {
 		match self {
-			Command::Language { .. } | Command::Version | Command::Consolidate => false,
+			Command::Language { .. }
+			| Command::Version
+			| Command::Upgrade
+			| Command::Consolidate => false,
 			Command::Inspect { json, .. }
 			| Command::Benchmark { json, .. }
 			| Command::Lint { json, .. }
@@ -213,6 +219,20 @@ impl Command {
 			| Command::Check { json, .. }
 			| Command::Lint { json, .. }
 			| Command::Doctor { json, .. } => !json,
+			_ => false,
+		}
+	}
+
+	/// アプリを起動・コンパイル・チェックするコマンドで、開発版の表示を足してよいか。
+	pub fn announces_version(&self) -> bool {
+		match self {
+			Command::Dev { .. } | Command::Setup { .. } => true,
+			Command::Inspect { json, .. }
+			| Command::Benchmark { json, .. }
+			| Command::Lint { json, .. }
+			| Command::Check { json, .. }
+			| Command::Build { json, .. } => !json,
+			Command::Test(test) => !test.json,
 			_ => false,
 		}
 	}

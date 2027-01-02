@@ -9,7 +9,11 @@ import { defineConfig } from "ruvo/config";
 export default defineConfig({
 	name: "カウンター",
 	version: "1.0.0",
-	appId: "com.example.counter",
+	publicEnv: [],
+	secretEnv: [],
+	ios: { appId: "com.example.counter" },
+	android: { appId: "com.example.counter" },
+	macos: { appId: "com.example.counter" },
 	platforms: ["macos", "ios", "android", "web"],
 	development: {
 		hotReload: true,
@@ -23,6 +27,24 @@ export default defineConfig({
 	},
 });
 ```
+
+## 以前の設定を移す
+
+`ruvo check` で移行できる設定が見つかったら、`ruvo check --fix` で移せます。
+`ruvo dev` の通常起動と `ruvo update` でも移行します。`--frozen` または環境変数
+`CI`、`RUVO_NO_UPDATE`、`RUVO_NO_INSTALL` を指定した起動では自動で変更しません。
+`ruvo check --json` では、移行が必要なら `configMigration` が `"available"`、
+`--fix` で実行した場合は `"applied"` になります。
+
+- 共通の `appId` は iOS、Android、macOS、Windows、Linux に、`signing.ios` は
+  `ios.signing` など各 OS の欄に移します。以前の共通指定も引き続き読めます。
+- `alternateIcons` と `splash` は iOS と Android、`infoPlist` と
+  `permissions.messages` は iOS と macOS に移します。後者の移行先は
+  `ios.permissions`、`macos.permissions` です。
+- 各 OS に指定した値が優先されます。上書きされていた共通値はコメントに残します。
+  コメントの位置や字下げは変わることがあります。すでに移行済みなら書き込みません。
+- `publicEnv` と `secretEnv` は登録を保持し、省略されたリストにだけ `[]` を補います。
+  詳しくは[公開設定の移行](../use/public-env.md)を参照してください。
 
 ## 値の意味
 

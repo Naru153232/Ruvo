@@ -10,12 +10,16 @@ use std::process::{Child, Command, Stdio};
 use anyhow::{Context, Result, bail, ensure};
 use ruvo_compiler::Compiler;
 
+mod components;
+
 /// 雛形の画面。文は英語で、表示言語に訳して置く。
 const APP: &str = include_str!("../template/App.tsx");
 /// 作成したアプリで AI と人が読む書き方の早見表。
 const GUIDE: &str = include_str!("../../../docs/ai-guide.md");
 /// 雛形の画面のスタイル。コメントは表示言語に訳して置く。
 const CSS: &str = include_str!("../template/App.module.css");
+/// 対象ごとのアプリ ID、配布用の署名、公開設定の例。
+const SETTINGS: &str = include_str!("../template/ruvo.config.ts");
 /// 最初に実行するファイル。`render` で画面を表示する。
 const INDEX: &str = include_str!("../template/index.ts");
 /// 雛形の画面に表示するロゴ。
@@ -42,47 +46,11 @@ fn app_config(name: &str) -> String {
 
 	// 表示名は 60 文字まで。name_of を通った名前は ASCII だけになる。
 	let title = &name[..name.len().min(60)];
-	let language = language::current();
-	let lines = [
-		"App settings. Every item is optional.",
-		"App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.",
-		"Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.",
-		"The first file to run. Without it, src/App.tsx is used.",
-	]
-	.map(|line| localized(language, line));
 
-	format!(
-		"// {}
-import {{ defineConfig }} from \"ruvo/config\";
-
-export default defineConfig({{
-	// {}
-	appId: \"com.ruvo.{id}\",
-	name: \"{title}\",
-	version: \"0.1.0\",
-	buildNumber: 1,
-	publicEnv: [],
-	secretEnv: [],
-	// icon: \"icon.png\",
-
-	// {}
-	entry: \"src/index.ts\",
-
-	// ios: {{ permissions: {{ camera: \"...\" }}, infoPlist: {{ NSMicrophoneUsageDescription: \"...\" }} }},
-	// android: {{ orientation: \"portrait\" }},
-	// web: {{ description: \"...\" }},
-
-	// {}
-	// signing: {{
-	// 	android: {{ keystore: \"upload.jks\", keyAlias: \"upload\" }},
-	// 	ios: {{ identity: \"Apple Distribution: ...\", provisioningProfile: \"app.mobileprovision\" }},
-	// 	macos: {{ identity: \"Developer ID Application: ...\" }},
-	// 	windows: {{ thumbprint: \"...\" }},
-	// }},
-}});
-",
-		lines[0], lines[1], lines[3], lines[2]
-	)
+	// フォルダ名は翻訳せず、名前に使えない記号を含む目印にだけ値を入れる。
+	localized(language::current(), SETTINGS)
+		.replace("$title", title)
+		.replace("$id", &id)
 }
 
 /// パスの末尾だけをアプリ名とし、Windows でも利用できる名前に限定する。
@@ -280,8 +248,7 @@ pub fn has_typescript(root: &Path, source: &Path) -> bool {
 
 /// 依存解決と CSS を Rust で検査し、型検査ではユーザーのビルド成果物を生成しない。
 pub fn check(root: &Path, source: &Path, entry: &str) -> Result<()> {
-	crate::config::Config::load(root)?;
-	checked(root, source, entry).map(|_| ())
+	validate(root, source, entry, Check::Project).map(drop)
 }
 
 /// 配布処理でも、型検査した直後の変換結果をそのまま使う。
@@ -344,6 +311,7 @@ fn type_errors(output: &str) -> String {
 /// 型検査に加える診断と、変換結果をディスクに保存するかを決める。
 enum Check {
 	Build,
+	Project,
 	Lint,
 	Benchmark,
 }
@@ -358,7 +326,7 @@ fn start_typecheck(
 	// 前回の型検査の記録を使い、変わったファイルとその影響先だけを調べ直す。
 	// 記録の照合は TypeScript が行う。指定の違う lint とは別のファイルにする。
 	let (record, flags): (&str, &[&str]) = match check {
-		Check::Build | Check::Benchmark => ("typecheck.tsbuildinfo", &[]),
+		Check::Build | Check::Project | Check::Benchmark => ("typecheck.tsbuildinfo", &[]),
 		Check::Lint => (
 			"lint.tsbuildinfo",
 			&[
@@ -442,12 +410,27 @@ fn validate(
 
 	let output = type_errors(&String::from_utf8_lossy(&checked.stdout));
 
-	if !checked.status.success() {
-		// 表示は呼び出し元で行う。`--json` では位置を分けて返す。
-		return Err(crate::report::TypeErrors::parse(&root, output).into());
+	let errors = if checked.status.success() {
+		eprint!("{output}");
+		None
+	} else {
+		Some(crate::report::TypeErrors::parse(&root, output))
+	};
+
+	if matches!(check, Check::Project | Check::Lint) {
+		components::report(
+			&compiler,
+			settings.platforms.as_deref(),
+			errors
+				.as_ref()
+				.map_or(&[], |errors| errors.diagnostics.as_slice()),
+		);
 	}
 
-	eprint!("{output}");
+	if let Some(errors) = errors {
+		// 表示は呼び出し元で行う。`--json` では位置を分けて返す。
+		return Err(errors.into());
+	}
 
 	crate::styles::report(&root, &update.styles);
 	report_packages(&compiler);
@@ -537,6 +520,7 @@ pub fn update(root: &Path, source: &Path) -> Result<()> {
 		crate::deps::update_packages(&root, source)?;
 	}
 
+	crate::config::migrate(&root, true, false)?;
 	let changed = crate::updates::changes(&before, &crate::updates::installed(&root));
 	let types_changed = legacy && fs::read(&marker).ok() != types_before;
 

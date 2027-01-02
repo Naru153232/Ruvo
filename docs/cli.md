@@ -8,11 +8,12 @@
 |---|---|
 | `bun create ruvo my-app` / `npm create ruvo my-app` | [`create-ruvo`](use/create-ruvo.md) が `ruvo init my-app` を呼ぶ（`create-ruvo` の公開前は使えない） |
 | `ruvo init my-app` | フォルダーを作り、Hello Ruvo のアプリ(TSX、CSS、SDK 型、厳格な tsconfig、package.json)を置く。名前を省くと今いるフォルダーで初期化する。既存のソースやプロジェクト設定との衝突時は中止する |
-| `ruvo upgrade` | CLI 本体を最新の版にする。npm、bun、pnpm、yarn のうち入れた方法で更新し、クローンから入れた場合は `git pull` と `cargo install` をする。PATH に別の `ruvo` があれば1つにまとめる |
+| `ruvo upgrade` | CLI 本体を最新の版にする。npm、bun、pnpm、yarn のうち入れた方法で更新し、クローンでは `git pull --ff-only` の後に実行中の CLI のコミットと SDK の版を照合する。最新版なら一行だけ表示して終了する。更新したときだけ PATH にある別の `ruvo` をまとめる |
 | `ruvo update` | CLI 本体に新しい版があれば先に更新し（クローンから入れた場合は `git pull` と `cargo install`。Windows は `ruvo upgrade` の手順）、アプリの npm の依存を package.json の版の範囲内で更新し、`ruvo`（以前のプロジェクトでは `types/ruvo`）をこの CLI の版にして以後も CLI の版に合わせる。版が変わったパッケージだけを `名前 旧 → 新` で表示し、なければ 1 行で知らせる。版を固定した依存とアプリの実装は変更しない。クローンから入れた CLI は、依存を `<=版` で指定して npm にある版を解決し、`node_modules/ruvo` には手元の SDK を置く（手元にもなければ SDK は黙って変えない） |
 | 更新の速さ | `ruvo update` は直接の依存の最新版だけを先に並行して調べ、すべて最新ならパッケージ管理の更新は動かさない（独自の取得先の設定がある場合は常に動かす） |
 | 開発版の優先 | クローンから入れた開発版があれば、npm などで入れた版より常に優先する（`ruvo update` も開発版で実行する） |
 | `ruvo version` | 実行中のバージョンを表示する。クローンから入れた場合は `0.1.0 (dev.3 1a2b3c4)` のように、入れるたびに増える開発版の番号とコミットを付ける（npm 版は版だけ） |
+| 開発版の表示 | クローンから入れた開発版は、`dev`・`build`・`check`・`lint`・`test`・`setup`・`inspect`・`benchmark` の前に `ruvo 0.1.26 (dev.3 1a2b3c4) を使用しています` のように標準エラーへ一度表示する（npm 版と `--json` では出さない） |
 | `ruvo doctor web --json` | ツール、SDK、Rust ターゲット等の検査結果を表示する |
 | `ruvo devices ios --json` | 端末名と識別子を列挙する。android では AVD 名、引数なしでは両方を調べる |
 | `ruvo setup macos web` | 開発ホストをコンパイルしてキャッシュする |
@@ -21,6 +22,12 @@
 | `ruvo cache --prune --limit-mib 1024` | [整理候補](setup-and-cache.md)を表示する。実際に削除する場合だけ `--apply` を付ける |
 
 CLI のソース参照先は `--source`、`RUVO_SOURCE`、CLI をコンパイルした場所の順です。npm 版は起動役が `@ruvodev/source` を指定し、指定がなければ同じ版を取得します。保存先は `RUVO_HOME` で変更できます。`setup` はプロジェクトを指定せずに実行できます。
+
+## 設定の移行
+
+`ruvo check` は移せる設定を案内します。`ruvo check --fix`、通常の `ruvo dev` と
+`ruvo update` では [ruvo.config.ts](api/configuration.md) の指定を各 OS の欄に移します。
+登録済みの公開設定を維持し、未登録の環境変数を公開することはありません。
 
 ## 起動
 
@@ -69,7 +76,7 @@ iOS と macOS のアプリを作って動かすには、Xcode を入れた Mac �
 
 ## JSON 出力
 
-`check`、`lint`、`test`、`build` に `--json` を付けると、標準出力に 1 つの JSON を書きます。途中経過、警告、ホストの出力、型エラーの原文は標準エラーに出ます。終了コードは指定しない場合と同じです。CSS の警告は `diagnostics` に含みません。引数の誤りは JSON にせず、終了コード 2 になります。
+`check`、`lint`、`test`、`build` に `--json` を付けると、標準出力に 1 つの JSON を書きます。途中経過、警告、ホストの出力、型エラーの原文は標準エラーに出ます。終了コードは指定しない場合と同じです。CSS とコンポーネントの警告は `diagnostics` に含みません。引数の誤りは JSON にせず、終了コード 2 になります。
 
 ```json
 {"ok":false,"command":"check","error":"…","diagnostics":[{"file":"src/App.tsx","line":12,"column":5,"code":"RUVO-TS-2322","message":"TS2322 …"}]}
@@ -139,6 +146,29 @@ Web は HTML、JS、CSS、WASM、リソースを同じ場所から HTTP で配�
 
 コマンドが成功すると終了コード 0、実行時の失敗には 1、コマンドライン引数の形式エラーには 2 を返します。`dev` は編集時のエラーを表示し、修正と再保存を待ちます。
 
+## コンポーネントの警告
+
+`ruvo check` と `ruvo lint` は、アプリから読み込む JSX / TSX 内で使っている部品について、ファイル名、行、列、コード、代替案を標準エラーに表示します。警告だけで検査が失敗することはありません。
+
+| コード | 意味と対処 |
+|---|---|
+| `RUVO-UI-001` | 非推奨の部品。`NativeBottomTabs` は `ruvo/bottom-tabs` の `BottomTabs` に移行し、`appearance="glass"` を指定します。`NativeBottomTab.View` は `BottomTab.View` に `options={{ appearance: "glass" }}` を指定し、子を `BottomTab.Item` に変えます。`Tabs` は `Tab.View` と `Tab.Item`、`GlassPanel` は `GlassView` と `Text` に移行します。 |
+| `RUVO-UI-002` | 設定の `platforms` に指定したすべての対象で表示できない部品。`SymbolView` は iOS と macOS、`AppleSignInButton` は iOS、`WebView` と `PdfView` は iOS、macOS、Android、Web で表示できます。ほかの環境には `fallback` を用意します。 |
+| `RUVO-UI-003` | `ruvo` から直接読み込めない名前。たとえば `WebView` は `ruvo/web-view` から読み込み、`TextInput` には `Input` を検討してください。該当する型エラーがあり候補が分かる場合に表示します。型エラーの終了コードと診断は維持します。 |
+
+たとえば、Web 専用のアプリで [SymbolView](use/symbol-view.md) を使う場合は、同じ意味の文字や画像を用意できます。
+
+```tsx
+import { SymbolView, Text } from "ruvo";
+
+// シンボルを表示できない環境には文字を表示する。
+export default function App() {
+	return <SymbolView name="house" fallback={<Text>ホーム</Text>} />;
+}
+```
+
+名前付き import の別名と名前空間 import を区別します。型だけの参照、コメント、同名のローカル部品は対象外です。OS の警告は `platforms` の指定がない場合、対応する OS が含まれる場合、`fallback` や属性の展開がある場合、`if`、三項演算子、短絡評価による条件分岐の内側では表示しません。独自のラッパーや実行時に決まる表示までは追跡しません。
+
 ## CSS の警告
 
 Engine が読めない CSS があると、`check`、`lint`、`build`、`dev` などはファイル名、行番号、コード、該当行、解決方法を標準エラーに表示します。対応している内容は [CSS 対応表](css-compatibility.md) を参照してください。
@@ -198,7 +228,11 @@ yarn 2 は、yarn 自体が TypeScript 5 をインストールできません（
 
 `dev`、`build`、`check`、`lint`、`test`、`setup`、`update` は、始める前に npm の最新版を調べます（待つのは最大 1.5 秒）。新しい版があれば、npm、bun、pnpm、yarn でグローバルに入れた CLI を、入れた方法で更新してから実行します。プロジェクトの依存に入れた CLI は、知らせるだけです。`ruvo init` で作ったアプリ（package.json の `"ruvoSdk": "cli"`）と `@latest` で依存するアプリは、SDK も CLI の版まで更新します。版を指定したほかの依存は変えません。クローンから入れた CLI は、手元の SDK を使います。CLI が変わると、次の `dev` は開発ホストをビルドし直します。
 
-オフラインのとき、`--json`、`--frozen`、環境変数 `CI`、`RUVO_NO_UPDATE` があるときは、更新せずに進みます。`--help`、`-h`、`--version` で説明や版を表示する場合も更新しません。クローンの本体を更新するのは、明示的に `ruvo update` や `ruvo upgrade` を実行したときです。
+オフラインのとき、`--json`、`--frozen`、環境変数 `CI`、`RUVO_NO_UPDATE` があるときは、更新せずに進みます。`--help`、`-h`、`--version` で説明や版を表示する場合も更新しません。
+
+クローンからインストールした場合も、`ruvo dev ios` などの起動前に配信元を確認します。対象は `dev`、`build`、`check`、`lint`、`test`、`setup` です。Windows 以外の Cargo のインストール先で、`origin/main` を追跡する `main` に手元の変更や未送信コミットがない場合に限ります。配信元の確認は最大 1.5 秒です。新しいコミットがあれば早送りで取り込み、CLI を入れ直して同じ引数で一度だけ起動します。手動で取り込んだ変更も対象です。更新できなかった場合は手元の本体で続けます。
+
+作業用ブランチ、`--source`、`RUVO_SOURCE`、`RUVO_BIN`、`RUVO_NO_INSTALL` の指定時もクローンの起動時更新を省きます。手動で CLI を更新するには `ruvo upgrade` を実行してください。
 
 `ruvo update` で CLI が直接編集するのは `package.json` の `dependencies.ruvo` と `ruvoSdk` です。最初の依存更新が失敗したときは、更新のために先に変えた指定を元に戻します。途中でほかの変更が入った場合は上書きしません。
 
@@ -208,7 +242,9 @@ yarn 2 は、yarn 自体が TypeScript 5 をインストールできません（
 
 ## 版が変わらないとき
 
-別の方法で入れた `ruvo` が PATH に複数あると、`dev`、`build`、`check`、`lint`、`test`、`setup`、`doctor`、`upgrade` のときに自動で1つにまとめます。一番後に入れたもの（同じ時刻なら版が新しいもの）を残し、ほかは入れた道具（cargo、npm、bun、pnpm、yarn）で削除します。`RUVO_NO_UPDATE`、`RUVO_NO_INSTALL`、`RUVO_BIN`、`CI` を指定したときと、`--json`、`--frozen` では何も削除しません。入れ方が分からないものとプロジェクトの依存にあるものは削除せず、`upgrade` のときに場所を知らせます。
+`ruvo upgrade` で最新版と分かったら、再ビルド、開発版の番号の更新、ほかの CLI の整理を行いません。先に手動で `git pull` していても、本体が古ければ入れ直します。Windows のクローン版は更新が必要な場合にコマンドを案内します。
+
+別の方法で入れた `ruvo` が PATH に複数あると、`dev`、`build`、`check`、`lint`、`test`、`setup`、`doctor` の実行時と `upgrade` で更新した直後に、自動で1つにまとめます。一番後に入れたもの（同じ時刻なら版が新しいもの）を残し、ほかは入れた道具（cargo、npm、bun、pnpm、yarn）で削除します。`RUVO_NO_UPDATE`、`RUVO_NO_INSTALL`、`RUVO_BIN`、`CI` を指定したときと、`--json`、`--frozen` では何も削除しません。入れ方が分からないものとプロジェクトの依存にあるものは削除せず、`upgrade` のときに場所を知らせます。
 
 ソースから `node scripts/install.ts` で入れたときは、その場でまとめます。`cargo install` を直接使ったときは、続けて `~/.cargo/bin/ruvo consolidate` を実行します（PATH で先にある古い `ruvo` には、この機能がないことがあるため）。`target/release/ruvo` のようにビルドした場所から直接実行するものは、削除の対象にしません。
 

@@ -7,7 +7,7 @@ use crate::{Diagnostics, Module, script};
 
 mod imports;
 
-pub(crate) use imports::split_imports;
+pub(crate) use imports::{missing_export, split_imports};
 
 /// 型検査で使うファイル名と、埋め込むファイル名を一度だけ指定する。
 macro_rules! source {

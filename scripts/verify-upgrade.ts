@@ -1,11 +1,11 @@
 /**
- * `ruvo upgrade` が呼ぶコマンドを代役で調べる。git の更新も cargo の導入も実際には行わない。
- * PATH を代役だけのフォルダーにするため、本物の git と cargo は見つからない。
+ * `ruvo upgrade` の表示と外部コマンドを確かめる。実際の Git はビルド元の ID を読むだけ。
+ * CLI の PATH には代役だけを置き、利用者の Git や cargo、開発版の番号には触れない。
  *
  * 使い方: node --experimental-strip-types scripts/verify-upgrade.ts [ruvo の場所]
  */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -13,49 +13,89 @@ import { recordBuild } from "./lib/dev-version.ts";
 
 const cli = resolve(process.argv[2] ?? "target/release/ruvo");
 
-// Windows の upgrade は手順を表示するだけで、コマンドを呼ばない。
+// Windows は実行中の本体を置き換えられず、シェルの代役も使えない。
 if (process.platform !== "win32") {
+	const commit = execFileSync("git", ["rev-parse", "--verify", "HEAD"], { encoding: "utf8" }).trim();
 	const scratch = mkdtempSync(join(tmpdir(), "ruvo-upgrade-"));
 	const log = join(scratch, "calls.log");
 	const home = join(scratch, "home");
+	const env = { PATH: scratch, HOME: scratch, RUVO_HOME: home, CARGO_HOME: join(scratch, "cargo-home") };
+	const pull = "git pull --ff-only --quiet";
+	const identify = "git rev-parse --verify HEAD";
+	const install = "cargo install --locked --path crates/ruvo-cli";
+
+	/** 更新を一回行い、その回だけの呼び出しを作業場所と共に確かめる。 */
+	function upgrade(head: string, language = "ja", failure = "") {
+		writeFileSync(log, "");
+		const result = spawnSync(cli, ["upgrade"], {
+			cwd: scratch,
+			env: { ...env, RUVO_LANG: language, MOCK_HEAD: head, MOCK_FAILURE: failure },
+			encoding: "utf8",
+		});
+		const calls = readFileSync(log, "utf8").trim().split("\n").map((line) => line.split("|"));
+
+		for (const [folder] of calls) {
+			assert.equal(folder, realpathSync("."));
+		}
+
+		return { ...result, calls: calls.map((call) => call[1]) };
+	}
 
 	try {
 		for (const name of ["git", "cargo"]) {
 			const stub = join(scratch, name);
-
 			const reply = name === "git"
-				? 'if [ "$1" = rev-parse ]; then echo a1b2c3d; fi'
+				? `case "$1 $2" in
+  "pull --ff-only") if [ "$MOCK_FAILURE" = pull ]; then echo offline >&2; exit 1; fi ;;
+  "rev-parse --verify") [ -n "$MOCK_HEAD" ] || exit 1; echo "$MOCK_HEAD" ;;
+  "rev-parse --short") [ -n "$MOCK_HEAD" ] || exit 1; echo a1b2c3d ;;
+  *) exit 2 ;;
+esac`
 				: 'echo "$RUVO_DEV_VERSION" > "$HOME/version"';
 
 			writeFileSync(stub, `#!/bin/sh\necho "$(pwd -P)|${name} $*" >> "$HOME/calls.log"\n${reply}\n`);
 			chmodSync(stub, 0o755);
 		}
 
-		// 初回導入は TypeScript、更新は Rust が同じ番号の続きから始める。
+		// 同じコミットでは何度呼んでも 1 行だけ。初回の番号は TypeScript が保存する。
 		assert.equal(recordBuild(home), 1);
-		execFileSync(cli, ["upgrade"], {
-			cwd: scratch,
-			env: { PATH: scratch, HOME: scratch, RUVO_HOME: home, CARGO_HOME: join(scratch, "cargo-home") },
-			stdio: ["ignore", "pipe", "inherit"],
-		});
+		const version = execFileSync(cli, ["version"], { env, encoding: "utf8" }).trim();
 
-		const calls = readFileSync(log, "utf8").trim().split("\n").map((line) => line.split("|"));
+		for (const [language, message] of [["ja", "は最新です"], ["en", "is up to date"]]) {
+			const same = upgrade(commit, language);
 
-		assert.deepEqual(calls.map((call) => call[1]), [
-			"git pull --ff-only",
-			"git rev-parse --short HEAD",
-			"cargo install --locked --path crates/ruvo-cli",
-		]);
-		assert.equal(readFileSync(join(scratch, "version"), "utf8").trim(), "dev.2 a1b2c3d");
-		assert.equal(recordBuild(home), 3);
-
-		// すべての呼び出しを CLI を作ったクローンで行う。
-		for (const [folder] of calls) {
-			assert.equal(folder, realpathSync("."));
+			assert.equal(same.status, 0, same.stderr);
+			assert.equal(same.stdout, `${version} ${message}\n`);
+			assert.equal(same.stderr, "");
+			assert.deepEqual(same.calls, [pull, identify]);
+			assert.equal(readFileSync(join(home, "dev-build"), "utf8"), "1");
 		}
+
+		// pull が失敗した場合は「最新」と表示せず、再導入もしない。
+		const failed = upgrade(commit, "en", "pull");
+
+		assert.equal(failed.status, 1);
+		assert.equal(failed.stdout, "");
+		assert.match(failed.stderr, /offline/);
+		assert.deepEqual(failed.calls, [pull]);
+
+		// 先に手動で pull した場合を含め、同じ版の別コミットなら 1 回だけ導入する。
+		const changed = upgrade("a1b2c3d".padEnd(commit.length, "0"));
+
+		assert.equal(changed.status, 0, changed.stderr);
+		assert.deepEqual(changed.calls, [pull, identify, "git rev-parse --short HEAD", install]);
+		assert.equal(readFileSync(join(scratch, "version"), "utf8").trim(), "dev.2 a1b2c3d");
+
+		// ID が分からないときは、従来どおりコミット名を付けずに導入する。
+		const unknown = upgrade("");
+
+		assert.equal(unknown.status, 0, unknown.stderr);
+		assert.deepEqual(unknown.calls, changed.calls);
+		assert.equal(readFileSync(join(scratch, "version"), "utf8").trim(), "dev.3");
+		assert.equal(recordBuild(home), 4);
 	} finally {
 		rmSync(scratch, { recursive: true, force: true });
 	}
 }
 
-console.log("upgrade が呼ぶコマンドを確認しました");
+console.log("upgrade の最新版判定と更新手順を確認しました");

@@ -26,7 +26,8 @@ export default function App() {
 | `brightness()` / `setBrightness(value)` | 画面の明るさ (0 から 1) |
 | `openSettings()` | このアプリの設定画面を開く |
 | `openURL(url)` | https、http、mailto、tel、sms、facetime、maps、itms-apps を OS で開く。押下の処理の中で呼ぶ。空白や日本語は `encodeURI` で符号化する |
-| `appIcon()` / `setAppIcon(name)` | 別のアイコンへの切り替え |
+| `appIcon()` | [アイコンの切り替え](app-icon.md)の可否と現在の名前。既定なら名前は `null` |
+| `setAppIcon(name)` | `alternateIcons` の登録名に切り替える。`null` で既定に戻す |
 | `setIdleTimerDisabled(disabled)` | 自動ロックや画面の消灯を止める |
 
 ## OS ごとの対応

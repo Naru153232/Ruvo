@@ -118,6 +118,52 @@ final class RuvoTests: XCTestCase {
 		visible(app.staticTexts["0"])
 	}
 
+	/// 暦を指で横に払う間の描画の間隔と、外側を指で引いた後の輪の値を調べる。
+	///
+	/// 指を動かしている間の輪の揺れは XCUITest からは読めない。DateTests は操作なしの送りで調べる。
+	func testDateGestures() throws {
+		let app = openSample("dates")
+		let anchor = app.staticTexts["暦の上端"]
+		visible(anchor)
+		app.buttons["計測開始"].tap()
+		visible(app.staticTexts["計測中"])
+		let origin = anchor.coordinate(withNormalizedOffset: .zero)
+		let right = origin.withOffset(CGVector(dx: 280, dy: 200))
+		let left = origin.withOffset(CGVector(dx: 40, dy: 200))
+
+		for (start, end) in [(right, left), (right, left), (left, right)] {
+			start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast,
+				thenHoldForDuration: 0)
+		}
+
+		let result = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "計測結果"))
+			.firstMatch
+		XCTAssertTrue(result.waitForExistence(timeout: 20))
+		// しきい値はシミュレーターで校正していない仮の値。
+		let numbers = result.label.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+		XCTAssertEqual(numbers.count, 2, result.label)
+		XCTAssertLessThan(numbers.first ?? .max, 150, result.label)
+		XCTAssertLessThanOrEqual(numbers.last ?? .max, 3, result.label)
+
+		app.buttons["輪と外側"].tap()
+		visible(app.staticTexts["輪の値 項目10"])
+		let top = app.staticTexts["外側の上端"]
+		visible(top)
+		// 輪より上の余白を引く。
+		let upper = top.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 100, dy: 40))
+		let lower = upper.withOffset(CGVector(dx: 0, dy: 150))
+
+		for _ in 0..<3 {
+			// 慣性で輪が指の開始位置まで来ないように、止めてから離す。
+			lower.press(forDuration: 0.05, thenDragTo: upper, withVelocity: .slow,
+				thenHoldForDuration: 0.2)
+			upper.press(forDuration: 0.05, thenDragTo: lower, withVelocity: .slow,
+				thenHoldForDuration: 0.2)
+		}
+
+		XCTAssertTrue(app.staticTexts["輪の値 項目10"].exists)
+	}
+
 	/// 吹き出しの内外と、通知の文字が重なるボタンを、実際の位置で押す。
 	func testGlass() {
 		let app = openSample("glass")

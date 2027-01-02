@@ -3,9 +3,10 @@
 
 use crate::barrel::Unsplit;
 use crate::script::{Import, Script};
+use crate::ui::Analysis;
 use crate::{UiCounts, WidgetDefinition};
 
-const MAGIC: &str = "ruvo-compiler-cache 4";
+const MAGIC: &str = "ruvo-compiler-cache 5";
 
 /// 変換結果を決める入力。保存した値と完全に一致したときだけ再利用する。
 pub(super) struct Input<'a> {
@@ -53,7 +54,9 @@ pub(super) fn encode(input: &Input<'_>, script: &Script) -> Vec<u8> {
 	field(&mut body, &script.code);
 	field(&mut body, if script.map.is_some() { "1" } else { "0" });
 	field(&mut body, script.map.as_deref().unwrap_or_default());
-	let ui = script.ui.map_or(String::new(), |ui| {
+	let ui = script.ui.as_ref().map_or(String::new(), |analysis| {
+		let ui = analysis.counts;
+
 		format!(
 			"{},{},{}",
 			ui.static_elements, ui.dynamic_elements, ui.static_leaves
@@ -61,6 +64,16 @@ pub(super) fn encode(input: &Input<'_>, script: &Script) -> Vec<u8> {
 	});
 
 	field(&mut body, &ui);
+
+	if let Some(analysis) = &script.ui {
+		let components = if analysis.components.is_empty() {
+			String::new()
+		} else {
+			serde_json::to_string(&analysis.components).expect("component names and positions")
+		};
+
+		field(&mut body, &components);
+	}
 	field(&mut body, &script.imports.len().to_string());
 
 	for import in &script.imports {
@@ -215,7 +228,17 @@ pub(super) fn decode(bytes: &[u8], input: &Input<'_>) -> Option<Script> {
 	let code = reader.field()?.to_string();
 	let has_map = reader.flag()?;
 	let map = reader.field()?;
-	let ui = ui(reader.field()?)?;
+	let ui = match ui(reader.field()?)? {
+		Some(counts) => {
+			let components = match reader.field()? {
+				"" => Vec::new(),
+				text => serde_json::from_str(text).ok()?,
+			};
+
+			Some(Analysis { counts, components })
+		}
+		None => None,
+	};
 	let count: usize = reader.field()?.parse().ok()?;
 
 	// 指定子、解決先、公開名の有無で 1 件は 10 バイト以上。件数が壊れていれば確保せずに外す。
@@ -285,10 +308,17 @@ mod tests {
 	fn parts() -> (String, Vec<u8>) {
 		let script = Script {
 			uses_public_env: false,
-			ui: Some(UiCounts {
-				static_elements: 1,
-				dynamic_elements: 2,
-				static_leaves: 3,
+			ui: Some(Analysis {
+				counts: UiCounts {
+					static_elements: 1,
+					dynamic_elements: 2,
+					static_leaves: 3,
+				},
+				components: vec![crate::ComponentUse {
+					component: crate::Component::Tabs,
+					line: 3,
+					column: 9,
+				}],
 			}),
 			code: "const a = 1;\n".to_string(),
 			map: Some("{}".to_string()),
@@ -341,7 +371,11 @@ mod tests {
 		assert_eq!(head, format!("{MAGIC}\n"));
 		assert_eq!(script.code, "const a = 1;\n");
 		assert_eq!(script.map.as_deref(), Some("{}"));
-		assert_eq!(script.ui.unwrap().static_leaves, 3);
+		let ui = script.ui.unwrap();
+
+		assert_eq!(ui.counts.static_leaves, 3);
+		assert_eq!(ui.components[0].component, crate::Component::Tabs);
+		assert_eq!((ui.components[0].line, ui.components[0].column), (3, 9));
 		assert_eq!(script.imports.len(), 1);
 		assert_eq!(script.imports[0].specifier, "./b");
 		assert_eq!(script.imports[0].id, "src/b.ts");

@@ -4,6 +4,7 @@ import { withParts } from "ruvo/jsx-runtime";
 import { modalEvents } from "ruvo/modal-events";
 import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
+import { Platform } from "ruvo/environment";
 import { place } from "ruvo/context-menu";
 import { CALENDAR_PARTS, DateDisplay, LIST_PARTS, POPUP_PARTS } from "ruvo/date-display";
 import type { CalendarPart, ListPart, PickerDisplay, PopupPart } from "ruvo/date-display";
@@ -583,7 +584,10 @@ const PlainDate: Component<Omit<DatePickerProps, "display">> = (props) => {
 		// 範囲が逆のときは OS に渡せないので、Ruvo が描く。
 		if (isDay(from) && isDay(to) && from <= to) {
 			return jsx(MomentField, {
-				...rest, kind: "date", value, initial: dayText(new Date())!, min: from, max: to,
+				...rest, kind: "date", value, initial: dayText(new Date())!,
+				// 手動の一覧だけに使う便宜上の年数で OS の候補を制限しない。
+				min: lowest !== undefined || minYear !== undefined ? from : undefined,
+				max: highest !== undefined || maxYear !== undefined ? to : undefined,
 				hint: "YYYY-MM-DD", disabled, change,
 			});
 		}
@@ -604,6 +608,21 @@ const PlainDate: Component<Omit<DatePickerProps, "display">> = (props) => {
 	return view("ruvo-picker", { ...rest, children });
 };
 
+/** iOS では開く欄を Ruvo が描き、選択画面だけを UIKit に任せられる。 */
+export function keepPickerDialog(props: VNode["props"], parts: readonly string[]): boolean {
+	if (Platform.os !== "ios" || props.display !== undefined) {
+		return false;
+	}
+
+	if (!hasDialog("date") && !hasDialog("time")) {
+		return false;
+	}
+
+	// 既定の表示には輪の帯がない。候補の一覧などを装飾したときは従来どおり Ruvo が描く。
+	return parts.every((name) =>
+		name === "ruvo-select-trigger" || name === "ruvo-wheel-band");
+}
+
 withParts(Select, {
 	trigger: "ruvo-select-trigger",
 	overlay: "ruvo-menu-overlay",
@@ -611,5 +630,7 @@ withParts(Select, {
 	option: "ruvo-select-option",
 }, true);
 withParts(Tabs, { list: "ruvo-tab-list", tab: "ruvo-tab", panel: "ruvo-tab-panel" });
-withParts(TimePicker, { ...POPUP_PARTS, ...LIST_PARTS }, true);
-withParts(DatePicker, { ...CALENDAR_PARTS, ...POPUP_PARTS, ...LIST_PARTS }, true);
+withParts(TimePicker, { ...POPUP_PARTS, ...LIST_PARTS }, true, keepPickerDialog);
+withParts(DatePicker, {
+	...CALENDAR_PARTS, ...POPUP_PARTS, ...LIST_PARTS,
+}, true, keepPickerDialog);

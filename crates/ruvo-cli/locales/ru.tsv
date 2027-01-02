@@ -292,6 +292,9 @@ Unsupported condition	Неподдерживаемое условие
 Replace it with a supported at-rule and condition.	Замените на поддерживаемое at-правило и условие.
 Check for missing parentheses, colons or semicolons.	Проверьте, не пропущены ли скобки, двоеточия или точки с запятой.
 Warning {}:{} {} {}	Предупреждение {}:{} {} {}
+{} is deprecated. Use {}.	Компонент {} устарел. Используйте {}.
+{} is unavailable on {}. Provide {}.	Компонент {} недоступен на платформе {}. Укажите {}.
+{} is not exported by ruvo. Try {}.	ruvo не экспортирует {}. Попробуйте {}.
 \n  Did you mean this property: {}	\n  Возможно, вы имели в виду свойство: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Как исправить: {} («CSS warnings» в docs/cli.md)
 Type check failed. {}	Проверка типов не пройдена. {}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	Обновляет ty
 Type check TypeScript including unused declarations and missing returns	Проверяет типы TypeScript, включая неиспользуемые объявления и пропущенные return
 Show names and identifiers of available virtual devices	Показывает имена и идентификаторы доступных виртуальных устройств
 Diagnose development tools and SDKs	Диагностирует инструменты разработки и SDK
+Migrate ruvo.config.ts to platform sections	Разнести настройки ruvo.config.ts по платформам
+Updated ruvo.config.ts to use platform sections	Настройки ruvo.config.ts разделены по платформам
+Run ruvo check --fix to migrate ruvo.config.ts	Выполните ruvo check --fix для переноса настроек ruvo.config.ts
+ruvo.config.ts is read-only	Файл ruvo.config.ts доступен только для чтения
+ruvo.config.ts changed while migrating. Try again	Файл ruvo.config.ts изменён во время переноса. Повторите попытку
 Check TypeScript types, TSX and CSS, and dependencies	Проверяет типы TypeScript, TSX, CSS и зависимости
 Build an app that does not connect to the development server	Собирает приложение, не подключающееся к серверу разработки
 Output directory inside the project (default: dist/<platform>)	Каталог вывода внутри проекта (по умолчанию: dist/<platform>)
@@ -653,3 +661,5 @@ Upload failed. The app must first be created in Play Console, and the service ac
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Задайте и signing.ios.identity, и signing.ios.provisioningProfile, или не задавайте ни одного для автоподписи
 No answer was entered	Ничего не введено
 Checking packages	Проверка пакетов
+ruvo {} is up to date	Установлена последняя версия ruvo {}
+Using ruvo {}	Используется ruvo {}

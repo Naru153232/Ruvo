@@ -292,6 +292,9 @@ Unsupported condition	未対応の条件
 Replace it with a supported at-rule and condition.	対応している @ ルールと条件に置き換えてください。
 Check for missing parentheses, colons or semicolons.	括弧、コロン、セミコロンの抜けを確認してください。
 Warning {}:{} {} {}	警告 {}:{} {} {}
+{} is deprecated. Use {}.	{} は非推奨です。{} に移行してください。
+{} is unavailable on {}. Provide {}.	{} は {} で使えません。{} を指定してください。
+{} is not exported by ruvo. Try {}.	{} は ruvo から直接読み込めません。{} を試してください。
 \n  Did you mean this property: {}	\n  次のプロパティではありませんか: {candidate}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  解決方法: {}（docs/cli.md の「CSS の警告」）
 Type check failed. {}	型検査に失敗しました。{err:#}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	生成したプロジ
 Type check TypeScript including unused declarations and missing returns	未使用の宣言や戻り値の漏れも含めて TypeScript を検査する
 Show names and identifiers of available virtual devices	利用可能な仮想端末の名前と識別子を表示する
 Diagnose development tools and SDKs	開発ツールと SDK を診断する
+Migrate ruvo.config.ts to platform sections	ruvo.config.ts を OS 別の設定に移行する
+Updated ruvo.config.ts to use platform sections	ruvo.config.ts を OS 別の設定に移行しました
+Run ruvo check --fix to migrate ruvo.config.ts	ruvo check --fix で ruvo.config.ts を OS 別の設定に移行できます
+ruvo.config.ts is read-only	ruvo.config.ts は読み取り専用です
+ruvo.config.ts changed while migrating. Try again	移行中に ruvo.config.ts が変更されました。もう一度実行してください
 Check TypeScript types, TSX and CSS, and dependencies	TypeScript の型、TSX と CSS、依存ファイルを検査する
 Build an app that does not connect to the development server	開発サーバーに接続しないアプリを作成する
 Output directory inside the project (default: dist/<platform>)	プロジェクト内の出力ディレクトリ（省略時は dist/<platform>）
@@ -656,3 +664,5 @@ Upload failed. The app must first be created in Play Console, and the service ac
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	signing.ios.identity と signing.ios.provisioningProfile は両方指定するか、自動署名のために両方省いてください
 No answer was entered	何も入力されませんでした
 Checking packages	パッケージを確認しています
+ruvo {} is up to date	ruvo {} は最新です
+Using ruvo {}	ruvo {} を使用しています

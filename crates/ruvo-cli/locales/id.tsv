@@ -292,6 +292,9 @@ Unsupported condition	Kondisi tidak didukung
 Replace it with a supported at-rule and condition.	Ganti dengan at-rule dan kondisi yang didukung.
 Check for missing parentheses, colons or semicolons.	Periksa tanda kurung, titik dua, atau titik koma yang hilang.
 Warning {}:{} {} {}	Peringatan {}:{} {} {}
+{} is deprecated. Use {}.	{} sudah usang. Gunakan {}.
+{} is unavailable on {}. Provide {}.	{} tidak tersedia di {}. Tentukan {}.
+{} is not exported by ruvo. Try {}.	ruvo tidak mengekspor {}. Coba {}.
 \n  Did you mean this property: {}	\n  Apakah maksud Anda properti ini: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Cara memperbaiki: {} ("CSS warnings" di docs/cli.md)
 Type check failed. {}	Pemeriksaan tipe gagal. {}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	Perbarui types/ruvo p
 Type check TypeScript including unused declarations and missing returns	Periksa tipe TypeScript termasuk deklarasi tak terpakai dan return yang hilang
 Show names and identifiers of available virtual devices	Tampilkan nama dan pengenal perangkat virtual yang tersedia
 Diagnose development tools and SDKs	Diagnosis alat pengembangan dan SDK
+Migrate ruvo.config.ts to platform sections	Pisahkan pengaturan ruvo.config.ts berdasarkan platform
+Updated ruvo.config.ts to use platform sections	Pengaturan ruvo.config.ts telah dipisahkan berdasarkan platform
+Run ruvo check --fix to migrate ruvo.config.ts	Jalankan ruvo check --fix untuk memigrasikan ruvo.config.ts
+ruvo.config.ts is read-only	ruvo.config.ts hanya dapat dibaca
+ruvo.config.ts changed while migrating. Try again	ruvo.config.ts berubah selama migrasi. Coba lagi
 Check TypeScript types, TSX and CSS, and dependencies	Periksa tipe TypeScript, TSX, CSS, dan dependensi
 Build an app that does not connect to the development server	Bangun aplikasi yang tidak terhubung ke server pengembangan
 Output directory inside the project (default: dist/<platform>)	Direktori output di dalam proyek (default: dist/<platform>)
@@ -653,3 +661,5 @@ Upload failed. The app must first be created in Play Console, and the service ac
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Atur signing.ios.identity dan signing.ios.provisioningProfile keduanya, atau kosongkan keduanya untuk tanda tangan otomatis
 No answer was entered	Tidak ada jawaban yang dimasukkan
 Checking packages	Memeriksa paket
+ruvo {} is up to date	ruvo {} sudah versi terbaru
+Using ruvo {}	Menggunakan ruvo {}

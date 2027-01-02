@@ -192,6 +192,9 @@ export type Scroller = { element: ElementHandle | null; top: number };
 /** 一番近い縦の `ScrollView`。 */
 export const ScrollerContext = createContext<{ current: Scroller } | null>(null);
 
+/** 下タブの内容にある縦の入れ物が、移動前後の位置を知らせる。横の入れ物は除く。 */
+export const TabScrollContext = createContext<((top: number, before: number) => void) | undefined>(undefined);
+
 /**
  * スクロールの位置を覚える。通知は外側へも伝わるので、一番内側の入れ物だけが数え、
  * 通知に印を付ける。
@@ -225,6 +228,7 @@ export const ScrollView: Component<ScrollViewProps> = (props) => {
 	const rest = scrollAttributes(given);
 	const own = useRef<Scroller>({ element: null, top: 0 });
 	const outer = useContext(ScrollerContext);
+	const tabScroll = useContext(TabScrollContext);
 	const attach = useMemo(() => shareRef(own.current, given.ref), [given.ref]);
 
 	// 横向きは数えず、中の部品には外側の縦の入れ物を見せる。
@@ -233,6 +237,7 @@ export const ScrollView: Component<ScrollViewProps> = (props) => {
 
 		rest.ref = attach;
 		rest.onScroll = (event: ScrollEvent) => {
+			tabScroll?.(event.top, own.current.top);
 			trackScroll(own.current, event);
 			onScroll?.(event);
 		};

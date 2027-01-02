@@ -266,7 +266,7 @@ impl AndroidSdk {
 		fs::create_dir(&contents).map_err(PackageError::io(&contents))?;
 		self.compile_java(
 			&shell.join("java"),
-			&shell.join("packaged/AppSource.java"),
+			&shell.join("packaged"),
 			"--release",
 			features,
 			work.path(),
@@ -385,7 +385,7 @@ impl AndroidSdk {
 		} else {
 			self.compile_java(
 				&inputs.shell.join("java"),
-				&inputs.shell.join("development/AppSource.java"),
+				&inputs.shell.join("development"),
 				"--debug",
 				DEVELOPMENT_FEATURES,
 				work,
@@ -488,6 +488,9 @@ impl AndroidSdk {
 	) -> Result<(), PackageError> {
 		// 選択した機能だけが実装クラスを参照し、同じ条件で javac にソースを渡す。
 		let mut files = find_files(sources, "java")?;
+
+		// AppSource と、配布用にだけ必要なアイコンの復旧処理を選ぶ。
+		files.extend(find_files(entry, "java")?);
 		let notifications = if features.notifications {
 			files.extend(find_files(
 				&sources.with_file_name("notifications"),
@@ -571,7 +574,6 @@ impl AndroidSdk {
 				.arg(self.android_jar())
 				.arg("-d")
 				.arg(&folder)
-				.arg(entry)
 				.arg(&flags)
 				.args(files),
 		)?;

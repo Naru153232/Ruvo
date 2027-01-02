@@ -30,6 +30,7 @@ fi
 cli="$(cd "${CARGO_TARGET_DIR:-target}/release" && pwd)/ruvo"
 
 # この 2 件は専用の npm の代役とローカルのレジストリを使う。
+check config-migration node --experimental-strip-types scripts/verify-config-migration.ts "$cli"
 check update-packages node --experimental-strip-types scripts/verify-update-packages.ts "$cli"
 check sdk-version node --experimental-strip-types scripts/verify-sdk-version.ts "$cli"
 
@@ -102,7 +103,7 @@ for feature in app-state audio auto-tracking bottom-tabs bottom-tabs-icons botto
 	database deep-tree error-boundary feedback forms i18n icons cli-languages i18n-languages lazy linking persisted permissions release app-signing app-icon reactivity \
 	refresh resource services skeleton suspense svg text-selection theme video guides platform \
 	tool-install mac-os slider-values tabs glass glass-panel symbol-view native-tabs init-name init-screen npm-libraries \
-	markdown native-controls structure-components splash upgrade public-env secret-env secret-leak device-selection; do
+	markdown native-controls structure-components splash upgrade startup-update public-env secret-env secret-leak device-selection; do
 	check "$feature" node --experimental-strip-types "scripts/verify-$feature.ts" "$cli"
 done
 

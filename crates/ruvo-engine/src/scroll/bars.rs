@@ -220,6 +220,7 @@ impl Painter<'_> {
 		}
 
 		color.a *= alpha;
+		self.controls.indicator(self.commands.len());
 		self.commands.push(Command::Fill {
 			shape: RoundedRect::even(rect, THICKNESS / 2.0),
 			brush: Brush::Solid(color),

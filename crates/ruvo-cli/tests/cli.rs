@@ -417,7 +417,10 @@ fn unsupported_host_is_reported_before_any_work() {
 		assert_eq!(output.status.code(), Some(1), "{arguments:?}: {error}");
 		assert_eq!(
 			error.trim(),
-			"エラー: windows は Windows 上でのみ実行できます",
+			format!(
+				"ruvo {} を使用しています\nエラー: windows は Windows 上でのみ実行できます",
+				env!("RUVO_VERSION_TEXT")
+			),
 			"{arguments:?}"
 		);
 	}

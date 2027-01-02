@@ -4,7 +4,9 @@ import { message } from "ruvo/messages";
 import { useViewport } from "ruvo/app";
 import { Spinner } from "ruvo/controls";
 import { builtinLabel } from "ruvo/locale";
-import { listColumns, listPart, listRow, scrollAttributes, trackScroll } from "ruvo/layout";
+import {
+	listColumns, listPart, listRow, scrollAttributes, TabScrollContext, trackScroll,
+} from "ruvo/layout";
 import type { ListItemsProps, ScrollProps } from "ruvo/layout";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
@@ -15,7 +17,7 @@ import type {
 	VNode,
 } from "ruvo/jsx-runtime";
 import { useForwardedHandle } from "ruvo/references";
-import { useEffect, useLayoutEffect, useRef, useState } from "ruvo/state";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "ruvo/state";
 
 export type ViewToken<T> = {
 	item: T;
@@ -211,6 +213,7 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 	}
 
 	const viewport = useViewport();
+	const tabScroll = useContext(TabScrollContext);
 	const initial = Math.max(Math.floor((initialScrollIndex ?? 0) / columns), 0);
 	const [scrolled, setScrolled] = useState(initial);
 	// 端の判定に使う座標は常に更新し、描画が必要なときだけ版を進める。
@@ -693,6 +696,10 @@ export function VirtualList<T>(props: VirtualListProps<T>): VNode {
 
 			// 逆向きに並べた一覧では、始まりから負の向きに動く。
 			const at = Math.abs(horizontal ? event.left : event.top);
+
+			if (tabScroll && !horizontal) {
+				tabScroll(inverted ? -event.top : event.top, live.at);
+			}
 
 			// 行が変わらない間は同じ値になり、描き直さない。
 			setScrolled(indexAt(Math.max(at - headerLength, 0)));

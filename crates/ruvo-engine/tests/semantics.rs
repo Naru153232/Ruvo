@@ -647,3 +647,19 @@ fn bounds_follow_transforms() {
 	assert!((undone.width - 100.0).abs() < 0.01, "{undone:?}");
 	assert!((undone.height - 40.0).abs() < 0.01, "{undone:?}");
 }
+
+/// 日時など名前のあるグループで、内側の複数の操作を個別に選べるようにする。
+#[test]
+fn named_group_exposes_its_fields_but_accessible_still_groups() {
+	let fields = "['create',3,'button'],['prop',3,'aria-label','YYYY-MM-DD'],['insert',2,3,null],\
+        ['create',4,'button'],['prop',4,'aria-label','HH:MM'],['insert',2,4,null],";
+	let grouped = nodes("view", &format!("{fields}['prop',2,'accessible',true],"));
+	assert_eq!(grouped.len(), 1);
+	let date = nodes(
+		"view",
+		&format!("{fields}['prop',2,'role','group'],['prop',2,'aria-label','日時'],"),
+	);
+	let labels: Vec<_> = date.iter().map(|n| n.label.as_str()).collect();
+	assert_eq!(labels, ["日時", "YYYY-MM-DD", "HH:MM"]);
+	assert!(date[1].pressable && date[2].pressable);
+}

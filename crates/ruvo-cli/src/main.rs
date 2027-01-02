@@ -91,6 +91,7 @@ fn main() {
 fn run(cli: Cli) -> Result<()> {
 	// npm で配る本体は、ビルドした PC の場所を持たない。クローンから入れた本体も、
 	// 元の場所が消えていれば空にする。空のときは、同じ版の SDK を取得して使う。
+	let automatic = cli.source.is_none();
 	let source = cli.source.unwrap_or_else(|| {
 		// 配布用の本体にビルドした PC の場所が残らないよう、場所は分岐の中でだけ参照する。
 		if option_env!("RUVO_DISTRIBUTION").is_none() {
@@ -103,6 +104,16 @@ fn run(cli: Cli) -> Result<()> {
 
 		Default::default()
 	});
+	if automatic {
+		upgrade::before_launch(&cli.command, &source);
+	}
+
+	// 手元で入れた開発版は、配布版と取り違えないように版を一度示す。
+	// 更新で再起動した場合も、新しい本体がここで一度だけ出す。
+	if option_env!("RUVO_DISTRIBUTION").is_none() && cli.command.announces_version() {
+		eprintln!("Using ruvo {}", env!("RUVO_VERSION_TEXT"));
+	}
+
 	let yes = cli.yes;
 
 	if let Some(name) = cli.package_manager {
@@ -149,7 +160,9 @@ fn run(cli: Cli) -> Result<()> {
 		Command::Upgrade => return upgrade::run(),
 		Command::Consolidate => consolidate::run(true),
 		Command::Update { root } => {
-			upgrade::before_update(&source);
+			if automatic {
+				upgrade::before_update(&source);
+			}
 			return project::update(&root, &source);
 		}
 		Command::Lint { project, json } => {
@@ -194,7 +207,13 @@ fn run(cli: Cli) -> Result<()> {
 			iterations,
 			json,
 		} => return project.benchmark(&source, iterations, json),
-		Command::Check { root, entry, json } => {
+		Command::Check {
+			root,
+			entry,
+			json,
+			fix,
+		} => {
+			let migration = config::migrate(&root, fix, json)?;
 			if !json {
 				doctor::ensure_tools(&root, &source, &[], false, yes);
 			}
@@ -204,7 +223,11 @@ fn run(cli: Cli) -> Result<()> {
 			project::check(&root, &source, &entry)?;
 
 			if json {
-				report::success("check", serde_json::json!({}));
+				let mut data = serde_json::json!({});
+				if migration {
+					data["configMigration"] = if fix { "applied" } else { "available" }.into();
+				}
+				report::success("check", data);
 			}
 
 			return Ok(());
@@ -319,6 +342,7 @@ fn run(cli: Cli) -> Result<()> {
 			frozen,
 			mut options,
 		} => {
+			config::migrate_at_start(&root, frozen)?;
 			let config = config::Config::load(&root)?;
 
 			options.skip_browser = !config.development.open_browser && options.browser.is_none();

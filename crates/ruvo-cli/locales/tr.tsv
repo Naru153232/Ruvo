@@ -292,6 +292,9 @@ Unsupported condition	Desteklenmeyen koşul
 Replace it with a supported at-rule and condition.	Desteklenen bir at-rule ve koşulla değiştirin.
 Check for missing parentheses, colons or semicolons.	Eksik parantez, iki nokta veya noktalı virgülleri denetleyin.
 Warning {}:{} {} {}	Uyarı {}:{} {} {}
+{} is deprecated. Use {}.	{} artık önerilmiyor. {} kullanın.
+{} is unavailable on {}. Provide {}.	{} şu platformlarda kullanılamıyor: {}. {} belirtin.
+{} is not exported by ruvo. Try {}.	ruvo, {} bileşenini dışa aktarmıyor. {} deneyin.
 \n  Did you mean this property: {}	\n  Şu özelliği mi demek istediniz: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Nasıl düzeltilir: {} (docs/cli.md içinde "CSS warnings")
 Type check failed. {}	Tür denetimi başarısız. {}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	Oluşturulmuş projen
 Type check TypeScript including unused declarations and missing returns	Kullanılmayan bildirimler ve eksik return'ler dahil TypeScript türlerini denetler
 Show names and identifiers of available virtual devices	Kullanılabilir sanal cihazların adlarını ve kimliklerini gösterir
 Diagnose development tools and SDKs	Geliştirme araçlarını ve SDK'ları tanılar
+Migrate ruvo.config.ts to platform sections	ruvo.config.ts ayarlarını platformlara göre ayır
+Updated ruvo.config.ts to use platform sections	ruvo.config.ts ayarları platformlara göre ayrıldı
+Run ruvo check --fix to migrate ruvo.config.ts	ruvo.config.ts ayarlarını taşımak için ruvo check --fix çalıştırın
+ruvo.config.ts is read-only	ruvo.config.ts salt okunur
+ruvo.config.ts changed while migrating. Try again	Taşıma sırasında ruvo.config.ts değişti. Tekrar deneyin
 Check TypeScript types, TSX and CSS, and dependencies	TypeScript türlerini, TSX'i, CSS'i ve bağımlılıkları denetler
 Build an app that does not connect to the development server	Geliştirme sunucusuna bağlanmayan bir uygulama derler
 Output directory inside the project (default: dist/<platform>)	Proje içindeki çıktı dizini (varsayılan: dist/<platform>)
@@ -653,3 +661,5 @@ Upload failed. The app must first be created in Play Console, and the service ac
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	signing.ios.identity ve signing.ios.provisioningProfile değerlerinin ikisini de ayarlayın veya otomatik imzalama için ikisini de boş bırakın
 No answer was entered	Hiçbir yanıt girilmedi
 Checking packages	Paketler denetleniyor
+ruvo {} is up to date	ruvo {} güncel
+Using ruvo {}	ruvo {} kullanılıyor

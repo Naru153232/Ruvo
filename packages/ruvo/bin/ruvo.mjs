@@ -62,6 +62,9 @@ function environment(binary) {
 	const tool = globalInstaller(fileURLToPath(import.meta.url).replaceAll("\\", "/"));
 	const base = { ...process.env };
 
+	// 再照会を止める印は起動役で消費し、アプリやその子には渡さない。
+	delete base.RUVO_CLI_RESTARTED;
+
 	if (tool) {
 		base.RUVO_CLI_INSTALLER = tool;
 	}
@@ -307,23 +310,24 @@ async function upgrade() {
 		return 1;
 	}
 
-	if (newer(latest, current)) {
-		const tool = installer();
-
-		if (!tool) {
-			console.error(
-				japanese()
-					? "グローバルに入れた ruvo ではありません。プロジェクトの依存にある @ruvodev/cli を更新してください。"
-					: "This ruvo is not installed globally. Update @ruvodev/cli in your project.",
-			);
-			return 1;
-		}
-
-		if (!install(tool, latest)) {
-			return 1;
-		}
-	} else {
+	if (!newer(latest, current)) {
 		console.error(japanese() ? `ruvo ${current} は最新です` : `ruvo ${current} is up to date`);
+		return 0;
+	}
+
+	const tool = installer();
+
+	if (!tool) {
+		console.error(
+			japanese()
+				? "グローバルに入れた ruvo ではありません。プロジェクトの依存にある @ruvodev/cli を更新してください。"
+				: "This ruvo is not installed globally. Update @ruvodev/cli in your project.",
+		);
+		return 1;
+	}
+
+	if (!install(tool, latest)) {
+		return 1;
 	}
 
 	consolidate();
@@ -339,7 +343,7 @@ async function update(args, command) {
 		!UPDATING.includes(command) ||
 		args.includes("--json") ||
 		args.includes("--frozen") ||
-		["CI", "RUVO_NO_UPDATE", "RUVO_NO_INSTALL", "RUVO_BIN", "RUVO_SOURCE"].some((name) => process.env[name]) ||
+		["CI", "RUVO_NO_UPDATE", "RUVO_NO_INSTALL", "RUVO_BIN", "RUVO_SOURCE", "RUVO_CLI_RESTARTED"].some((name) => process.env[name]) ||
 		!packagedBinary();
 
 	if (skip) {
@@ -397,7 +401,7 @@ if (!updated && !binary) {
 const child = updated
 	? spawn(process.execPath, [fileURLToPath(import.meta.url), ...args], {
 			stdio: "inherit",
-			env: { ...process.env, RUVO_NO_UPDATE: "1" },
+			env: { ...process.env, RUVO_CLI_RESTARTED: "1" },
 		})
 	: spawn(binary, args, { stdio: "inherit", env: environment(binary) });
 

@@ -318,7 +318,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 				// 入れ物の名前は中の文字を含まないので、中の要素は引き続き読む。
 				if !attributes::is_container(role) {
-					if !attributes::may_contain_controls(role) {
+					// 明示した group 内の操作は別々に選べるようにする。
+					// accessible でひとまとめにした読み上げは従来どおり。
+					let fields = role == Role::Group && !element.flag("accessible");
+					if !fields && !attributes::may_contain_controls(role) {
 						continue;
 					}
 

@@ -292,6 +292,9 @@ Unsupported condition	Nicht unterstützte Bedingung
 Replace it with a supported at-rule and condition.	Ersetze sie durch eine unterstützte At-Regel und Bedingung.
 Check for missing parentheses, colons or semicolons.	Prüfe auf fehlende Klammern, Doppelpunkte oder Semikolons.
 Warning {}:{} {} {}	Warnung {}:{} {} {}
+{} is deprecated. Use {}.	{} ist veraltet. Verwende {}.
+{} is unavailable on {}. Provide {}.	{} ist auf {} nicht verfügbar. Gib {} an.
+{} is not exported by ruvo. Try {}.	{} wird von ruvo nicht exportiert. Versuche {}.
 \n  Did you mean this property: {}	\n  Meintest du diese Eigenschaft: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Behebung: {} („CSS warnings“ in docs/cli.md)
 Type check failed. {}	Typprüfung fehlgeschlagen. {}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	Aktualisiert types/ru
 Type check TypeScript including unused declarations and missing returns	Prüft TypeScript-Typen einschließlich ungenutzter Deklarationen und fehlender Rückgaben
 Show names and identifiers of available virtual devices	Zeigt Namen und Kennungen der verfügbaren virtuellen Geräte
 Diagnose development tools and SDKs	Diagnostiziert Entwicklungswerkzeuge und SDKs
+Migrate ruvo.config.ts to platform sections	ruvo.config.ts in Plattformabschnitte aufteilen
+Updated ruvo.config.ts to use platform sections	ruvo.config.ts wurde in Plattformabschnitte aufgeteilt
+Run ruvo check --fix to migrate ruvo.config.ts	ruvo check --fix ausführen, um ruvo.config.ts zu migrieren
+ruvo.config.ts is read-only	ruvo.config.ts ist schreibgeschützt
+ruvo.config.ts changed while migrating. Try again	ruvo.config.ts wurde während der Migration geändert. Erneut versuchen
 Check TypeScript types, TSX and CSS, and dependencies	Prüft TypeScript-Typen, TSX und CSS sowie Abhängigkeiten
 Build an app that does not connect to the development server	Baut eine App, die sich nicht mit dem Entwicklungsserver verbindet
 Output directory inside the project (default: dist/<platform>)	Ausgabeverzeichnis innerhalb des Projekts (Standard: dist/<platform>)
@@ -653,3 +661,5 @@ Upload failed. The app must first be created in Play Console, and the service ac
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Setzen Sie signing.ios.identity und signing.ios.provisioningProfile beide, oder keines für die automatische Signierung
 No answer was entered	Es wurde nichts eingegeben
 Checking packages	Pakete werden geprüft
+ruvo {} is up to date	ruvo {} ist auf dem neuesten Stand
+Using ruvo {}	ruvo {} wird verwendet

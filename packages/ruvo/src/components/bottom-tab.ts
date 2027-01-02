@@ -9,7 +9,9 @@ import type { TabAnimationProps, TabItemProps, TabSelectionProps } from "ruvo/ta
 
 export type BottomTabViewOptions =
 	& Pick<BottomTabsProps, "appearance" | "tint" | "inactiveTint" | "labels" | "hidden"
-		| "accessory" | "search" | "layout" | "minimizeBehavior">
+		| "accessory" | "search" | "layout" | "minimizeBehavior" | "minimizeStyle"
+		| "sidebarHeader" | "sidebarFooter" | "renderSearch" | "renderTab" | "renderBar"
+		| "classNames" | "styles" | "safeArea" | "native">
 	& TabAnimationProps;
 
 export type BottomTabViewProps =

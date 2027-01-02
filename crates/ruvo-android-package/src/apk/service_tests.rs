@@ -53,7 +53,7 @@ fn compile_host(sdk: &AndroidSdk, entry: &str, mode: &str, features: AppFeatures
 	fs::create_dir(&output).unwrap();
 	sdk.compile_java(
 		&shell.join("java"),
-		&shell.join(entry).join("AppSource.java"),
+		&shell.join(entry),
 		mode,
 		features,
 		work.path(),
@@ -76,6 +76,7 @@ fn compile_host(sdk: &AndroidSdk, entry: &str, mode: &str, features: AppFeatures
 		assert!(has(name), "{entry}: {name}");
 	}
 
+	assert_eq!(has("IconReceiver"), entry == "packaged");
 	assert_eq!(has("PdfPages"), features.pdf);
 	assert_eq!(has("PdfJobs"), features.pdf);
 	assert_eq!(has("WebPages"), features.web_view);

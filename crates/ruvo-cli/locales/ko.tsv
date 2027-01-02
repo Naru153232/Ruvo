@@ -292,6 +292,9 @@ Unsupported condition	지원하지 않는 조건
 Replace it with a supported at-rule and condition.	지원하는 at 규칙과 조건으로 바꾸세요.
 Check for missing parentheses, colons or semicolons.	빠진 괄호, 콜론, 세미콜론이 없는지 확인하세요.
 Warning {}:{} {} {}	경고 {}:{} {} {}
+{} is deprecated. Use {}.	{} 사용은 권장되지 않습니다. {}을(를) 사용하세요.
+{} is unavailable on {}. Provide {}.	{}은(는) {}에서 사용할 수 없습니다. {}을(를) 지정하세요.
+{} is not exported by ruvo. Try {}.	ruvo에서 {}을(를) 내보내지 않습니다. {}을(를) 사용해 보세요.
 \n  Did you mean this property: {}	\n  혹시 이 속성인가요: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  해결 방법: {} (docs/cli.md의 "CSS warnings")
 Type check failed. {}	타입 검사에 실패했습니다. {}
@@ -392,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	생성된 프로젝�
 Type check TypeScript including unused declarations and missing returns	사용하지 않는 선언과 누락된 반환까지 포함해 TypeScript 타입 검사
 Show names and identifiers of available virtual devices	사용할 수 있는 가상 기기의 이름과 식별자 표시
 Diagnose development tools and SDKs	개발 도구와 SDK 진단
+Migrate ruvo.config.ts to platform sections	ruvo.config.ts를 플랫폼별 설정으로 이전
+Updated ruvo.config.ts to use platform sections	ruvo.config.ts를 플랫폼별 설정으로 이전했습니다
+Run ruvo check --fix to migrate ruvo.config.ts	ruvo check --fix를 실행하여 ruvo.config.ts를 이전하세요
+ruvo.config.ts is read-only	ruvo.config.ts는 읽기 전용입니다
+ruvo.config.ts changed while migrating. Try again	이전 중에 ruvo.config.ts가 변경되었습니다. 다시 시도하세요
 Check TypeScript types, TSX and CSS, and dependencies	TypeScript 타입, TSX와 CSS, 의존성 검사
 Build an app that does not connect to the development server	개발 서버에 연결하지 않는 앱을 빌드
 Output directory inside the project (default: dist/<platform>)	프로젝트 안의 출력 디렉터리 (기본값: dist/<platform>)
@@ -653,3 +661,5 @@ Upload failed. The app must first be created in Play Console, and the service ac
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	signing.ios.identity와 signing.ios.provisioningProfile은 둘 다 설정하거나, 자동 서명을 위해 둘 다 생략하세요
 No answer was entered	입력한 내용이 없습니다
 Checking packages	패키지를 확인하는 중
+ruvo {} is up to date	ruvo {}은(는) 최신 버전입니다
+Using ruvo {}	ruvo {}을(를) 사용하고 있습니다
