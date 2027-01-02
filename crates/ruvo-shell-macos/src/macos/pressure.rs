@@ -33,13 +33,15 @@ pub fn watch(view: &HostView) -> Monitor {
 	let view = Weak::from_retained(&view.retain());
 	let throttle = RefCell::new(MemoryThrottle::default());
 	let handler = RcBlock::new(move || {
-		if !throttle.borrow_mut().accept(Instant::now()) {
-			return;
-		}
+		ruvo_host_apple::callback(|| {
+			if !throttle.borrow_mut().accept(Instant::now()) {
+				return;
+			}
 
-		if let Some(view) = view.load() {
-			view.release_memory();
-		}
+			if let Some(view) = view.load() {
+				view.release_memory();
+			}
+		});
 	});
 	let mask = dispatch_source_memorypressure_flags_t::DISPATCH_MEMORYPRESSURE_WARN.0
 		| dispatch_source_memorypressure_flags_t::DISPATCH_MEMORYPRESSURE_CRITICAL.0;

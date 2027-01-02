@@ -87,6 +87,7 @@ impl CpuRenderer {
 	fn render_whole(&mut self, scene: &Scene, size: (u16, u16), pixels: &mut [u8]) {
 		let survey = Survey::new(scene, size, &mut self.fonts, false);
 
+		self.fit_images(scene, &survey.areas);
 		self.render(scene, &survey, &[Area::whole(size)], size, pixels);
 	}
 }

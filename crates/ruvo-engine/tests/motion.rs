@@ -2,6 +2,7 @@
 mod common;
 
 use common::App;
+use ruvo_platform::{Event, Viewport};
 
 /// 動く要素に共通の CSS。
 const CSS: &str = "view{width:20px;height:20px}
@@ -230,4 +231,74 @@ fn container_values_transition_only_while_shown() {
 		app.advance(300.0);
 		assert_eq!(left(&mut app), Some(100));
 	}
+}
+
+/// 動きの軽減を切り替える。
+fn reduce(app: &mut App, reduced_motion: bool) {
+	app.engine.handle(Event::Viewport(Viewport {
+		reduced_motion,
+		..Viewport::new(400.0, 300.0, 1.0)
+	}));
+	app.engine.frame();
+}
+
+/// 見た目の変わらない待ち時間の間は描画を求めず、始まる時刻だけを頼む。
+#[test]
+fn delays_wait_without_frames() {
+	let mut app = app("a late", 2, &[]);
+
+	app.record.borrow_mut().frame_requested = false;
+	app.advance(60.0);
+	assert!(!app.record.borrow().frame_requested);
+	assert_eq!(app.record.borrow().wake, Some(100.0));
+	app.advance(40.0);
+	assert!(app.record.borrow().frame_requested);
+	app.advance(100.0);
+	assert_eq!(left(&mut app), Some(10));
+}
+
+/// 待ち時間の間に要素を消すと、起こす依頼も取り消す。
+#[test]
+fn removing_a_waiting_element_cancels_its_wake() {
+	let mut app = app("a late", 2, &["h"]);
+
+	next(&mut app);
+	assert_eq!(app.record.borrow().wake, None);
+	app.record.borrow_mut().frame_requested = false;
+	app.advance(500.0);
+	assert!(!app.record.borrow().frame_requested);
+}
+
+/// 動きの軽減では、遷移と回数の決まった動きを終わらせ、無限の繰り返しを始まりに止める。
+#[test]
+fn reduced_motion_shows_the_final_state() {
+	for (class, classes, expected) in [
+		("t", &["t on"][..], Some(100)),
+		("a once", &[], Some(100)),
+		("a", &[], Some(0)),
+	] {
+		let mut app = app(class, 2, classes);
+
+		if !classes.is_empty() {
+			next(&mut app);
+		}
+
+		app.advance(300.0);
+		assert_eq!(left(&mut app), Some(30));
+		reduce(&mut app, true);
+		assert_eq!(left(&mut app), expected, "{class}");
+		app.record.borrow_mut().frame_requested = false;
+		app.advance(1000.0);
+		assert_eq!(left(&mut app), expected, "{class}");
+		assert!(!app.record.borrow().frame_requested);
+	}
+
+	// 軽減を解くと、無限の繰り返しは始まりから続く。
+	let mut app = app("a", 2, &[]);
+
+	reduce(&mut app, true);
+	app.advance(5000.0);
+	reduce(&mut app, false);
+	app.advance(100.0);
+	assert_eq!(left(&mut app), Some(10));
 }

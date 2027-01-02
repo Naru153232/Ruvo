@@ -47,6 +47,21 @@ fn build() -> Build {
 	}
 }
 
+/// Apple の最適化版も OS からの入口で panic を受け止められる。
+#[test]
+fn apple_packages_keep_unwinding() {
+	for mode in [Optimization::Balanced, Optimization::Size, Optimization::Speed] {
+		for (platform, expected) in [("ios", "unwind"), ("macos", "unwind"), ("web", "abort")] {
+			let mut target = Build { platform, ..build() };
+
+			target.configure(mode, Default::default());
+			assert!(target.env.iter().any(|(name, value)| {
+				name == "CARGO_PROFILE_RELEASE_PANIC" && value == expected
+			}));
+		}
+	}
+}
+
 /// 位置情報を必要とする開発・調査用の Web ビルドと他のホストにはリンク設定を足さない。
 #[test]
 fn wasm_relocations_only_shrink_stripped_web_packages() {

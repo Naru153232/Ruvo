@@ -219,7 +219,7 @@ final class JniTest implements HostCallbacks {
 
 	/** 届いた中身を覚え、横に2画素で、時計回りに 90 度回す向きの画像を返す。 */
 	@Override
-	public byte[] decodeImage(byte[] data, int[] size) {
+	public byte[] decodeImage(byte[] data, int[] size, int max) {
 		decoded = new String(data, StandardCharsets.UTF_8);
 		size[0] = 2;
 		size[1] = 1;

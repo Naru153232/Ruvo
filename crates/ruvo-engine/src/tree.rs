@@ -15,7 +15,7 @@ use crate::css::style::{ContainerType, Display, Outer, RecentStyles, Style};
 use crate::css::token::has_container_unit;
 use crate::edit::Editor;
 use crate::layout::{GridLines, Inherited, LayoutCache};
-use crate::motion::NodeMotion;
+use crate::motion::{MotionEvents, NodeMotion};
 use crate::overflow::Bounds;
 use crate::pseudo;
 use crate::selection::Selection;
@@ -213,8 +213,12 @@ pub struct Tree {
 	pub uses_floats: bool,
 	/// `position: sticky` の要素と、ずらした位置を戻していない要素。
 	pub sticky: BTreeSet<NodeId>,
-	/// 動きの途中の要素。
+	/// 毎フレーム進める、動きの途中の要素。
 	pub moving: BTreeSet<NodeId>,
+	/// 待ち時間の間だけ見た目の変わらない要素と、動き始める時刻。`moving` とは重ならない。
+	pub delayed: BTreeMap<NodeId, ruvo_platform::Time>,
+	/// CSS の動きの通知先と、次の描画後に渡す通知。
+	pub motion_events: MotionEvents,
 	/// 次の配置で並びが確定する行と仮想一覧。再配置の前後で表示位置を合わせる。
 	pub reordering: Vec<NodeId>,
 	/// 継続中の動きを最後に進めた時刻。
@@ -416,6 +420,7 @@ impl Tree {
 
 		for node in self.nodes.values_mut() {
 			node.layout.cache.release_spare_memory();
+			node.motion.release_spare_memory();
 
 			// 隠した親は再配置まで古い段落を持つ。作り直す印のあるものは使わない。
 			if node.layout.cache.items.is_none() {
@@ -552,6 +557,11 @@ impl Tree {
 		let Some(element) = self.nodes.get_mut(&id).and_then(|node| node.element_mut()) else {
 			return;
 		};
+
+		if self.motion_events.set_prop(id, element, name, value) {
+			return;
+		}
+
 		// 操作の受け渡しにだけ使い、スタイルや配置の再計算は起こさない。
 		if name == "ruvoVerticalDrag" {
 			if value.as_bool() == Some(true) {
@@ -807,6 +817,8 @@ impl Tree {
 			self.vertical_drags.remove(&id);
 			self.sticky.remove(&id);
 			self.moving.remove(&id);
+			self.delayed.remove(&id);
+			self.motion_events.remove(id);
 			self.revealed.remove(&id);
 			self.recolor.remove(&id);
 			self.svgs.remove(&id);

@@ -4339,6 +4339,7 @@ dependencies = [
  "objc2 0.6.5",
  "objc2-core-location 0.3.2",
  "objc2-foundation 0.3.2",
+ "ruvo-host-apple",
  "ruvo-platform",
 ]
 
@@ -4355,6 +4356,7 @@ dependencies = [
  "objc2-core-media",
  "objc2-foundation 0.3.2",
  "objc2-quartz-core 0.3.2",
+ "ruvo-host-apple",
  "ruvo-platform",
 ]
 
@@ -4365,6 +4367,7 @@ dependencies = [
  "dispatch2",
  "objc2 0.6.5",
  "objc2-foundation 0.3.2",
+ "ruvo-host-apple",
  "ruvo-platform",
  "serde_json",
  "tempfile",
@@ -4379,6 +4382,7 @@ dependencies = [
  "objc2 0.6.5",
  "objc2-foundation 0.3.2",
  "objc2-user-notifications 0.3.2",
+ "ruvo-host-apple",
  "ruvo-platform",
 ]
 
@@ -4436,6 +4440,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-local-authentication",
  "objc2-security",
+ "ruvo-host-apple",
  "ruvo-platform",
  "ruvo-protocol",
  "ruvo-websocket",

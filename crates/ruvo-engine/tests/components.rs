@@ -191,6 +191,26 @@ fn spinner_requests_frames() {
 	assert_eq!(app.record.borrow().logs, Vec::<String>::new());
 }
 
+/// OS の部品が回す Spinner は、アプリが回る速さを変えても Ruvo では回さない。
+#[test]
+fn still_spinner_ignores_the_base_animation() {
+	let ops = "['create',1,'view'],['prop',1,'class','ruvo-spinner ruvo-spinner-still'],['root',1]";
+
+	for (css, moves) in [
+		(".ruvo-spinner{animation:ruvo-spin 2s linear infinite}", false),
+		(
+			".ruvo-spinner-still{animation:ruvo-spin 2s linear infinite !important}",
+			true,
+		),
+	] {
+		let mut app = App::with_ops(ops, css);
+
+		app.record.borrow_mut().frame_requested = false;
+		app.advance(100.0);
+		assert_eq!(app.record.borrow().frame_requested, moves, "{css}");
+	}
+}
+
 /// KeyboardAvoidingView は、キーボードの高さだけ下を空ける。
 #[test]
 fn keyboard_avoiding_view_leaves_the_keyboard_height() {

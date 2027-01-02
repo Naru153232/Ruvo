@@ -203,8 +203,11 @@ impl Build {
 			}
 		}
 
-		// パニックから復帰するホストはないので、後始末のためのコードを除く。
-		if !matches!(mode, Optimization::Debug) {
+		// UIKit と AppKit の入口では配布時も Rust の panic を捕捉して借用を解く。
+		if matches!(self.platform, "ios" | "macos") {
+			self.env
+				.push(("CARGO_PROFILE_RELEASE_PANIC".into(), "unwind".into()));
+		} else if !matches!(mode, Optimization::Debug) {
 			self.env
 				.push(("CARGO_PROFILE_RELEASE_PANIC".into(), "abort".into()));
 		}

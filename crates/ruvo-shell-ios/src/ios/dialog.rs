@@ -25,6 +25,7 @@ use super::controller::RootController;
 use super::menu::{self, MenuButton};
 
 /// 開いている表示。
+#[derive(Clone)]
 enum Shown {
 	Alert(Retained<UIAlertController>),
 	Picker(Retained<UINavigationController>),
@@ -95,13 +96,15 @@ impl RootController {
 			&& !is_sheet
 		{
 			let setup = RcBlock::new(move |field: NonNull<UITextField>| {
-				// SAFETY: UIKit は呼び出しの間だけ有効な入力欄を渡す。
-				let field = unsafe { field.as_ref() };
+				ruvo_host_apple::callback(|| {
+					// SAFETY: UIKit は呼び出しの間だけ有効な入力欄を渡す。
+					let field = unsafe { field.as_ref() };
 
-				field.setText(Some(&NSString::from_str(&input.value)));
-				field.setPlaceholder(Some(&NSString::from_str(&input.placeholder)));
-				// SAFETY: UITextInputTraits の公開されたプロパティで、真偽値だけを渡す。
-				let _: () = unsafe { msg_send![field, setSecureTextEntry: input.secure] };
+					field.setText(Some(&NSString::from_str(&input.value)));
+					field.setPlaceholder(Some(&NSString::from_str(&input.placeholder)));
+					// SAFETY: UITextInputTraits の公開されたプロパティで、真偽値だけを渡す。
+					let _: () = unsafe { msg_send![field, setSecureTextEntry: input.secure] };
+				});
 			});
 
 			alert.addTextFieldWithConfigurationHandler(Some(&setup));
@@ -111,21 +114,23 @@ impl RootController {
 			let controller = Weak::from_retained(&self.retain());
 			let shown = Weak::from_retained(&alert);
 			let chosen = RcBlock::new(move |_: NonNull<UIAlertAction>| {
-				let field = shown
-					.load()
-					.and_then(|alert| alert.textFields())
-					.and_then(|fields| fields.firstObject());
-				let text = field.and_then(|field| field.text());
+				ruvo_host_apple::callback(|| {
+					let field = shown
+						.load()
+						.and_then(|alert| alert.textFields())
+						.and_then(|fields| fields.firstObject());
+					let text = field.and_then(|field| field.text());
 
-				if let Some(controller) = controller.load() {
-					controller.finish_dialog(
-						id,
-						DialogAnswer {
-							button: Some(index),
-							text: text.map(|text| text.to_string()).unwrap_or_default(),
-						},
-					);
-				}
+					if let Some(controller) = controller.load() {
+						controller.finish_dialog(
+							id,
+							DialogAnswer {
+								button: Some(index),
+								text: text.map(|text| text.to_string()).unwrap_or_default(),
+							},
+						);
+					}
+				});
 			});
 			let action = UIAlertAction::actionWithTitle_style_handler(
 				Some(&NSString::from_str(&button.label)),
@@ -341,32 +346,33 @@ impl RootController {
 
 	/// 開いた表示を、アプリに答えずに閉じる。
 	pub(super) fn close_dialog(&self, id: u32) {
-		let dialog = self.ivars().dialog.borrow();
+		// 閉じる途中で答えが届くことがあるので、借用を終えてから閉じる。
+		let shown = self
+			.ivars()
+			.dialog
+			.borrow()
+			.as_ref()
+			.filter(|open| open.id == id)
+			.map(|open| open.shown.clone());
 
-		match dialog.as_ref() {
-			Some(Open {
-				id: current,
-				shown: Shown::Alert(alert),
-			}) if *current == id => alert.dismissViewControllerAnimated_completion(true, None),
-			Some(Open {
-				id: current,
-				shown: Shown::Picker(screen),
-			}) if *current == id => screen.dismissViewControllerAnimated_completion(true, None),
-			Some(Open {
-				id: current,
-				shown: Shown::Color(color),
-			}) if *current == id => color
-				.screen
-				.dismissViewControllerAnimated_completion(true, None),
-			Some(Open {
-				id: current,
-				shown: Shown::Menu(button),
-			}) if *current == id => {
+		match shown {
+			Some(Shown::Alert(alert)) => {
+				alert.dismissViewControllerAnimated_completion(true, None);
+			}
+			Some(Shown::Picker(screen)) => {
+				screen.dismissViewControllerAnimated_completion(true, None);
+			}
+			Some(Shown::Color(color)) => {
+				color
+					.screen
+					.dismissViewControllerAnimated_completion(true, None);
+			}
+			Some(Shown::Menu(button)) => {
 				if let Some(interaction) = button.contextMenuInteraction() {
 					interaction.dismissMenu();
 				}
 			}
-			_ => {}
+			None => {}
 		}
 	}
 
@@ -385,6 +391,6 @@ impl RootController {
 			button.removeFromSuperview();
 		}
 
-		self.drive(|host| host.engine.answer_dialog(id, answer));
+		self.drive(move |host| host.engine.answer_dialog(id, answer));
 	}
 }

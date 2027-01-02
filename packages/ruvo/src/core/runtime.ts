@@ -14,6 +14,8 @@ export type Engine = {
 		locale?: string | null;
 		storage: boolean;
 		files?: boolean;
+		/** 自身と子孫の CSS の動きが終わったときに通知を受け取れる。 */
+		motionEnd?: boolean;
 		clipboardWrite?: boolean;
 		haptics?: boolean;
 		notifications?: boolean;

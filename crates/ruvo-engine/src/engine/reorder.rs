@@ -58,19 +58,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			}
 
 			let offset = top - screen_rect(&self.tree, id).y;
+			let mut changes = self.tree.motion_events.changes(id);
 			let node = self.tree.nodes.get_mut(&id).expect("表示中の行");
 
-			if !node.motion.settle_y(&node.base, &shown, offset, now) {
+			if !node.motion.settle_y(&node.base, &shown, offset, now, &mut changes) {
 				continue;
 			}
 
-			let (shown, continues) = node.motion.sample(&node.base, now);
+			let (shown, next) = node.motion.sample(&node.base, now, &mut changes);
 
-			if continues {
-				self.tree.moving.insert(id);
-			} else {
-				self.tree.moving.remove(&id);
-			}
+			self.tree.motion_events.queue(id, changes);
+			self.tree.schedule_motion(id, next);
 
 			Restyler {
 				tree: &mut self.tree,

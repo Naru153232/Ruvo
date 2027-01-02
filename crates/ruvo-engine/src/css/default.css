@@ -526,6 +526,13 @@ textarea:focus {
 	}
 }
 
+/* 始まりの位置は枠の外なので、動きの軽減では短い棒を見える所に置く。 */
+@media (prefers-reduced-motion: reduce) {
+	.ruvo-progress-indeterminate {
+		animation: none !important;
+	}
+}
+
 /* 弧と星は文字の色で描く。 */
 .ruvo-ring {
 	color: var(--ruvo-accent, #2563eb);
@@ -543,9 +550,9 @@ textarea:focus {
 	animation: ruvo-spin 0.9s linear infinite;
 }
 
-/* 回転は OS の部品がする。 */
+/* 回転は OS の部品がする。アプリが回る速さを変えても、二重には回さない。 */
 .ruvo-spinner-still {
-	animation: none;
+	animation: none !important;
 }
 
 .ruvo-spinner-ring {
@@ -2175,6 +2182,17 @@ textarea:focus {
 	min-height: 0;
 }
 
+/* 直前のタブの内容。既定は隠し、アプリの CSS が表示と動きを指定する。 */
+.ruvo-tab-pane.ruvo-tab-leaving {
+	display: none;
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	pointer-events: none;
+}
+
 .ruvo-top-tabs {
 	width: 100%;
 	height: 100%;
@@ -2533,8 +2551,9 @@ textarea:focus {
 	animation: ruvo-dim-out 0.2s ease-in forwards;
 }
 
+/* 背景を暗くしない面。アプリが背景の動きを変えても、色を一瞬見せない。 */
 .ruvo-bottom-sheet-overlay.ruvo-bottom-sheet-clear {
-	animation: none;
+	animation: none !important;
 	background-color: transparent;
 }
 
@@ -2555,18 +2574,21 @@ textarea:focus {
 	transition: height 0.25s cubic-bezier(0.32, 0.72, 0, 1), transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* OS のシートに載せる面。出し入れ、背景、角の丸みは OS が受け持つ。 */
+/*
+ * OS のシートに載せる面。出し入れ、背景、角の丸みは OS が受け持つ。
+ * アプリが Ruvo の描く面の動きを変えても、OS の動きと重ならないよう、停止は !important にする。
+ */
 .ruvo-bottom-sheet-overlay.ruvo-bottom-sheet-system {
-	animation: none;
+	animation: none !important;
 	background-color: transparent;
-	transition: none;
+	transition: none !important;
 }
 
 .ruvo-bottom-sheet-system > .ruvo-bottom-sheet {
 	border-radius: 0;
 	box-shadow: none;
-	animation: none;
-	transition: none;
+	animation: none !important;
+	transition: none !important;
 }
 
 .ruvo-bottom-sheet-marker {
@@ -3639,12 +3661,12 @@ textarea:focus {
 	transition: transform 0.15s ease-out;
 }
 
-/* 持ち上げた行は指に遅れず、ほかの行より手前に出す。 */
+/* 持ち上げた行は、アプリが並べ替えの動きを変えても指に遅れず、ほかの行より手前に出す。 */
 .ruvo-reorder-lifted {
 	z-index: 1;
 	background-color: rgba(118, 118, 128, 0.22);
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-	transition: none;
+	transition: none !important;
 }
 
 .ruvo-reorder-body {

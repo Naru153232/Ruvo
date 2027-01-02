@@ -63,7 +63,7 @@ import styles from "./App.module.css";
 
 - 部品の中のつまみや見出しは、`classNames` と `styles` で変えます。[部品の中の見た目を変える](parts.md) を見てください。
 - 入力欄の案内の文字は `::placeholder` の `color`、選んだ範囲は `::selection` の `background-color` で変えます。
-- スクロールバーのつまみの色は `scrollbar-color` で変えます。
+- スクロールバーのつまみの色は `scrollbar-color` で変えます。消えるまでの時間とキャレットの点滅は[変数](animation.md#css-の動きではない時間)で変えます。
 - 一覧の端まで動かした後に外側のページを動かさないときは、`overscroll-behavior: contain` を指定します。
 
 ```css

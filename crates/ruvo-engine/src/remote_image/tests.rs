@@ -24,14 +24,14 @@ fn limit_cached_urls() {
 	let mut images = RemoteImages::default();
 
 	for index in 0..CACHE_ENTRIES {
-		images.keep(index as u64, index.to_string().into(), vec![1]);
+		images.keep(index as u64, index.to_string().into(), vec![1].into());
 	}
 
-	assert_eq!(images.cached("0", 0), Some([1].as_slice()));
-	images.keep(CACHE_ENTRIES as u64, "extra".into(), vec![2]);
+	assert_eq!(images.cached("0", 0).as_deref(), Some([1].as_slice()));
+	images.keep(CACHE_ENTRIES as u64, "extra".into(), vec![2].into());
 	assert_eq!(images.cache.len(), CACHE_ENTRIES);
 	assert_eq!(images.size, CACHE_ENTRIES);
-	assert_eq!(images.cached("0", 0), Some([1].as_slice()));
+	assert_eq!(images.cached("0", 0).as_deref(), Some([1].as_slice()));
 	assert!(images.cached("1", 1).is_none());
 }
 
@@ -40,9 +40,9 @@ fn limit_cached_urls() {
 fn kept_data_is_bounded_and_can_be_forgotten() {
 	let mut images = RemoteImages::default();
 
-	images.keep(0, "a".into(), vec![0; CACHE_BYTES / 2]);
-	images.keep(1, "b".into(), vec![0; CACHE_BYTES / 2]);
-	images.keep(2, "c".into(), vec![0; CACHE_BYTES / 2]);
+	images.keep(0, "a".into(), vec![0; CACHE_BYTES / 2].into());
+	images.keep(1, "b".into(), vec![0; CACHE_BYTES / 2].into());
+	images.keep(2, "c".into(), vec![0; CACHE_BYTES / 2].into());
 	assert_eq!(images.size, CACHE_BYTES);
 	assert!(images.cached("a", 2).is_none());
 
@@ -56,8 +56,8 @@ fn kept_data_is_bounded_and_can_be_forgotten() {
 fn decoding_finishes_once_per_owner() {
 	let mut images = RemoteImages::default();
 
-	images.keep(1, "a".into(), vec![1; 3]);
-	images.keep(2, "b".into(), vec![2; 5]);
+	images.keep(1, "a".into(), vec![1; 3].into());
+	images.keep(2, "b".into(), vec![2; 5].into());
 	assert!(images.cached("a", 10).is_some());
 	assert!(images.cached("b", 11).is_some());
 	images.decoded(10, true);

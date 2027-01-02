@@ -151,12 +151,10 @@ impl RootController {
 		let start = point(self.ivars().control_drag.start.get());
 		let now = point(recognizer.locationInView(Some(self.text_view())));
 		// Engine の処理中に尋ねられたら、部品に任せる。
-		let Ok(host) = self.ivars().host.try_borrow() else {
-			return false;
-		};
-
-		host.as_ref()
-			.is_some_and(|host| host.engine.control_yields(start, now))
+		self.ivars()
+			.events
+			.with_host(self, |host| host.engine.control_yields(start, now))
+			.unwrap_or(false)
 	}
 
 	/// 二つの認識器が同時に働いてよいか。
@@ -260,7 +258,7 @@ impl RootController {
 		let Some(id) = id else {
 			return;
 		};
-		let event = |phase, at: Point| PointerEvent {
+		let event = move |phase, at: Point| PointerEvent {
 			id: id.into(),
 			kind: PointerKind::Touch,
 			phase,
@@ -273,19 +271,26 @@ impl RootController {
 		let now = point(pan.locationInView(Some(self.text_view())));
 		let start = point(drag.start.get());
 
-		self.drive(|host| {
-			if phase == PointerPhase::Down {
-				host.engine.take_control_press(event(phase, start));
-				host.engine
-					.handle(Event::Pointer(event(PointerPhase::Move, now)));
-			} else {
-				host.engine.handle(Event::Pointer(event(phase, now)));
+		let is_end = matches!(phase, PointerPhase::Up | PointerPhase::Cancel);
+
+		if is_end {
+			drag.guard.take();
+		}
+
+		self.in_order(move |screen| {
+			screen.drive_now(|host| {
+				if phase == PointerPhase::Down {
+					host.engine.take_control_press(event(phase, start));
+					host.engine
+						.handle(Event::Pointer(event(PointerPhase::Move, now)));
+				} else {
+					host.engine.handle(Event::Pointer(event(phase, now)));
+				}
+			});
+
+			if is_end {
+				screen.schedule_menu();
 			}
 		});
-
-		if matches!(phase, PointerPhase::Up | PointerPhase::Cancel) {
-			drag.guard.take();
-			self.schedule_menu();
-		}
 	}
 }

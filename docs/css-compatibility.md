@@ -23,6 +23,7 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `@layer`。入れ子、名前の一覧、名前のない層、`revert-layer`。`!important` では層の順番が逆になる |
 | 対応 | 擬似要素 `::placeholder` (`color` だけ) と `::selection` (`background-color` だけ)。ほかの宣言は警告になる |
 | 対応 | `scrollbar-color`。1つ目の色がスクロールバーのつまみの色で、溝は描かない |
+| 対応 | Ruvo だけの変数 `--ruvo-scrollbar-fade-delay` `--ruvo-scrollbar-fade-duration` `--ruvo-caret-blink-duration`。スクロールバーが消えるまでの時間と、キャレットの点滅の時間 |
 | 対応 | `[name^=]` `[name$=]` `[name*=]` `[name~=]` `[name\|=]` と、大文字小文字の指定 `i` `s` |
 | 対応 | `::before` `::after`（`:before` `:after` も）。`content` は文字列、`attr()`（代わりの値も）、連結、`none` `normal`。`input`、画像、動画、`canvas`、`svg`、OS の部品には箱を作らない |
 | 対応 | `@font-face`。ローカルの `url()` と `local()`、`font-weight` の範囲、`font-style`（`oblique` は斜体と同じ）、`unicode-range`。`url()` を `local()` より先に試す。外部 URL、`data:`、WOFF は使えない |

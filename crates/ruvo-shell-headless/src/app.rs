@@ -9,7 +9,7 @@ use ruvo_engine::Engine;
 use ruvo_js_quickjs::QuickJsEngine;
 use ruvo_platform::{
 	Event, Modifiers, Platform, Point, PointerButton, PointerEvent, PointerKind, PointerPhase,
-	Time, Viewport,
+	Time, Viewport, msg,
 };
 use ruvo_protocol::EngineMessage;
 use ruvo_render_cpu::{CpuRenderer, Frame};
@@ -17,7 +17,7 @@ use ruvo_text_parley::ParleyText;
 
 use crate::Result;
 use crate::host::{HeadlessPlatform, Requests};
-use crate::picture::write_png;
+use crate::picture::{read_again, write_png};
 
 #[cfg(test)]
 #[path = "app/scroll_tests.rs"]
@@ -49,11 +49,14 @@ impl App {
 		let platform = HeadlessPlatform::new(requests.clone());
 		let js = QuickJsEngine::new().map_err(|error| error.message)?;
 		let engine = Engine::new(platform, js, ParleyText::new(), viewport);
+		let mut renderer = CpuRenderer::new();
+
+		renderer.set_decoder(Rc::new(read_again));
 
 		Ok(Self {
 			engine: engine.map_err(|error| error.message)?,
 			requests,
-			renderer: CpuRenderer::new(),
+			renderer,
 			output: std::env::var_os("RUVO_HEADLESS_OUT").map(PathBuf::from),
 			last_frame: Instant::now(),
 		})
@@ -96,15 +99,7 @@ impl App {
 
 		let images = std::mem::take(&mut self.requests.borrow_mut().images);
 
-		for (id, result) in images {
-			let result = result.map(|pixels| {
-				let size = pixels.size();
-
-				self.renderer
-					.set_image(id, pixels.width, pixels.height, pixels.data);
-				size
-			});
-
+		for (id, result) in images.install(&mut self.renderer, || msg!("image.pass").to_owned()) {
 			self.engine.handle(Event::ImageLoaded { id, result });
 		}
 
@@ -139,9 +134,10 @@ impl App {
 	pub fn finish_motion(&mut self) -> Result<()> {
 		for _ in 0..MAX_FRAMES {
 			self.advance(FRAME)?;
+			let waits = self.engine.has_delayed_motion();
 			let requests = self.requests.borrow();
 
-			if !requests.frame && requests.images.is_empty() {
+			if !waits && !requests.frame && requests.images.is_empty() {
 				break;
 			}
 		}

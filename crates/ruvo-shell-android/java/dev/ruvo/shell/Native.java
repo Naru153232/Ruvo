@@ -76,7 +76,7 @@ final class Native {
 	 *
 	 * この関数だけは、UI スレッド以外から呼んでよい。失敗しても伝えず、次の createApp が読み直す。
 	 */
-	static native void prepareApp(byte[] script, byte[] resources);
+	static native void prepareApp(byte[] script, byte[] resources, int memoryClass);
 
 	/** APK に同梱したアプリを起動する。開発用 JNI にはこの入口を含めない。 */
 	static native long createApp(

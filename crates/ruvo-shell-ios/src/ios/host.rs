@@ -14,19 +14,30 @@ use base64::Engine as _;
 use objc2_core_foundation::CFRetained;
 use objc2_core_graphics::CGImage;
 use objc2_foundation::NSLocale;
-use objc2_quartz_core::CALayer;
 #[cfg(feature = "development")]
 use ruvo_dev_client::DevLink;
 use ruvo_host_apple::AppleEngine;
-use ruvo_platform::{Event, ImageId, NodeId, Scene, ScriptError, Size, Viewport};
+use ruvo_platform::{Event, ImageId, NodeId, Scene, ScriptError, SemanticsNode, Size, Viewport};
 use ruvo_render_cpu::{CpuRenderer, DecodedImage as Picture};
 use ruvo_text_parley::ParleyText;
 
-use super::moving::Moving;
+use super::moving::Prepared;
 use super::platform::{IosPlatform, Requests};
 use super::surface;
 
+/// 展開した画像の画素の合計の上限。超えると、画面外の画像から手放す。
+const IMAGE_BYTES: usize = 96 * 1024 * 1024;
+
 pub type IosEngine = AppleEngine<IosPlatform, ParleyText>;
+
+/// UIKit に渡す一画面分の値。ホストからの借用を残さない。
+pub(super) struct Frame {
+	pub transition: Option<String>,
+	pub image: Option<CFRetained<CGImage>>,
+	pub moving: Option<Prepared>,
+	pub top: Option<Option<CFRetained<CGImage>>>,
+	pub nodes: Option<Vec<SemanticsNode>>,
+}
 
 /// 動いている Engine と描画先。
 pub struct Host {
@@ -36,11 +47,13 @@ pub struct Host {
 	pub engine: IosEngine,
 	requests: Rc<RefCell<Requests>>,
 	renderer: CpuRenderer,
-	/// 動いている画面を重ねるレイヤー。
-	moving: Option<Moving>,
+	/// 動いている画面に最後に置いた画素の命令。
+	moving: Option<Scene>,
 	/// 画面が動いている間の、表示中の下の面とガラスより手前の面。同じ命令なら描き直さない。
 	base: Option<Scene>,
 	top: Option<Scene>,
+	/// レイヤーの画素を信用できず、命令が同じでも次に全部を描くか。
+	stale: bool,
 }
 
 impl Host {
@@ -67,16 +80,21 @@ impl Host {
 		}
 
 		let engine = super::build_mode::engine(platform, text, viewport)?;
+		let mut renderer = CpuRenderer::new();
+
+		renderer.set_decoder(Rc::new(super::picture::decode_again));
+		renderer.set_image_limit(IMAGE_BYTES);
 
 		Ok(Self {
 			#[cfg(feature = "native")]
 			native: Default::default(),
 			engine,
 			requests,
-			renderer: CpuRenderer::new(),
+			renderer,
 			moving: None,
 			base: None,
 			top: None,
+			stale: true,
 		})
 	}
 
@@ -126,9 +144,14 @@ impl Host {
 
 	/// 別のスレッドで展開した結果を受け取る。待つ間に解放された画像は捨てる。
 	pub fn image_decoded(&mut self, id: ImageId, result: Result<Picture, String>) {
-		let users = self.engine.platform_mut().decoding.finish(id);
+		let decoding = &mut self.engine.platform_mut().decoding;
+		let file = decoding.file(id);
+		let users = decoding.finish(id);
 
-		self.requests.borrow_mut().images.push_shared(users, result);
+		self.requests
+			.borrow_mut()
+			.images
+			.push_shared(users, result, file);
 	}
 
 	/// 展開した画像を描画側に渡し、結果を Engine に返す。
@@ -158,54 +181,58 @@ impl Host {
 		}
 	}
 
-	/// 今の画面を描き、レイヤーに渡せたかを返す。
-	///
-	/// 画面が動いている間は、命令が前と同じ面を描き直さず、手前のレイヤーを動かすだけにする。
-	///
-	/// OS に任せる移り変わりがあれば、新しい画素を渡す前に `leaving` を呼ぶ。
-	pub fn draw(&mut self, layer: &CALayer, leaving: impl FnOnce(&str)) -> bool {
+	/// 画面を描く。写しの作成とレイヤーへの反映は、借用が解けてから画面側で行う。
+	pub(super) fn draw(&mut self) -> Option<Frame> {
 		self.engine.enable_scroll_layer();
-		if self.engine.frame_for_display().is_none() {
-			return false;
-		}
+		self.engine.frame_for_display()?;
 
-		if let Some(kind) = self.engine.take_transition() {
-			leaving(&kind);
-		}
-
+		// 途中で失敗して戻ったときは、次の描画で全部を描き直す。
+		let stale = std::mem::replace(&mut self.stale, true);
+		let changed = self.engine.take_repaint() || stale;
 		let scene = self.engine.last_frame();
 		let front = self.engine.front();
-		// 下の面と手前のレイヤーは、同じ画面の更新で差し替える。
-		let _batch = surface::batch();
-
-		if front.is_none() || self.base.as_ref() != Some(scene) {
+		// 動きのない画面でも、前と同じ命令ならレイヤー上の画素をそのまま使う。
+		let redraws = match front {
+			Some(_) => stale || self.base.as_ref() != Some(scene),
+			None => changed,
+		};
+		let image = if redraws {
 			self.renderer.set_scroll_layer(self.engine.scroll_layer());
 
 			let Some(image) = surface::image(&mut self.renderer, scene) else {
 				let (width, height) = CpuRenderer::dimensions(scene);
 
 				eprintln!("[error] {}", msg!("screen.show_size", width, height));
-				return false;
+				return None;
 			};
 
-			surface::present(layer, &image);
+			Some(image)
+		} else {
+			None
+		};
+		let moving = match front {
+			Some(front) => Some(Prepared::new(&mut self.renderer, &mut self.moving, front)?),
+			None => {
+				self.moving = None;
+				None
+			}
+		};
+
+		if image.is_some() {
 			self.base = front.map(|_| scene.clone());
 		}
 
-		match front {
-			Some(front) => {
-				let moving = self.moving.get_or_insert_with(|| Moving::new(layer));
+		self.stale = false;
 
-				moving.show(&mut self.renderer, front);
-			}
-			None => self.moving = None,
-		}
-
-		true
+		Some(Frame {
+			transition: self.engine.take_transition(),
+			image,
+			moving,
+			top: self.glass_top(changed),
+			nodes: (!self.engine.defer_semantics()).then(|| self.engine.semantics()),
+		})
 	}
 
-	/// [`Self::draw`] で描いた画面の、OS のガラスより手前の面を描く。前のままでよければ None、
-	/// ガラスがなければ中の値が None。
 	/// メニューの `preview` を画像にする。大きさは論理ピクセル。指定がなければ `None`。
 	pub fn menu_preview(&mut self, id: NodeId) -> Option<(CFRetained<CGImage>, Size, f32)> {
 		let scene = self.engine.context_menu_preview(id)?;
@@ -214,7 +241,13 @@ impl Host {
 		Some((image, scene.size, scene.scale))
 	}
 
-	pub fn glass_top(&mut self) -> Option<Option<CFRetained<CGImage>>> {
+	/// OS のガラスより手前の面を描く。前のままでよければ None、ガラスがなければ中の値が None。
+	/// `changed` は、画素の変わりうる更新があったか。
+	fn glass_top(&mut self, changed: bool) -> Option<Option<CFRetained<CGImage>>> {
+		if !changed {
+			return None;
+		}
+
 		let moving = self.engine.front().is_some();
 		let Some(top) = self.engine.glass_layer() else {
 			self.top = None;
@@ -227,18 +260,18 @@ impl Host {
 
 		let image = surface::image(&mut self.renderer, top);
 
-		self.top = moving.then(|| top.clone());
+		// 面を作れなかったときは命令を覚えず、次の描画で同じ内容でも作り直す。
+		self.stale |= image.is_none();
+		self.top = (moving && image.is_some()).then(|| top.clone());
 		Some(image)
 	}
 
 	/// 次の描画で、必ず全部の面を描き直す。
-	fn forget_drawn(&mut self) {
+	pub(super) fn forget_drawn(&mut self) {
+		self.stale = true;
 		self.base = None;
 		self.top = None;
-
-		if let Some(moving) = &mut self.moving {
-			moving.forget();
-		}
+		self.moving = None;
 	}
 
 	/// 作り直せるものを捨てる。

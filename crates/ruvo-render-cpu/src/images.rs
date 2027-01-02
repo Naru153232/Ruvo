@@ -7,6 +7,9 @@ use ruvo_platform::{AssetBytes, ImageId, Size};
 
 use crate::CpuRenderer;
 
+/// 描画側に渡す前にためる画素の合計の上限。超えた分は、見えるときに展開し直す。
+const BATCH_BYTES: usize = 96 * 1024 * 1024;
+
 /// 上から行順に並べた、アルファ乗算済みの RGBA8。
 #[derive(Debug, Clone, PartialEq)]
 pub struct DecodedImage {
@@ -34,7 +37,8 @@ impl From<&ruvo_platform::CameraFrame> for DecodedImage {
 
 /// 別の要素と共有する場合も、結果の通知は依頼順に 1 件ずつ行う。
 enum Load {
-	Ready(Result<DecodedImage, String>),
+	/// 展開し直すためのファイルも渡す。元のデータがない画像では `None`。
+	Ready(Result<DecodedImage, String>, Option<AssetBytes>),
 	Shared(usize),
 }
 
@@ -44,6 +48,8 @@ pub struct ImageBatch {
 	/// 圧縮データ全体で照合する。None は、この回の展開が失敗したもの。
 	known: BTreeMap<AssetBytes, Option<usize>>,
 	loads: Vec<(ImageId, Load)>,
+	/// たまっている画素のバイト数。
+	bytes: usize,
 }
 
 impl ImageBatch {
@@ -64,11 +70,17 @@ impl ImageBatch {
 
 		let image = decode(data.borrow());
 		let index = image.as_ref().map(|_| self.loads.len());
+		let file: AssetBytes = data.into();
 
-		self.known.insert(data.into(), index);
+		self.known.insert(file.clone(), index);
 
-		if let Some(image) = image {
-			self.push(id, Ok(image));
+		if let Some(mut image) = image {
+			// 一度に多くの写真を頼まれても、全部の画素を同時には持たない。
+			if self.bytes + image.pixels.len() > BATCH_BYTES {
+				image.pixels = Vec::new();
+			}
+
+			self.push_shared([id], Ok(image), Some(file));
 		}
 
 		index.is_some()
@@ -76,14 +88,16 @@ impl ImageBatch {
 
 	/// カメラの画素など、あらかじめ結果が決まった画像を受け取る。
 	pub fn push(&mut self, id: ImageId, result: Result<DecodedImage, String>) {
-		self.loads.push((id, Load::Ready(result)));
+		self.push_shared([id], result, None);
 	}
 
 	/// 別スレッドで展開した結果を、まだ待っている要素にだけ渡す。
+	/// `file` があれば、描画側が見せる大きさに合わせて展開し直せる。
 	pub fn push_shared(
 		&mut self,
 		ids: impl IntoIterator<Item = ImageId>,
 		result: Result<DecodedImage, String>,
+		file: Option<AssetBytes>,
 	) {
 		let mut ids = ids.into_iter();
 		let Some(first) = ids.next() else {
@@ -91,7 +105,8 @@ impl ImageBatch {
 		};
 		let index = self.loads.len();
 
-		self.push(first, result);
+		self.bytes += result.as_ref().map_or(0, |image| image.pixels.len());
+		self.loads.push((first, Load::Ready(result, file)));
 		self.loads.extend(ids.map(|id| (id, Load::Shared(index))));
 	}
 
@@ -112,21 +127,22 @@ impl ImageBatch {
 
 		for (id, load) in self.loads {
 			let result = match load {
-				Load::Ready(result) => result.and_then(|image| {
+				Load::Ready(result, file) => result.and_then(|image| {
+					let natural = image.natural;
+
 					renderer
-						.set_image(id, image.width, image.height, image.pixels)
-						.then_some(image.natural)
+						.install_image(id, image, file)
+						.then_some(natural)
 						.ok_or_else(&invalid)
 				}),
 				Load::Shared(index) => {
 					let (source, result) = &results[index];
 
 					result.clone().and_then(|size| {
-						let pixels = renderer.images.get(source).cloned().ok_or_else(&invalid)?;
-
-						renderer.images.insert(id, pixels);
-						renderer.replaced.insert(id);
-						Ok(size)
+						renderer
+							.share_image(*source, id)
+							.then_some(size)
+							.ok_or_else(&invalid)
 					})
 				}
 			};
@@ -134,6 +150,7 @@ impl ImageBatch {
 			results.push((id, result));
 		}
 
+		renderer.release_hidden();
 		results
 	}
 }
@@ -200,11 +217,11 @@ mod tests {
 		assert!(!batch.decode(1, b"broken".as_slice(), |_| None));
 		assert!(!batch.decode(2, b"broken".as_slice(), |_| panic!("二重の展開")));
 		assert!(batch.is_empty());
-		batch.push_shared([3, 4], Err("decode".into()));
+		batch.push_shared([3, 4], Err("decode".into()), None);
 		let mut invalid = picture(1);
 
 		invalid.pixels.clear();
-		batch.push_shared([5, 6], Ok(invalid));
+		batch.push_shared([5, 6], Ok(invalid), None);
 		let results = batch.install(&mut renderer, || "pixels".into());
 
 		assert_eq!(

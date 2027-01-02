@@ -330,3 +330,34 @@ fn idle_frames_keep_callbacks_and_present_changes() {
 	// 描画面が張り替えられてホストが呼び直すときには、同じ画面を返す。
 	assert!(app.engine.frame_for_display().is_some());
 }
+
+/// 命令が前と同じ更新では画素を描かせず、ホストの持つ画素が使えないときは必ず描かせる。
+#[test]
+fn unchanged_commands_do_not_ask_for_a_repaint() {
+	let mut app = App::new();
+	let code = "const v = globalThis.__ruvo, list = [['data-note','a'],['style','background:blue']];
+		v.commit([['create',1,'view'],['prop',1,'style','background:red'],['root',1]]);
+		v.onEvent((id, type) => {
+			if (type === 'keydown') v.commit([['prop',1,...list.shift()]]);
+		});";
+
+	app.update(vec![module("src/App.tsx", code)], "");
+	assert!(app.engine.take_repaint());
+
+	for expected in [false, true] {
+		app.key("x");
+		assert!(app.engine.frame_for_display().is_some());
+		assert_eq!(app.engine.take_repaint(), expected);
+	}
+
+	// 取り出すまでは、変化のない描画が続いても残る。
+	app.engine.invalidate();
+	app.engine.frame();
+	assert!(app.engine.take_repaint());
+	assert!(app.engine.frame_for_display().is_some());
+	assert!(app.engine.take_repaint());
+	app.engine
+		.handle(Event::Viewport(Viewport::new(400.0, 300.0, 2.0)));
+	app.engine.frame();
+	assert!(app.engine.take_repaint());
+}

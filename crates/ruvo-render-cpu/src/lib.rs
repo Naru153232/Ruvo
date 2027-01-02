@@ -9,6 +9,7 @@ mod effects;
 mod filters;
 mod images;
 mod layer;
+mod pictures;
 mod project;
 mod shadow;
 mod shapes;
@@ -28,9 +29,11 @@ use vello_cpu::{
 
 pub use bounds::Area;
 pub use images::{DecodedImage, ImageBatch};
+pub use pictures::Decoder;
 
 use bounds::Fonts;
 use damage::{Mark, Side, Survey};
+use pictures::Pictures;
 use shapes::{
 	affine, brush_paint, clip_outline, clip_path, color, fit_image, path, quad_path, rect,
 	shadow_path, stroke, vector_path,
@@ -81,7 +84,10 @@ pub struct CpuRenderer {
 	context: RenderContext,
 	resources: Resources,
 	target: Vec<u8>,
+	/// 使える画素。ファイルから展開し直せる画像は、画面外の分を手放すことがある。
 	images: HashMap<ImageId, Arc<Pixmap>>,
+	/// 展開し直せる画像のファイルと、見せる大きさ。
+	pictures: Pictures,
 	fonts: Fonts,
 	/// 変わった部分だけを描き直すか。
 	partial: bool,
@@ -138,6 +144,7 @@ impl CpuRenderer {
 			resources: Resources::new(),
 			target: Vec::new(),
 			images: HashMap::new(),
+			pictures: Pictures::default(),
 			fonts: Fonts::default(),
 			partial: false,
 			pending: None,
@@ -174,20 +181,16 @@ impl CpuRenderer {
 			return false;
 		}
 
-		let pixmap = match self.same_image(width, height, &pixels) {
+		let image = match self.same_image(width, height, &pixels) {
 			Some(known) => known,
-			None => {
-				let metadata = PixelMetadata {
-					may_have_transparency: (pixels.as_chunks::<4>().0.iter())
-						.any(|pixel| pixel[3] < 255),
-					alpha_type: ImageAlphaType::AlphaPremultiplied,
-				};
-
-				Arc::new(Pixmap::from_parts(pixels, width, height, metadata))
-			}
+			None => match pixmap(width, height, pixels) {
+				Some(image) => Arc::new(image),
+				None => return false,
+			},
 		};
 
-		self.images.insert(id, pixmap);
+		self.pictures.forget(id);
+		self.images.insert(id, image);
 		self.replaced.insert(id);
 		true
 	}
@@ -206,12 +209,14 @@ impl CpuRenderer {
 
 	/// 画像を手放す。
 	pub fn remove_image(&mut self, id: ImageId) {
+		self.pictures.forget(id);
 		self.images.remove(&id);
 		self.replaced.insert(id);
 	}
 
-	/// 作り直せるキャッシュを捨てる。
+	/// 作り直せるキャッシュを捨てる。見えていない画像も、展開し直せるものは手放す。
 	pub fn trim(&mut self) {
+		self.trim_images();
 		self.resources = Resources::new();
 		self.context = single_context((1, 1));
 		self.fonts = Fonts::default();
@@ -245,6 +250,9 @@ impl CpuRenderer {
 		}
 
 		let survey = Survey::new(scene, size, &mut self.fonts, self.partial);
+
+		self.fit_images(scene, &survey.areas);
+
 		let kept = match self.shown.as_mut().map(|shown| &mut shown.pixels) {
 			Some(pixels @ Kept::Host(_)) => std::mem::replace(pixels, Kept::Nowhere),
 			_ => Kept::Nowhere,
@@ -299,6 +307,9 @@ impl CpuRenderer {
 		}
 
 		let survey = Survey::new(scene, size, &mut self.fonts, self.partial);
+
+		self.fit_images(scene, &survey.areas);
+
 		let is_inside = |shown: &Shown| matches!(shown.pixels, Kept::Inside);
 		let areas = match self.shown.as_ref().is_some_and(is_inside) {
 			true => self.changes(scene, &survey, size),
@@ -688,6 +699,20 @@ impl CpuRenderer {
 		// 字形のない文字は空白になるだけなので、画面全体は止めない。
 		let _ = builder.fill_glyphs(glyphs);
 	}
+}
+
+/// 画素を描画で使う形にする。大きさが合わなければ `None`。
+fn pixmap(width: u16, height: u16, pixels: Vec<u8>) -> Option<Pixmap> {
+	if pixels.len() != byte_count((width, height)) {
+		return None;
+	}
+
+	let metadata = PixelMetadata {
+		may_have_transparency: (pixels.as_chunks::<PIXEL>().0.iter()).any(|pixel| pixel[3] < 255),
+		alpha_type: ImageAlphaType::AlphaPremultiplied,
+	};
+
+	Some(Pixmap::from_parts(pixels, width, height, metadata))
 }
 
 /// 塗り方を選ぶ。描いた後に、塗り方だけに掛けた変形を戻すこと。

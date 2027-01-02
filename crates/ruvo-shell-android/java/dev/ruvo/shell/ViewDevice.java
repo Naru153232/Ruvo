@@ -1,6 +1,7 @@
 // 端末のクリップボード、URL の起動、触覚の問い合わせと操作をまとめる。
 package dev.ruvo.shell;
 
+import android.app.ActivityManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -15,6 +16,13 @@ import android.view.View;
 final class ViewDevice {
 	/** 状態を持たないため、生成しない。 */
 	private ViewDevice() {}
+
+	/** Android が通常のアプリに示すヒープの目安。取得できなければ 0。 */
+	static int memoryClass(Context context) {
+		ActivityManager manager = context.getSystemService(ActivityManager.class);
+
+		return manager == null ? 0 : manager.getMemoryClass();
+	}
 
 	/** クリップボードの文字列を返す。 */
 	static String readClipboard(Context context) {

@@ -171,8 +171,10 @@ const HOLDS: readonly string[] = ["longpress", "contextmenu"];
 
 /** 親に伝えないイベント。スクロールの位置は、動いた要素だけのもの。 */
 const DIRECT: readonly string[] = [
-	"accessibilityaction", "accessibilityescape", "accessibilitytap", "control", "error", "layout", "load", "magictap",
-	"menuclose", "menuopen", "momentumscrollbegin", "momentumscrollend", "pointerenter", "pointerleave", "scroll",
+	"accessibilityaction", "accessibilityescape", "accessibilitytap", "animationcancel", "animationend",
+	"control", "error", "layout", "load", "magictap", "menuclose", "menuopen", "momentumscrollbegin",
+	"momentumscrollend", "motionend", "pointerenter", "pointerleave", "scroll", "transitioncancel",
+	"transitionend",
 ];
 
 /** ポインターのイベントと、指だけに届ける React Native の名前。 */
@@ -281,6 +283,15 @@ function dispatch(id: number, type: string, payload: any): true | "heard" | unde
 
 		if (DIRECT.includes(type)) {
 			path = path.slice(0, 1);
+		}
+
+		// 閉じ直した場合は、直前の退場の通知で新しい画面を消さない。
+		if (type === "motionend") {
+			const token = path[0]?.props["data-ruvo-motion-end"];
+
+			if (path[0]?.id !== id || !Number.isSafeInteger(token) || token <= 0 || token !== payload?.token) {
+				return;
+			}
 		}
 
 		// 制御された input を元に戻せるよう、Engine が表示している値を覚える。

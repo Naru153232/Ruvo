@@ -10,8 +10,8 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use ruvo_platform::{
-	DeviceError, HTTP_URL_BYTES, HttpRequest, ImageId, JsEngine, LogLevel, Platform, ServiceReply,
-	ServiceRequest, TextSystem,
+	AssetBytes, DeviceError, HTTP_URL_BYTES, HttpRequest, ImageId, JsEngine, LogLevel, Platform,
+	ServiceReply, ServiceRequest, TextSystem,
 };
 
 use crate::assets::image_error;
@@ -40,7 +40,8 @@ struct Download {
 struct CachedImage {
 	token: u64,
 	url: Rc<str>,
-	data: Vec<u8>,
+	/// 表示中の画像を展開し直すために、ホストも同じ領域を参照することがある。
+	data: AssetBytes,
 }
 
 /// 取得中の URL と、取得済みの中身。
@@ -64,18 +65,20 @@ impl RemoteImages {
 		token > FIRST_TOKEN
 	}
 
-	/// 残した中身を最後に移し、コピーせずに貸し出す。
-	fn cached(&mut self, url: &str, id: ImageId) -> Option<&[u8]> {
+	/// 残した中身を最後に移し、コピーせずに共有する。
+	fn cached(&mut self, url: &str, id: ImageId) -> Option<AssetBytes> {
 		let index = self.cache.iter().rposition(|image| &*image.url == url)?;
 		let entry = self.cache.remove(index)?;
 
 		self.decoding.insert(id, entry.token);
+		let data = entry.data.clone();
+
 		self.cache.push_back(entry);
-		Some(&self.cache.back()?.data)
+		Some(data)
 	}
 
 	/// 未取得だった中身を残し、上限を超えた分は古い順に捨てる。
-	fn keep(&mut self, token: u64, url: Rc<str>, data: Vec<u8>) {
+	fn keep(&mut self, token: u64, url: Rc<str>, data: AssetBytes) {
 		self.size += data.len();
 		self.cache.push_back(CachedImage { token, url, data });
 
@@ -179,7 +182,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			return self.start_remote_images();
 		};
 
-		if !self.platform.load_image_data(id, data) {
+		if !self.platform.load_image_asset(id, &data) {
 			self.remote_images.decoded(id, false);
 			self.remote_image_failed(url, "This format is not supported");
 			self.image_result(id, None);
@@ -228,6 +231,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		match result {
 			Ok(ServiceReply::Image(data)) => {
+				let data = AssetBytes::from(data);
 				let users = self.waiting_images(&url);
 
 				if users.is_empty() {
@@ -237,7 +241,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 				let mut failed = false;
 
 				for &id in &users {
-					if !self.platform.load_image_data(id, &data) {
+					if !self.platform.load_image_asset(id, &data) {
 						failed = true;
 						self.image_result(id, None);
 					}

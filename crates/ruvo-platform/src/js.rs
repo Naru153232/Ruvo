@@ -22,6 +22,11 @@ pub trait JsEngine {
 	/// JSが画面を変えるとそれが呼ばれるので、[`Event::Wake`](crate::Event::Wake) を送る。
 	fn call(&mut self, function: &str, argument: &str) -> Result<String, ScriptError>;
 
+	/// 中断で環境を破棄したか。次の評価は空の環境で始まるので、共通の土台から読み直す。
+	fn needs_restart(&self) -> bool {
+		false
+	}
+
 	/// 使われていないメモリを集める。
 	fn collect_garbage(&mut self) {}
 }

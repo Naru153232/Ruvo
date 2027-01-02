@@ -11,7 +11,7 @@ mod lifecycle;
 use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
-use objc2::{ClassType, DefinedClass, MainThreadOnly, class, define_class, msg_send};
+use objc2::{ClassType, DefinedClass, MainThreadOnly, class, msg_send};
 use objc2_core_foundation::CGPoint;
 use objc2_foundation::{NSArray, NSObjectProtocol, NSSet, NSString};
 use objc2_ui_kit::{
@@ -60,7 +60,7 @@ pub struct ScreenIvars {
 	cover: Option<Cover>,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// シートの中身。描画面に触れた指は、応答の順にここへ届くので、画面の管理に渡す。
 	// SAFETY: 上書きするメソッドは UIViewController の約束を守る。Drop はない。
 	#[unsafe(super(UIViewController))]
@@ -218,7 +218,10 @@ impl RootController {
 			sheet.node
 		};
 
-		self.drive(|host| host.engine.control_event(node, ControlEvent::Change(1.0)));
+		self.drive(move |host| {
+			host.engine
+				.control_event(node, ControlEvent::Change(1.0));
+		});
 	}
 
 	/// 利用者が閉じた。描画面を戻してから、アプリに知らせる。
@@ -237,7 +240,10 @@ impl RootController {
 		};
 
 		self.restore_canvas();
-		self.drive(|host| host.engine.control_event(node, ControlEvent::Change(1.0)));
+		self.drive(move |host| {
+			host.engine
+				.control_event(node, ControlEvent::Change(1.0));
+		});
 	}
 
 	/// 利用者が選んだ高さをアプリに知らせる。値は番号に 2 を足して、閉じる通知と分ける。
@@ -255,7 +261,7 @@ impl RootController {
 			sheet.node
 		};
 
-		self.drive(|host| {
+		self.drive(move |host| {
 			host.engine
 				.control_event(node, ControlEvent::Change(index as f32 + 2.0));
 		});
@@ -301,9 +307,11 @@ impl RootController {
 			y: -velocity.y as f32,
 		};
 		// 回す一覧などの上の指は、シートではなく中身の操作にする。
-		let held = (self.ivars().host.try_borrow().ok()).is_some_and(|host| {
-			(host.as_ref()).is_some_and(|host| host.engine.holds_scroll_at(at, travel))
-		});
+		let held = self
+			.ivars()
+			.events
+			.with_host(self, |host| host.engine.holds_scroll_at(at, travel))
+			.unwrap_or(false);
 
 		if held {
 			return Some(false);

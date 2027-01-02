@@ -60,6 +60,8 @@ pub struct Window {
 	/// 表示中の画面の画素と、その幅と高さ。
 	pub pixels: RefCell<Vec<u8>>,
 	pub painted: Cell<(u16, u16)>,
+	/// 画素を描いている間に WM_PAINT に答えたので、表示し直す必要があるか。
+	pub missed: Cell<bool>,
 	/// メモリ不足の監視。
 	pub pressure: RefCell<Option<super::pressure::Monitor>>,
 	/// 次の画面更新で描くか。
@@ -124,6 +126,7 @@ impl Window {
 			connection: RefCell::new(None),
 			pixels: RefCell::default(),
 			painted: Cell::new((0, 0)),
+			missed: Cell::new(false),
 			pressure: RefCell::default(),
 			frame: Cell::new(false),
 			modal: Cell::new(false),

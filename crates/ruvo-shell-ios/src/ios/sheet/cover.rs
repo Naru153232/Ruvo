@@ -115,7 +115,9 @@ impl Cover {
 	/// 表示中に閉じられたときも、途中の位置から動かす。
 	fn slide(&self, shown: bool, done: Option<&DynBlock<dyn Fn(Bool)>>) {
 		let cover = self.clone();
-		let animate = RcBlock::new(move || cover.position(shown));
+		let animate = RcBlock::new(move || {
+			ruvo_host_apple::callback(|| cover.position(shown));
+		});
 
 		UIView::animateWithDuration_delay_options_animations_completion(
 			0.25,
@@ -203,9 +205,11 @@ impl SheetScreen {
 		{
 			let screen = Weak::from_retained(&self.retain());
 			let finish = RcBlock::new(move |_: Bool| {
-				if let Some(screen) = screen.load() {
-					screen.dismissViewControllerAnimated_completion(false, Some(&done));
-				}
+				ruvo_host_apple::callback(|| {
+					if let Some(screen) = screen.load() {
+						screen.dismissViewControllerAnimated_completion(false, Some(&done));
+					}
+				});
 			});
 
 			cover.slide(false, Some(&finish));

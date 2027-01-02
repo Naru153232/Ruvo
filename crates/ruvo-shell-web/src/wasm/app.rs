@@ -3,8 +3,8 @@
 use ruvo_engine::{EditCommand, Engine, Motion, NativePage, SelectionEnd};
 use ruvo_platform::msg;
 use ruvo_platform::{
-	AutoFill, Capitalize, EnterKey, Event, InputHints, Lifecycle, Point, Renderer, ScriptError,
-	TextInput, TextInputKind, TextSelection, Viewport,
+	AutoFill, Capitalize, EnterKey, Event, InputHints, Lifecycle, Point, Renderer, Scene,
+	ScriptError, TextInput, TextInputKind, TextSelection, Viewport,
 };
 #[cfg(not(feature = "packaged"))]
 use ruvo_protocol::{EngineMessage, ServerMessage};
@@ -28,6 +28,8 @@ pub struct App {
 	shifted: bool,
 	/// ブラウザのスクロールに任せた面を最後に描いたときの枠と位置。
 	native: Option<NativePage>,
+	/// その面に最後に描いた画面。同じ内容なら描き直さない。
+	native_scene: Option<Scene>,
 }
 
 /// Engine の処理が終わった後に、ブラウザの入力欄へ反映する内容。
@@ -76,6 +78,7 @@ impl App {
 			reading_rows: None,
 			shifted: false,
 			native: None,
+			native_scene: None,
 		};
 
 		app.resize(viewport);
@@ -106,6 +109,7 @@ impl App {
 			event,
 			Event::Lifecycle(Lifecycle::Background) | Event::MemoryWarning
 		) {
+			self.native_scene = None;
 			self.renderer.trim();
 		}
 
@@ -134,6 +138,12 @@ impl App {
 	pub fn set_viewport(&mut self, viewport: Viewport) {
 		self.resize(viewport);
 		self.engine.handle(Event::Viewport(viewport));
+		self.redraw();
+	}
+
+	/// ブラウザが描画面の中身を消したので、画面が前と同じでも描き直す。
+	pub fn redraw(&mut self) {
+		self.engine.invalidate();
 		self.draw();
 	}
 
@@ -167,12 +177,17 @@ impl App {
 			return;
 		}
 
-		let Some(scene) = self.engine.frame_for_display() else {
+		if self.engine.frame_for_display().is_none() {
 			return;
-		};
+		}
 
-		if let Err(error) = self.renderer.render(scene) {
-			ffi::log(3, &error.to_string());
+		// 命令も画像も前と同じなら、Canvas に残っている絵をそのまま使う。
+		if self.engine.take_repaint() {
+			self.native_scene = None;
+
+			if let Err(error) = self.renderer.render(self.engine.last_frame()) {
+				ffi::log(3, &error.to_string());
+			}
 		}
 
 		self.sync_native();
@@ -202,6 +217,7 @@ impl App {
 			self.engine.set_native_scroll(Some(page.id));
 			self.draw_native(page);
 		} else if self.native.take().is_some() {
+			self.native_scene = None;
 			self.engine.set_native_scroll(None);
 			ffi::native_end();
 			// 任せていた間のスクロールバーと指の操作を、Engine に戻して描き直す。
@@ -222,6 +238,11 @@ impl App {
 
 		self.native = Some(page);
 		ffi::native_layout(place, page.height, page.top, margin);
+
+		if self.native_scene.as_ref() == Some(&scene) {
+			return;
+		}
+
 		ffi::draw_target(1);
 		self.renderer
 			.resize(pixels(scene.size.width), pixels(scene.size.height));
@@ -231,6 +252,7 @@ impl App {
 		}
 
 		ffi::draw_target(0);
+		self.native_scene = Some(scene);
 	}
 
 	/// ブラウザのスクロールが動いた。描いた範囲を出そうになったら描き足す。

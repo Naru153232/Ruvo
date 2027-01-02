@@ -270,9 +270,11 @@ impl RootController {
 		let owner = Weak::from_retained(&self.retain());
 		let sender = Weak::from_retained(&screen);
 		let done = RcBlock::new(move || {
-			if let Some((owner, sender)) = owner.load().zip(sender.load()) {
-				owner.sheet_closed(&sender);
-			}
+			ruvo_host_apple::callback(|| {
+				if let Some((owner, sender)) = owner.load().zip(sender.load()) {
+					owner.sheet_closed(&sender);
+				}
+			});
 		});
 
 		screen.leave(done);

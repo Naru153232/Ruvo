@@ -19,7 +19,7 @@ use ruvo_platform::{
 	ControlSupport, Cursor, DeviceError, DeviceSupport, DialogRequest, DialogSupport, ImageId,
 	NativeCall, Platform, ScrollStyle, ServiceRequest, ServiceSupport, TextInput, Time,
 };
-use ruvo_render_cpu::ImageBatch;
+use ruvo_render_cpu::{Decoder, ImageBatch};
 
 use crate::picture::Picture;
 
@@ -27,6 +27,11 @@ use crate::picture::Picture;
 pub trait Os {
 	/// `ruvo dev <名前>` で使う名前を返す。
 	fn name(&self) -> &'static str;
+
+	/// OS が使える物理メモリの総量。読み取れなければ JS の既定値を使う。
+	fn physical_memory_bytes(&self) -> Option<u64> {
+		None
+	}
 
 	/// アプリのデータを置く、利用者ごとのディレクトリを返す。
 	fn data_directory(&self) -> Option<PathBuf>;
@@ -47,6 +52,12 @@ pub trait Os {
 
 	/// 画像を展開する。読めない形式なら `None`。
 	fn decode(&mut self, data: &[u8]) -> Option<Picture>;
+
+	/// 見せる大きさが変わった画像を、長い辺を指定して展開し直す方法を返す。
+	/// `None` なら、最初に展開した画素をそのまま持ち続ける。
+	fn decoder(&self) -> Option<Decoder> {
+		None
+	}
 
 	/// この OS だけの機能の名前。呼び出しは [`Requests::native`] にためる。
 	fn native_modules(&self) -> &'static [&'static str] {

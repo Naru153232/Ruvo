@@ -119,6 +119,9 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 書体の変更後は、非表示の要素も古い字形や計測結果を持ち続けない。
 	pub(crate) fn invalidate_fonts(&mut self) {
+		// 名前で書体を引くホストでは、命令が同じでも字形が変わる。
+		self.repaint = true;
+
 		for node in self.tree.nodes.values_mut() {
 			node.layout.runs.clear();
 			node.layout.cache = Default::default();
@@ -345,6 +348,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		result: Result<ruvo_platform::Size, String>,
 	) -> bool {
 		self.remote_images.decoded(id, result.is_ok());
+		// 読み直した画像は、番号も命令も同じまま画素だけが変わることがある。
+		self.repaint = true;
 
 		let Some((node, image)) = self.image_mut(id) else {
 			self.platform.release_image(id);

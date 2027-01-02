@@ -322,6 +322,6 @@ impl RootController {
 			},
 		};
 
-		self.drive(|host| host.engine.control_event(node, event));
+		self.drive(move |host| host.engine.control_event(node, event));
 	}
 }

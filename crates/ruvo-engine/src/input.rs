@@ -112,6 +112,15 @@ struct AutoScroll {
 }
 
 impl Input {
+	/// 要素を指す状態をすべて忘れる。ホストに伝えてあるカーソルと選択範囲、マウスの位置は残す。
+	pub(crate) fn reset(&mut self) {
+		let old = std::mem::take(self);
+
+		self.mouse = old.mouse;
+		self.cursor = old.cursor;
+		self.reported_selection = old.reported_selection;
+	}
+
 	/// 次に処理が必要な時刻を返す。
 	pub fn next_wake(&self) -> Option<Time> {
 		let presses = self.presses.values().filter_map(|press| press.long_press);

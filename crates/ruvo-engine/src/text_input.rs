@@ -10,6 +10,7 @@ use ruvo_platform::{
 use serde_json::{Value, json};
 
 use crate::css::selector::State;
+use crate::css::value::time_var;
 use crate::edit::{EditCommand, Editor, TextInputState};
 use crate::engine::Engine;
 use crate::hints::{input_hints, is_secure};
@@ -17,8 +18,12 @@ use crate::hit::screen_rect;
 use crate::paint::{content_rect, shown_range, shown_text, source_offset, text_origin};
 use crate::tree::ElementData;
 
-/// キャレットが点いている時間と消えている時間。
+/// キャレットが点いている時間と消えている時間。アプリは [`BLINK_VAR`] で変える。
 const BLINK: Time = 530.0;
+/// [`BLINK`] を変える独自プロパティ。0 なら点けたままにする。
+const BLINK_VAR: &str = "--ruvo-caret-blink-duration";
+/// 点滅の最短の時間。ごく短い指定で、描画をくり返し続けないようにする。
+const FASTEST: Time = 50.0;
 
 /// キャレットの点滅と、ホストに伝えた入力欄。
 #[derive(Default)]
@@ -26,6 +31,8 @@ pub struct Caret {
 	/// 点灯を始めた時刻。フォーカスした入力欄がなければ `None`。
 	since: Option<Time>,
 	next: Option<Time>,
+	/// 入力欄の CSS が決めた点滅の時間。指定がなければ `None`。
+	pace: Option<Time>,
 	/// ホストに伝えたフォーカス。
 	focus: Option<NodeId>,
 	/// `selectTextOnFocus` で全体を選び、まだキャレットを置かせていない欄。
@@ -37,7 +44,27 @@ impl Caret {
 	/// 点滅を、点いた状態からやり直す。
 	fn restart(&mut self, now: Time) {
 		self.since = Some(now);
-		self.next = Some(now + BLINK);
+		self.next = self.period().map(|period| now + period);
+	}
+
+	/// 点いている時間を返す。点けたままにするなら `None`。
+	fn period(&self) -> Option<Time> {
+		let pace = self.pace.unwrap_or(BLINK);
+
+		(pace > 0.0).then_some(pace.max(FASTEST))
+	}
+
+	/// 点滅の時間を変える。点滅中なら、点いた状態からやり直す。
+	fn set_pace(&mut self, pace: Option<Time>, now: Time) {
+		if self.pace == pace {
+			return;
+		}
+
+		self.pace = pace;
+
+		if self.since.is_some() {
+			self.restart(now);
+		}
 	}
 
 	/// 点滅を止める。
@@ -53,8 +80,10 @@ impl Caret {
 	/// 見える時刻かを返す。
 	pub fn visible(&self, now: Time) -> bool {
 		// 時計の誤差で、点滅の直前の値にならないようにする。
-		self.since
-			.is_some_and(|since| ((now - since + 1.0) / BLINK) as i64 % 2 == 0)
+		self.since.is_some_and(|since| {
+			self.period()
+				.is_none_or(|period| ((now - since + 1.0) / period) as i64 % 2 == 0)
+		})
 	}
 
 	/// 点滅の時刻になっていれば、次の時刻を決めて `true` を返す。
@@ -62,7 +91,7 @@ impl Caret {
 		let due = self.next.is_some_and(|next| next <= now);
 
 		if due {
-			self.next = Some(now + BLINK);
+			self.next = self.period().map(|period| now + period);
 		}
 
 		due
@@ -269,6 +298,18 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			self.input.caret.reported = None;
 			self.platform.set_text_input(None);
 		}
+	}
+
+	/// 編集中の入力欄の CSS に、点滅の時間を合わせる。スタイルを計算した後、描く前に呼ぶ。
+	pub(crate) fn sync_blink(&mut self, now: Time) {
+		let Some(id) = self.focused_input() else {
+			return;
+		};
+		let pace = (self.tree.get(id))
+			.and_then(|node| time_var(&node.style.text.vars, BLINK_VAR))
+			.map(Time::from);
+
+		self.input.caret.set_pace(pace, now);
 	}
 
 	/// 編集中の入力欄の番号を返す。ホストで編集対象の要素を識別するために使う。

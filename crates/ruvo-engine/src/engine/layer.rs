@@ -91,6 +91,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			&& !self.tree.needs_layout
 			&& self.commands.is_empty()
 			&& !self.measures.is_pending()
+			&& !self.tree.motion_events.is_pending()
 			&& self.image_results.is_empty()
 			&& self.focused_input().is_none()
 	}
@@ -210,6 +211,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 次の全体描画で使い回しをやめる。
 	fn forget_layer(&mut self) {
+		// 命令が前と同じでも、ずらして見せていた画素は使えない。
+		self.repaint |= self.layers.current.is_some();
 		self.layers.moved = false;
 		self.layers.warm = false;
 		self.layers.page = None;

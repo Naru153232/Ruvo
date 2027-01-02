@@ -1,13 +1,13 @@
 //! 重ねた部品の入力を、下の描画面に渡さないビュー。
 
 use objc2::rc::Retained;
-use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::{MainThreadMarker, MainThreadOnly, msg_send};
 use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSObjectProtocol, NSSet};
 use objc2_ui_kit::{UIEvent, UIPress, UIPressesEvent, UITouch, UIView};
 use ruvo_platform::ControlKind;
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 部品を切り抜くビュー。
 	///
 	/// UIControl でないビューは、使わなかったタッチを親へ渡す。親の描画面に届くと、部品の下にある

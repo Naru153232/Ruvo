@@ -1,7 +1,7 @@
 //! キーフレームを、実際に指定のあるプロパティごとの時刻と値に直して保持する。
 //! 指定のないプロパティと各時刻の完全なスタイルは、再生中に持ち続けない。
 
-use super::{Easing, PROPERTIES, Style, Value, ease, mix};
+use super::{Easing, PROPERTIES, Style, Value, Values, ease, mix};
 
 /// 同じプロパティの値。解析時の時刻順、同じ時刻なら記述順を保つ。
 struct Track {
@@ -38,7 +38,7 @@ impl Tracks {
 	}
 
 	/// 現在位置の両側にある指定を探す。始点か終点を省いた場合だけ基準スタイルから補う。
-	pub fn apply(&self, style: &mut Style, base: &Style, progress: f32, easing: &Easing) {
+	pub fn sample(&self, values: &mut Values, base: &Style, progress: f32, easing: &Easing) {
 		for track in &self.0 {
 			let property = &PROPERTIES[track.index];
 			let at = track.values.partition_point(|(time, _)| *time <= progress);
@@ -69,14 +69,20 @@ impl Tracks {
 				}
 			};
 
-			(property.set)(style, mix(from, to, eased).unwrap_or_else(discrete));
+			values.set(
+				track.index,
+				mix(from, to, eased).unwrap_or_else(discrete),
+			);
 		}
 	}
 }
 
 #[cfg(test)]
 mod tests {
+	use std::rc::Rc;
+
 	use super::*;
+	use crate::motion::Drawn;
 
 	/// 端点は今の基準値で補い、同時刻の指定は直前から最初の値へ、以後は最後の値から進む。
 	#[test]
@@ -94,6 +100,13 @@ mod tests {
 		assert_eq!(tracks.0.len(), 2);
 
 		let mut base = Style::default();
+		let opacity = |base: &Style, at: f32| {
+			let (base, mut slot) = (Rc::new(base.clone()), None);
+			let mut values = Values::default();
+
+			tracks.sample(&mut values, &base, at, &Easing::Linear);
+			Drawn::style(&mut slot, &base, values, false).paint.opacity
+		};
 
 		for (at, expected) in [
 			(0.0, 1.0),
@@ -102,12 +115,10 @@ mod tests {
 			(0.75, 0.875),
 			(1.0, 1.0),
 		] {
-			tracks.apply(&mut frame, &base, at, &Easing::Linear);
-			assert_eq!(frame.paint.opacity, expected);
+			assert_eq!(opacity(&base, at), expected);
 		}
 
 		base.paint.opacity = 0.0;
-		tracks.apply(&mut frame, &base, 0.75, &Easing::Linear);
-		assert_eq!(frame.paint.opacity, 0.375);
+		assert_eq!(opacity(&base, 0.75), 0.375);
 	}
 }

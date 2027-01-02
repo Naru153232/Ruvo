@@ -11,7 +11,7 @@ use std::ptr::NonNull;
 use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{NSObject, ProtocolObject};
-use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadOnly, Message, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSArray, NSObjectProtocol};
 use objc2_ui_kit::{
@@ -39,7 +39,7 @@ pub struct Ivars {
 	chosen: Cell<Option<usize>>,
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 長押しのメニューの受け手。
 	// SAFETY: NSObject を継承する条件を満たす。Drop はない。
 	#[unsafe(super(NSObject))]
@@ -93,7 +93,7 @@ define_class!(
 			};
 
 			if let Some(controller) = self.ivars().controller.load() {
-				controller.drive(|host| host.engine.context_menu_opened(node));
+				controller.drive(move |host| host.engine.context_menu_opened(node));
 			}
 		}
 
@@ -107,9 +107,11 @@ define_class!(
 		) {
 			let delegate = Weak::from_retained(&self.retain());
 			let done = RcBlock::new(move || {
-				if let Some(delegate) = delegate.load() {
-					delegate.finish();
-				}
+				ruvo_host_apple::callback(|| {
+					if let Some(delegate) = delegate.load() {
+						delegate.finish();
+					}
+				});
 			});
 
 			match animator {
@@ -130,14 +132,16 @@ impl MenuDelegate {
 			y: location.y as f32,
 		};
 		// 処理の途中で尋ねられたら、開かない。
-		let (menu, shot) = {
-			let mut host = controller.ivars().host.try_borrow_mut().ok()?;
-			let host = host.as_mut()?;
-			let menu = host.engine.context_menu_at(point)?;
-			let shot = host.menu_preview(menu.node);
+		let (menu, shot) = controller
+			.ivars()
+			.events
+			.with_host(&controller, |host| {
+				let menu = host.engine.context_menu_at(point)?;
+				let shot = host.menu_preview(menu.node);
 
-			(menu, shot)
-		};
+				Some((menu, shot))
+			})
+			.flatten()?;
 		let rect = CGRect::new(
 			CGPoint::new(f64::from(menu.rect.x), f64::from(menu.rect.y)),
 			CGSize::new(f64::from(menu.rect.width), f64::from(menu.rect.height)),
@@ -161,15 +165,20 @@ impl MenuDelegate {
 			);
 
 			RcBlock::new(move || {
-				let screen = UIViewController::new(mtm);
-				let view = UIImageView::initWithImage(UIImageView::alloc(mtm), Some(&image));
+				let screen = ruvo_host_apple::callback(|| {
+					let screen = UIViewController::new(mtm);
+					let view = UIImageView::initWithImage(UIImageView::alloc(mtm), Some(&image));
 
-				screen.setView(Some(&view));
-				screen.setPreferredContentSize(CGSize::new(
-					f64::from(size.width),
-					f64::from(size.height),
-				));
-				Retained::autorelease_return(screen)
+					screen.setView(Some(&view));
+					screen.setPreferredContentSize(CGSize::new(
+						f64::from(size.width),
+						f64::from(size.height),
+					));
+					Some(screen)
+				});
+
+				// 作れなければ nil を返し、UIKit に要素の写しを使わせる。
+				screen.map_or(std::ptr::null_mut(), Retained::autorelease_return)
 			})
 		});
 		let preview = screen
@@ -233,7 +242,7 @@ impl MenuDelegate {
 		let index = self.ivars().chosen.take();
 
 		if let Some(controller) = self.ivars().controller.load() {
-			controller.drive(|host| host.engine.context_menu_closed(node, index));
+			controller.drive(move |host| host.engine.context_menu_closed(node, index));
 		}
 	}
 }

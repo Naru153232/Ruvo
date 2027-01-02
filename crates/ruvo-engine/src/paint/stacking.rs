@@ -41,6 +41,30 @@ impl LayerOrder {
 	}
 }
 
+/// スタイルの変化で、[`LayerOrder`] の段や並びが変わりうるかを返す。
+///
+/// 同じ範囲の中で値だけが進む動きでは変わらない。段の条件に使う値を増やすときは、ここにも足す。
+pub(crate) fn affects_order(old: &Style, new: &Style) -> bool {
+	let marks = |style: &Style| {
+		let paint = &style.paint;
+
+		(
+			paint.opacity < 1.0,
+			paint.has_transform(),
+			paint.perspective.is_some(),
+			paint.keeps_depth,
+			paint.hides_back,
+			paint.top_layer,
+			paint.z_index,
+			paint.clip_path.is_some(),
+			paint.mask.is_some(),
+			[paint.filter.is_empty(), paint.backdrop_filter.is_empty()],
+		)
+	};
+
+	marks(old) != marks(new) || old.layout != new.layout
+}
+
 /// 画面全体の重ね方。
 pub struct Stacking<'a> {
 	tree: &'a Tree,

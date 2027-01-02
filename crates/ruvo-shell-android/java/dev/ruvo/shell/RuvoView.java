@@ -559,6 +559,18 @@ final class RuvoView extends SurfaceView
 				});
 	}
 
+	/** 起動時に JS 用のメモリ上限を決めるための値を返す。 */
+	@Override
+	public int memoryClass() {
+		return ViewDevice.memoryClass(getContext());
+	}
+
+	/** JS が止まった後の起動し直しに使う。 */
+	@Override
+	public byte[] applicationScript() {
+		return AppSource.script(getContext());
+	}
+
 	/** OS がこのアプリだけに割り当てた保存先を返す。 */
 	@Override
 	public String storageDirectory() {
@@ -897,7 +909,7 @@ final class RuvoView extends SurfaceView
 
 	/** 画像を読む。 */
 	@Override
-	public byte[] decodeImage(byte[] data, int[] size) {
-		return ImageReader.read(data, size);
+	public byte[] decodeImage(byte[] data, int[] size, int max) {
+		return ImageReader.read(data, size, max);
 	}
 }

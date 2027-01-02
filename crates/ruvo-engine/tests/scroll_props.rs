@@ -166,3 +166,23 @@ fn unmounting_in_momentum_end_does_not_break_a_command() {
 
 	assert_eq!(app.errors(), Vec::<String>::new());
 }
+
+/// スクロールバーが消えるまでの時間を、アプリの CSS の変数で変えられる。
+#[test]
+fn scrollbar_fade_follows_the_variables() {
+	let vars = ",['prop',1,'style',\
+		'--ruvo-scrollbar-fade-delay:100ms;--ruvo-scrollbar-fade-duration:0ms']";
+
+	for (extra, remains) in [("", true), (vars, false)] {
+		let mut app = list(extra);
+
+		app.record.borrow_mut().bars = true;
+		wheel(&mut app, 20.0);
+		app.advance(16.0);
+		let bars = |app: &mut App| app.boxes().iter().filter(|rect| rect[2] == 4.0).count();
+
+		assert_eq!(bars(&mut app), 1);
+		app.advance(400.0);
+		assert_eq!(bars(&mut app), usize::from(remains), "{extra}");
+	}
+}

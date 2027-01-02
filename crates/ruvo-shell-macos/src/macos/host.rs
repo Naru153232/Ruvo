@@ -25,6 +25,9 @@ use super::surface;
 
 pub type MacEngine = AppleEngine<MacPlatform, ParleyText>;
 
+/// 描いた画面と、OS のガラスより手前の面。ガラスがなければ後ろの値は None。
+pub type Images = (CFRetained<CGImage>, Option<CFRetained<CGImage>>);
+
 /// 動いている Engine と描画先。
 pub struct Host {
 	/// バックグラウンド移行や画面更新では残し、ホストを捨てるときだけ未完の依頼を止める。
@@ -33,6 +36,8 @@ pub struct Host {
 	pub engine: MacEngine,
 	requests: Rc<RefCell<Requests>>,
 	renderer: CpuRenderer,
+	/// 最後の描画が途中で終わり、命令が同じでも次に描き直すか。
+	stale: bool,
 }
 
 impl Host {
@@ -52,13 +57,17 @@ impl Host {
 		);
 		let text = ParleyText::new();
 		let engine = super::build_mode::engine(platform, text, viewport)?;
+		let mut renderer = CpuRenderer::default();
+
+		renderer.set_decoder(Rc::new(super::picture::decode_again));
 
 		Ok(Self {
 			#[cfg(feature = "native")]
 			native: Default::default(),
 			engine,
 			requests,
-			renderer: CpuRenderer::default(),
+			renderer,
+			stale: true,
 		})
 	}
 
@@ -117,26 +126,34 @@ impl Host {
 		self.release_drawing_buffers();
 	}
 
-	/// 今の画面を描く。
-	pub fn draw(&mut self) -> Option<CFRetained<CGImage>> {
+	/// 今の画面を描く。作れなければ None。
+	///
+	/// `keeps` は、前に描いた画像をまだ表示しているか。表示していて画素の変わる更新もなければ、
+	/// 描かずに中の値を None にする。
+	pub fn draw(&mut self, keeps: bool) -> Option<Option<Images>> {
 		self.engine.enable_scroll_layer();
 		self.engine.snapshot_frame();
+		let changed = self.engine.take_repaint() || self.stale;
+
 		self.renderer.set_scroll_layer(self.engine.scroll_layer());
 
-		let scene = self.engine.last_frame();
-		let image = surface::image(&mut self.renderer, scene);
+		if keeps && !changed {
+			return Some(None);
+		}
 
-		if image.is_none() {
+		self.stale = true;
+		let scene = self.engine.last_frame();
+		let Some(image) = surface::image(&mut self.renderer, scene) else {
 			let (width, height) = CpuRenderer::dimensions(scene);
 
 			eprintln!("[error] {}", msg!("screen.show_size_named", width, height));
-		}
+			return None;
+		};
+		let glass = self.engine.glass_layer();
+		let top = glass.and_then(|top| surface::image(&mut self.renderer, top));
 
-		image
-	}
-
-	/// [`Self::draw`] で描いた画面の、OS のガラスより手前の面を描く。ガラスがなければ None。
-	pub fn glass_top(&mut self) -> Option<CFRetained<CGImage>> {
-		surface::image(&mut self.renderer, self.engine.glass_layer()?)
+		// 手前の面だけを作れなかったときも、次の描画でやり直す。
+		self.stale = glass.is_some() && top.is_none();
+		Some(Some((image, top)))
 	}
 }

@@ -220,7 +220,10 @@ function connectLifecycle(host, canvas, onResume) {
 
 		initial = false;
 	}, host.signal);
-	canvas.addEventListener("contextrestored", () => host.requestFrame(), { signal: host.signal });
+	// 画面の内容が前と同じでも、消えた中身を描き直す。
+	for (const surface of [canvas, host.native.canvas]) {
+		surface.addEventListener("contextrestored", () => host.run("ruvo_redraw"), { signal: host.signal });
+	}
 }
 
 /**

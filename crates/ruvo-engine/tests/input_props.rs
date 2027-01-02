@@ -92,3 +92,24 @@ fn selection_is_set_and_reported() {
 	);
 	assert!(!app.engine.edit(EditCommand::InsertNewline));
 }
+
+/// キャレットの点滅の速さを CSS の変数で変えられ、0 なら点けたままになる。
+#[test]
+fn caret_blink_follows_the_variable() {
+	let shown = |style: &str, time: f64| {
+		let mut app = input(&format!("['prop',2,'style','{style}'],"));
+
+		// 欄の背景などを除き、キャレットの太さの四角形だけを数える。
+		let carets = |app: &mut App| app.boxes().iter().filter(|rect| rect[2] < 3.0).count();
+
+		app.advance(0.0);
+		assert_eq!(carets(&mut app), 1, "{style}");
+		app.advance(time);
+		carets(&mut app)
+	};
+
+	assert_eq!(shown("", 100.0), 1);
+	assert_eq!(shown("", 530.0), 0);
+	assert_eq!(shown("--ruvo-caret-blink-duration:100ms", 100.0), 0);
+	assert_eq!(shown("--ruvo-caret-blink-duration:0", 530.0), 1);
+}

@@ -6,7 +6,7 @@ use std::ptr::NonNull;
 use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, msg_send};
 use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSArray, NSObjectProtocol, NSString};
 use objc2_ui_kit::{
@@ -24,7 +24,7 @@ pub(super) fn action(
 	label: &str,
 	choose: impl Fn() + 'static,
 ) -> Retained<UIAction> {
-	let chosen = RcBlock::new(move |_: NonNull<UIAction>| choose());
+	let chosen = RcBlock::new(move |_: NonNull<UIAction>| ruvo_host_apple::callback(&choose));
 
 	// SAFETY: block は UIKit がコピーして持ち、メインスレッドで呼ぶ。引数の型は宣言に合わせた。
 	unsafe {
@@ -95,7 +95,7 @@ fn resume_keys(owner: &RootController) {
 	let presented = owner.presentedViewController();
 
 	if state.lifecycle.get() == Lifecycle::Active
-		&& state.host.try_borrow().is_ok_and(|host| host.is_some())
+		&& state.events.ready()
 		&& !state.typing.get()
 		&& !canvas.is_editing()
 		&& canvas.window().is_some_and(|window| window.isKeyWindow())
@@ -106,7 +106,7 @@ fn resume_keys(owner: &RootController) {
 	}
 }
 
-define_class!(
+ruvo_host_apple::guarded_class!(
 	/// 画面に配置するボタンと、ダイアログを開くための見えないボタン。
 	// SAFETY: 上書きするメソッドでは super を呼ぶ。Drop はない。
 	#[unsafe(super(UIButton))]
@@ -179,19 +179,21 @@ define_class!(
 			let resume = target.resume_keys.take();
 			let button = Weak::from_retained(&self.retain());
 			let done = RcBlock::new(move || {
-				// 選択と中止のどちらでも、ボタンが既に外れていても、画面だけで判断する。
-				// 先に戻し、続く SDK の処理が新しい入力先を選べるようにする。
-				if resume && let Some(owner) = controller.load() {
-					resume_keys(&owner);
-				}
-
-				if let Some(id) = dialog {
-					if let Some(controller) = controller.load() {
-						controller.finish_dialog(id, DialogAnswer::default());
+				ruvo_host_apple::callback(|| {
+					// 選択と中止のどちらでも、ボタンが既に外れていても、画面だけで判断する。
+					// 先に戻し、続く SDK の処理が新しい入力先を選べるようにする。
+					if resume && let Some(owner) = controller.load() {
+						resume_keys(&owner);
 					}
-				} else if let Some(button) = button.load() {
-					button.notify(false);
-				}
+
+					if let Some(id) = dialog {
+						if let Some(controller) = controller.load() {
+							controller.finish_dialog(id, DialogAnswer::default());
+						}
+					} else if let Some(button) = button.load() {
+						button.notify(false);
+					}
+				});
 			});
 
 			match animator {
@@ -241,7 +243,7 @@ impl MenuButton {
 		};
 		let chosen = self.ivars().chosen.take();
 
-		owner.drive(|host| {
+		owner.drive(move |host| {
 			if opening {
 				host.engine.context_menu_opened(node);
 			} else {

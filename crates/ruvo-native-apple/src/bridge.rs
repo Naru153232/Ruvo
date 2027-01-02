@@ -13,6 +13,7 @@ use std::sync::OnceLock;
 use dispatch2::DispatchQueue;
 use objc2::MainThreadMarker;
 use objc2_foundation::NSBundle;
+use ruvo_host_apple::{callback, callback_or};
 use ruvo_platform::{DeviceError, ServiceReply};
 
 mod calls;
@@ -261,35 +262,50 @@ unsafe fn copy(text: *const c_char) -> Option<String> {
 
 /// Swift から任意のスレッドで呼ばれ、結果をメインキューに移す。
 extern "C" fn done(id: u64, status: c_int, data: *const c_char) {
-	// SAFETY: Swift は呼び出しの間だけ有効な文字列か null を渡す。
-	let text = unsafe { copy(data) };
-	let reply = match (status, text) {
-		(0, Some(text)) => Ok(ServiceReply::Json(text)),
-		(0, None) => Ok(ServiceReply::Json("null".to_owned())),
-		(status, _) => Err(error(status)),
-	};
+	// 結果を読めなくても、依頼には失敗を返す。
+	let reply = callback_or(
+		|| {
+			// SAFETY: Swift は呼び出しの間だけ有効な文字列か null を渡す。
+			let text = unsafe { copy(data) };
 
-	DispatchQueue::main().exec_async(move || calls::finish(id, reply));
+			match (status, text) {
+				(0, Some(text)) => Ok(ServiceReply::Json(text)),
+				(0, None) => Ok(ServiceReply::Json("null".to_owned())),
+				(status, _) => Err(error(status)),
+			}
+		},
+		|| Err(DeviceError::Io),
+	);
+
+	callback(|| {
+		DispatchQueue::main().exec_async(move || {
+			callback(|| calls::finish(id, reply));
+		});
+	});
 }
 
 /// Swift から任意のスレッドで呼ばれ、続けて届く値をメインキューに移す。
 extern "C" fn event(module: *const c_char, name: *const c_char, data: *const c_char) {
-	// SAFETY: Swift は呼び出しの間だけ有効な文字列を渡す。
-	let (Some(module), Some(name), Some(data)) =
-		(unsafe { copy(module) }, unsafe { copy(name) }, unsafe {
-			copy(data)
-		})
-	else {
-		return;
-	};
+	callback(|| {
+		// SAFETY: Swift は呼び出しの間だけ有効な文字列を渡す。
+		let (Some(module), Some(name), Some(data)) =
+			(unsafe { copy(module) }, unsafe { copy(name) }, unsafe {
+				copy(data)
+			})
+		else {
+			return;
+		};
 
-	DispatchQueue::main().exec_async(move || {
-		// 複製してから呼び、渡し先の中で置き換えても借用が重ならないようにする。
-		let sink = SINK.with_borrow(Clone::clone);
+		DispatchQueue::main().exec_async(move || {
+			callback(|| {
+				// 複製してから呼び、渡し先の中で置き換えても借用が重ならないようにする。
+				let sink = SINK.with_borrow(Clone::clone);
 
-		if let Some(sink) = sink {
-			sink(&module, &name, &data);
-		}
+				if let Some(sink) = sink {
+					sink(&module, &name, &data);
+				}
+			});
+		});
 	});
 }
 
