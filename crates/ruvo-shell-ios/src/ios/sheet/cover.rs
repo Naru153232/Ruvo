@@ -15,6 +15,7 @@ use ruvo_platform::Rect;
 use ruvo_shell_ios::presentation::Kind;
 
 use super::SheetScreen;
+use crate::ios::dialog::is_menu;
 use crate::ios::transition::moved;
 
 /// 背景を暗くする強さ。
@@ -197,6 +198,20 @@ impl SheetScreen {
 		}
 	}
 
+	/// この画面を、上に残るメニューごと閉じる。
+	pub(super) fn dismiss_whole(&self, animated: bool, done: Option<&DynBlock<dyn Fn()>>) {
+		// 閉じる途中のメニューを持つ画面で自身を閉じると、メニューだけが閉じる。親から閉じる。
+		let parent = self
+			.presentedViewController()
+			.filter(|child| is_menu(child))
+			.and_then(|_| self.presentingViewController());
+
+		match parent {
+			Some(parent) => parent.dismissViewControllerAnimated_completion(animated, done),
+			None => self.dismissViewControllerAnimated_completion(animated, done),
+		}
+	}
+
 	/// 引き出しは最後まで中身を残してから画面を外す。画面は弱く持ち、循環させない。
 	pub(super) fn leave(&self, done: RcBlock<dyn Fn()>) {
 		if let Some(cover) = self
@@ -207,14 +222,14 @@ impl SheetScreen {
 			let finish = RcBlock::new(move |_: Bool| {
 				ruvo_host_apple::callback(|| {
 					if let Some(screen) = screen.load() {
-						screen.dismissViewControllerAnimated_completion(false, Some(&done));
+						screen.dismiss_whole(false, Some(&done));
 					}
 				});
 			});
 
 			cover.slide(false, Some(&finish));
 		} else {
-			self.dismissViewControllerAnimated_completion(true, Some(&done));
+			self.dismiss_whole(true, Some(&done));
 		}
 	}
 }

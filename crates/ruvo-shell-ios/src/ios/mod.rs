@@ -50,6 +50,8 @@ mod startup;
 mod text_query;
 mod text_types;
 mod text_view;
+#[cfg(feature = "development")]
+mod timing;
 mod touch;
 mod transition;
 mod undo;

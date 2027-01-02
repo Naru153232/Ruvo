@@ -60,6 +60,15 @@ pub fn supported() -> DialogSupport {
 	}
 }
 
+/// UIKit がメニューを見せるために重ねる画面か。選択を伝える時点では、閉じる途中で残ることがある。
+pub(super) fn is_menu(screen: &UIViewController) -> bool {
+	screen
+		.class()
+		.name()
+		.to_bytes()
+		.starts_with(b"_UIContextMenu")
+}
+
 /// 空でない文字列だけを渡す。
 fn text(value: &str) -> Option<Retained<NSString>> {
 	(!value.is_empty()).then(|| NSString::from_str(value))
@@ -320,6 +329,7 @@ impl RootController {
 
 		while let Some(next) = top.presentedViewController()
 			&& !next.isBeingDismissed()
+			&& !is_menu(&next)
 		{
 			top = next;
 		}
@@ -433,6 +443,19 @@ impl RootController {
 				}
 			}
 			None => {}
+		}
+	}
+
+	/// メニューの選択を伝える。閉じる動きを止めないように、ボタンは呼び出し側が後で外す。
+	pub(super) fn answer_menu(&self, id: u32, answer: DialogAnswer) {
+		let open = self
+			.ivars()
+			.dialog
+			.borrow_mut()
+			.take_if(|open| open.id == id);
+
+		if open.is_some() {
+			self.drive(move |host| host.engine.answer_dialog(id, answer));
 		}
 	}
 
