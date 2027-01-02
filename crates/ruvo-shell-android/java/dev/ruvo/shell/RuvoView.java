@@ -117,6 +117,7 @@ final class RuvoView extends SurfaceView
 		int TOO_LARGE = 5;
 		int CORRUPT = 6;
 		int IO = 7;
+		int INVALID = 8;
 
 		/** 依頼と結果の種類。 */
 		int HTTP = 0;

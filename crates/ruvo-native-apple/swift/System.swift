@@ -29,26 +29,54 @@ final class SystemModule: NativeModule {
 			open(UIApplication.openSettingsURLString, reply)
 		case "appIcon":
 			reply.ok([
-				"supported": UIApplication.shared.supportsAlternateIcons,
+				"supported": !alternateIcons.isEmpty,
 				"name": (UIApplication.shared.alternateIconName as Any?) ?? NSNull(),
 			])
 		case "setAppIcon":
-			guard UIApplication.shared.supportsAlternateIcons else {
-				return reply.fail(.unavailable)
-			}
-
-			UIApplication.shared.setAlternateIconName(args.string("name")) { error in
-				if error == nil {
-					reply.ok(nil)
-				} else {
-					reply.fail(.invalid)
-				}
-			}
+			setAppIcon(args, reply)
 		case "setIdleTimer":
 			UIApplication.shared.isIdleTimerDisabled = args.bool("disabled") == true
 			reply.ok(nil)
 		default:
 			reply.fail(.invalid)
+		}
+	}
+
+	/// この端末用に同梱した別のアイコンを調べる。開発用アプリでは切り替えられない。
+	private var alternateIcons: [String: Any] {
+		guard UIApplication.shared.supportsAlternateIcons, let info = Bundle.main.infoDictionary else {
+			return [:]
+		}
+
+		let pad = UIDevice.current.userInterfaceIdiom == .pad ? info["CFBundleIcons~ipad"] : nil
+		let icons = (pad ?? info["CFBundleIcons"]) as? [String: Any]
+
+		return icons?["CFBundleAlternateIcons"] as? [String: Any] ?? [:]
+	}
+
+	/// 登録名か明示的な null だけを受け付け、引数の誤りで既定のアイコンに戻さない。
+	private func setAppIcon(_ args: Args, _ reply: Reply) {
+		guard let value = (args.value as? [String: Any])?["name"], value is String || value is NSNull else {
+			return reply.fail(.invalid)
+		}
+
+		let icons = alternateIcons
+		let name = value as? String
+
+		guard !icons.isEmpty else {
+			return reply.fail(.unavailable)
+		}
+
+		if let name = name, icons[name] == nil {
+			return reply.fail(.invalid)
+		}
+
+		UIApplication.shared.setAlternateIconName(name) { error in
+			if error == nil {
+				reply.ok(nil)
+			} else {
+				reply.fail(.invalid)
+			}
 		}
 	}
 

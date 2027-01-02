@@ -508,7 +508,7 @@ impl Config {
 							.bytes()
 							.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
 				}),
-			"alternateIcons takes up to 10 names of lowercase letters, digits or _"
+			"alternateIcons takes up to 10 names of 1-40 lowercase letters, digits or _, starting with a letter"
 		);
 		ensure!(
 			config.uses_permissions.iter().all(|name| {
@@ -976,6 +976,28 @@ mod tests {
 				.unwrap()
 				.allow_http
 		);
+	}
+
+	/// 対象別のアイコンは一覧を置き換える。SDK と同じ規則で別名を検査する。
+	#[test]
+	fn alternate_icons_per_platform() {
+		let source = "export default {
+			icon: 'main.png', alternateIcons: { dark: 'dark.png' },
+			ios: { alternateIcons: { night_2: 'night.png' } },
+			android: { alternateIcons: {} }
+		}";
+		let icons = |os| Config::parse_for(source, os).unwrap().alternate_icons;
+
+		assert_eq!(icons(None)["dark"], "dark.png");
+		assert_eq!(icons(Some(Platform::Ios)).len(), 1);
+		assert_eq!(icons(Some(Platform::Ios))["night_2"], "night.png");
+		assert!(icons(Some(Platform::Android)).is_empty());
+
+		for name in ["1a", "_a", &"a".repeat(41)] {
+			let invalid = source.replace("night_2", &format!("'{name}'"));
+
+			assert!(Config::parse_for(&invalid, Some(Platform::Ios)).is_err());
+		}
 	}
 
 	/// 対象の欄は共通の値より優先し、ほかの対象には影響しない。
