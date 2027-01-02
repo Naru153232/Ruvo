@@ -108,6 +108,37 @@ render(App);
 
 表示データの保存と `Widgets.update` には各サイズの `name` を使います。WidgetKit は表示中のサイズに合うデータを読み、更新依頼は `kind` ごとに届きます。Android は従来どおり `name` ごとに登録します。
 
+## 日時ごとの中身を先に送る
+
+`Widgets.updateTimeline(name, entries)` は、日時と中身の組をまとめて送ります。iOS と macOS では、アプリを閉じていてもその日時に OS が切り替えます。64 件、全体で 256 KiB までです。Android は、送った時点の中身を出し続けます。
+
+```tsx
+await Widgets.updateTimeline("today", lessons.map((lesson) => ({
+	date: lesson.startsAt,
+	content: <View><Text>{lesson.title}</Text></View>,
+})));
+```
+
+`ruvo.config.ts` の `widgets` に書いた名前で使います。
+
+## 押したときの動き
+
+| 部品 | 動き |
+|---|---|
+| `<WidgetLink href="...">` (`ruvo/widgets`) | その URL でアプリを開く。iOS と macOS。小さいウィジェットは一番外側のものだけが効く |
+| `<WidgetButton action="...">` (`ruvo/widget-actions`) | アプリを開かずに出来事を届ける。iOS 17 以降 |
+
+```ts
+import { WidgetActions } from "ruvo/widget-actions";
+
+WidgetActions.onAction(async (event) => {
+	await record(event.widget, event.actionId);
+	await WidgetActions.completeAction(event.eventId);
+});
+```
+
+ボタンの出来事はライブアクティビティと同じように端末に保存し、`completeAction` を呼ぶまで残します。表示は、受け取った JS が送り直します。
+
 ## 部品の中で使えるもの
 
 `useState`、`useEffect`、`useRef`、`useMemo`、`useContext`、自作のフックを、画面の部品と同じように使えます。登録した部品に書けばすべてのウィジェットで共有し、`<WidgetElement>` の中の部品に書けばそのウィジェットだけで使います。
@@ -191,13 +222,13 @@ export default defineConfig({
 | 文字 | `color`、`font-size`、`font-weight`（600 以上を太字にする）、`text-align`、`white-space: nowrap` |
 | 読み上げ | `aria-label` |
 
-`display: grid`、`margin`、枠線、影、グラデーション、変形、透明度、画像、ボタン、入力欄は使えません。反映できない CSS の名前はアプリのログに出ます。`justify-content` の `space-around` と `space-evenly` は `space-between` と同じ配置になり、`Text` の中の部分ごとの書式は一番外側にそろいます。iOS 15、macOS 12 以前は対象外です。iOS と macOS のビルドには Xcode が必要です。Android 11 以前では `width`、`height`、`border-radius` も効かず、明暗の切り替えは次の更新で反映されます。
+`display: grid`、`margin`、枠線、影、グラデーション、変形、透明度、画像、`Button`、入力欄は使えません (押す枠は上の `WidgetLink` と `WidgetButton`)。反映できない CSS の名前はアプリのログに出ます。`justify-content` の `space-around` と `space-evenly` は `space-between` と同じ配置になり、`Text` の中の部分ごとの書式は一番外側にそろいます。iOS 15、macOS 12 以前は対象外です。iOS と macOS のビルドには Xcode が必要です。Android 11 以前では `width`、`height`、`border-radius` も効かず、明暗の切り替えは次の更新で反映されます。
 
 ## 制限
 
 - iOS の実機では App Group が必要です。`ruvo build ios --release` の自動署名では `group.<appId>` を自動で使います。自分のプロファイルを使う場合は、アプリと拡張機能の両方に同じ App Group を入れてください（[ストアに送る版](release.md)）。
 - iOS と macOS では、描き直しの時機を最後に決めるのは OS です。アプリが前面にある間の更新は 1 日の回数に数えられませんが、すぐに描き直される保証はありません。アプリを離れるときにもう一度頼み、ホーム画面に戻ったときに最後の中身になるようにしています。背面での更新は回数が限られ、遅れることがあります。
-- ウィジェットの中では JavaScript が動きません。アプリが動いていない間は、最後に送った内容を表示し続けます。閉じている間も進む時計のような表示は作れません。
+- ウィジェットの中では JavaScript が動きません。アプリが動いていない間は、最後に送った内容を表示し続けます。決まった日時の切り替えは `updateTimeline` で先に送れます。
 - `name` は公開後に変えないでください。変えると別のウィジェットになり、置かれているものは更新されません。書く順番は変えられます。
 - `ruvo dev ios` では、ウィジェットのあるプロジェクトに専用の開発用アプリを作ります（Xcode が必要）。ウィジェットの追加画面には「Ruvo」の名前で出ます。開発用アプリは 1 つを共用するため、別のプロジェクトを起動すると置き換わります。`<WidgetElement>` の追加、削除、`name`、`title`、`size` の変更は、保存すると作り直して起動し直します。`ruvo.config.ts` の `widgets` は、`ruvo dev` の起動し直しで反映します。
 - Android と macOS の開発版（`ruvo dev`）では使えません。

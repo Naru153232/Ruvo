@@ -43,13 +43,51 @@ export default function App() {
 | `value` か `endsAt` | 右の値か残り時間 | 右 |
 | `progress` (0 から 1) | 下の進み具合 | 下 |
 | `tint` (`#rrggbb`) | アイコンと進み具合の色 | 同じ |
+| `actions` (4 個まで) | 下のボタン (iOS 17 以降) | 広げた表示の下 |
+| `staleTitle` / `staleSubtitle` | `staleDate` を過ぎた後の見出しと説明 | 同じ |
+
+## ボタン
+
+```ts
+await LiveActivities.start("lesson", {
+	title: "数学", subtitle: "1 限",
+	actions: [
+		{ id: "present", label: "出席", symbol: "checkmark", tint: "#16a34a" },
+		{ id: "absent", label: "欠席", symbol: "xmark", tint: "#dc2626" },
+	],
+});
+
+LiveActivities.onAction(async (event) => {
+	await saveAttendance(event.name, event.selected ? event.actionId : null);
+	await LiveActivities.completeAction(event.eventId);
+});
+```
+
+- 1 つだけが選ばれ、選んでいるボタンをもう一度押すと解除します。表示は、JS を待たずにボタンの処理の中で変わります。
+- 押した出来事は端末に保存し、押した順に `onAction` へ届けます。`completeAction` を呼ぶまで残るので、同じ出来事がもう一度届いても困らない処理にしてください。残すのは新しい 100 件までです。
+- ボタンを使うビルドには、Xcode の `appintentsmetadataprocessor` を使います。一覧を作れないと警告が出て、ボタンが反応しません。
+
+## 開始時刻を予約する (iOS 26 以降)
+
+```ts
+if (await LiveActivities.canSchedule()) {
+	await LiveActivities.start("lesson", { title: "数学" },
+		{ startsAt: lessonStart, alert: { title: "授業が始まります" } });
+}
+```
+
+- `startsAt` には `alert` が必須です。時刻が来ると、アプリが閉じていても OS が始めます。
+- 予約中の状態は `pending` です。`list()` に含まれ、`end()` で取り消せます。
+- 同時に出せる数 (予約中を含む) の上限に達すると `busy` で失敗します。予約できない版では `unavailable` です。
 
 ## 呼び出し
 
 | 呼び出し | 結果 |
 |---|---|
 | `enabled()` | 利用者が設定で許しているか |
-| `start(name, content, { staleDate?, relevance?, push? })` | 識別子。`push: true` でサーバーから更新するトークンが `onPushToken` に届く |
+| `start(name, content, { staleDate?, relevance?, push?, startsAt?, alert? })` | 識別子。`push: true` でサーバーから更新するトークンが `onPushToken` に届く |
+| `canSchedule()` | 開始時刻を予約できるか |
+| `onAction(listener)` / `completeAction(eventId)` | ボタンを押した出来事 |
 | `update(id, content, { alert? })` | 表示を変える。`alert` で端末を鳴らす |
 | `end(id, { content?, dismissal?, dismissAt? })` | 終える。`"immediate"` ですぐ消す |
 | `list()` | 今の活動 |

@@ -24,8 +24,10 @@ const MACOS_VERSION: &str = "13.0";
 const LIVE_ACTIVITY_VERSION: &str = "16.2";
 /// ウィジェットの表示側のソース。
 const SOURCES: [&str; 3] = ["Element.swift", "FlexLayout.swift", "WidgetViews.swift"];
-/// ライブアクティビティの表示。ruvo-native-apple の swift フォルダーにあり、型をアプリと共有する。
-const LIVE_SOURCES: [&str; 2] = ["LiveActivityAttributes.swift", "LiveActivityViews.swift"];
+/// ボタンの型と App Intent。ruvo-native-apple の swift フォルダーにあり、アプリと共有する。
+const ACTION_SOURCES: [&str; 2] = ["LiveActivityAttributes.swift", "Actions.swift"];
+/// ライブアクティビティの表示。
+const LIVE_SOURCES: [&str; 1] = ["LiveActivityViews.swift"];
 
 /// 変換先の SDK と対象。
 struct Target {
@@ -76,10 +78,15 @@ pub(super) fn add(
 
 	let framework = device.then_some(data);
 
-	install(source, &extension, app, plist, macos, live, framework)
+	let actions = !macos && (live || data.native.widget_actions);
+
+	install(
+		source, &extension, app, plist, macos, live, actions, framework,
+	)
 }
 
 /// ライブラリと拡張機能を作る。実機向けなら `device` にアプリを渡す。
+#[allow(clippy::too_many_arguments)]
 pub(super) fn install(
 	source: &Path,
 	data: &Extension,
@@ -87,6 +94,7 @@ pub(super) fn install(
 	plist: &Path,
 	macos: bool,
 	live: bool,
+	actions: bool,
 	device: Option<&CompiledApp>,
 ) -> Result<()> {
 	let swift = source.join("crates/ruvo-widgets-apple/swift");
@@ -130,6 +138,7 @@ pub(super) fn install(
 		work.path(),
 		macos,
 		live,
+		actions,
 	)?;
 	let entitlements = macos.then(|| work.path().join("widgets.entitlements"));
 
@@ -260,12 +269,38 @@ fn cached_swiftc(
 		key.file(file)?;
 	}
 
+	// ボタンを持つ拡張機能は、App Intent の一覧も一緒に作る。
+	let intents = options.contains(&"RUVO_ACTIONS");
+
 	reuse::reuse("swift-widgets", key, folder, |stage| {
-		run(swiftc(target)
+		let work = tempfile::tempdir()?;
+		let mut command = swiftc(target);
+
+		command
 			.args(options)
 			.arg("-o")
 			.arg(stage.join(name))
-			.args(files))
+			.args(files);
+
+		if intents {
+			command.args(super::apple_intents::options(work.path())?);
+		}
+
+		run(&mut command)?;
+
+		if intents {
+			super::apple_intents::extract(&super::apple_intents::Build {
+				work: work.path(),
+				sdk: target.sdk,
+				triple: &target.triple,
+				module: EXTENSION,
+				sources: files,
+				binary: &stage.join(name),
+				output: stage,
+			});
+		}
+
+		Ok(())
 	})
 }
 
@@ -280,6 +315,7 @@ fn build_extension(
 	work: &Path,
 	macos: bool,
 	live: bool,
+	actions: bool,
 ) -> Result<()> {
 	let (contents, bin) = if macos {
 		(appex.join("Contents"), appex.join("Contents/MacOS"))
@@ -299,6 +335,11 @@ fn build_extension(
 	let mut files = vec![entry];
 
 	files.extend(SOURCES.iter().map(|name| swift.join(name)));
+
+	if actions {
+		options.extend(["-D", "RUVO_ACTIONS"]);
+		files.extend(ACTION_SOURCES.iter().map(|name| native.join(name)));
+	}
 
 	if live {
 		files.extend(LIVE_SOURCES.iter().map(|name| native.join(name)));

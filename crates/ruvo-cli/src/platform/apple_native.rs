@@ -23,15 +23,28 @@ const IOS_VERSION: &str = "15.0";
 const MACOS_VERSION: &str = "12.0";
 
 /// 機能の名前と、その Swift のファイル、型の名前。
-const MODULES: [(&str, &[&str], &str); 14] = [
+const MODULES: [(&str, &[&str], &str); 15] = [
 	("contacts", &["Contacts.swift"], "ContactsModule"),
 	("calendar", &["Calendar.swift"], "CalendarModule"),
 	("photos", &["Photos.swift"], "PhotosModule"),
 	("motion", &["Motion.swift"], "MotionModule"),
 	(
 		"liveActivities",
-		&["LiveActivityAttributes.swift", "LiveActivities.swift"],
+		&[
+			"LiveActivityAttributes.swift",
+			"Actions.swift",
+			"LiveActivities.swift",
+		],
 		"LiveActivitiesModule",
+	),
+	(
+		"widgetActions",
+		&[
+			"LiveActivityAttributes.swift",
+			"Actions.swift",
+			"WidgetActions.swift",
+		],
+		"WidgetActionsModule",
 	),
 	("purchases", &["Purchases.swift"], "PurchasesModule"),
 	("review", &["Review.swift"], "ReviewModule"),
@@ -243,7 +256,9 @@ pub(super) fn develop(
 				widgets: &code.widgets,
 			};
 
-			super::apple_widgets::install(source, &extension, &app, &plist, false, false, None)?;
+			super::apple_widgets::install(
+				source, &extension, &app, &plist, false, false, false, None,
+			)?;
 		}
 
 		super::apple::sign(&app)
@@ -363,6 +378,15 @@ fn install(
 		&link,
 		minimum,
 	)?;
+	// ボタンの App Intent の一覧は、OS がアプリの直下から読む。署名より前に移す。
+	let metadata = library
+		.parent()
+		.map(|folder| folder.join(super::apple_intents::METADATA));
+
+	if let Some(metadata) = metadata.filter(|path| path.is_dir()) {
+		crate::cache::copy_artifact(&metadata, &app.join(super::apple_intents::METADATA))?;
+		fs::remove_dir_all(metadata)?;
+	}
 
 	if let Some(data) = device {
 		fs::write(
@@ -461,9 +485,12 @@ fn compile(
 		options.extend(["-D", "RUVO_MAP_LOCATION"]);
 	}
 
-	if names.contains(&"liveActivities") {
+	let intents = !macos && (names.contains(&"liveActivities") || names.contains(&"widgetActions"));
+
+	if intents {
 		// iOS 16 より前の端末でも、ライブラリ全体は開けるようにする。
 		options.extend(["-Xlinker", "-weak_framework", "-Xlinker", "ActivityKit"]);
+		options.extend(["-Xlinker", "-weak_framework", "-Xlinker", "AppIntents"]);
 	}
 
 	if device {
@@ -483,6 +510,7 @@ fn compile(
 
 	key.apple(sdk)?;
 	key.feed(options.join("\n"));
+	key.feed(if intents { "intents" } else { "" });
 	link.fingerprint(|part| key.feed(part));
 	key.feed(name.as_encoded_bytes());
 
@@ -500,7 +528,27 @@ fn compile(
 			.arg("-o")
 			.arg(stage.join(name))
 			.args(files);
-		native::compile(&mut command, "Install Xcode")
+		let work = tempfile::tempdir()?;
+
+		if intents {
+			command.args(super::apple_intents::options(work.path())?);
+		}
+
+		native::compile(&mut command, "Install Xcode")?;
+
+		if intents {
+			super::apple_intents::extract(&super::apple_intents::Build {
+				work: work.path(),
+				sdk,
+				triple: &target,
+				module: swift::MODULE,
+				sources: files,
+				binary: &stage.join(name),
+				output: stage,
+			});
+		}
+
+		Ok(())
 	})
 }
 
