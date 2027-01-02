@@ -64,7 +64,7 @@ impl Request {
 			.clone()
 			.unwrap_or_else(|| Path::new("dist").join(platform.name()));
 		// 素材の指定の誤りは、時間のかかる処理の前に知らせる。
-		let branding = Branding::resolve(&root, &self.config)?;
+		let branding = Branding::resolve(&root, &self.config, platform)?;
 		let desktop = DesktopSigning::resolve(platform, &self.config)?;
 		let files = project::checked(&root, source, &self.entry)?;
 		let build = self.config.build;

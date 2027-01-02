@@ -5,8 +5,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { posix } from "node:path";
-import { fileURLToPath } from "node:url";
+import { posix, win32 } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 // Node.js 22 と 24 では、モジュールを隔離して実行する機能の有効化が必要。
 if (!process.execArgv.includes("--experimental-vm-modules")) {
@@ -66,14 +66,19 @@ async function invoke(
 	args: string[], env: Record<string, string> = {}, development = false,
 	latest = "1.0.1", root = "/example/lib/node_modules", local?: Local,
 ) {
-	const app = "/example/my app";
-	const direct = app + "/node_modules/@ruvodev/cli/bin/ruvo.mjs";
-	const store = app + "/node_modules/.pnpm/";
-	const suffix = "/node_modules/@ruvodev/cli/bin/ruvo.mjs";
-	const script = !local || local.linked ? root + "/@ruvodev/cli/bin/ruvo.mjs" : store + "old" + suffix;
+	const windows = /^[A-Z]:/i.test(root);
+	const paths = windows ? win32 : posix;
+	const home = windows ? "C:\\example" : "/example";
+	const app = paths.join(home, "my app");
+	const direct = paths.join(app, "node_modules/@ruvodev/cli/bin/ruvo.mjs");
+	const store = paths.join(app, "node_modules/.pnpm");
+	const suffix = "node_modules/@ruvodev/cli/bin/ruvo.mjs";
+	const script = !local || local.linked
+		? paths.join(root, "@ruvodev/cli/bin/ruvo.mjs") : paths.join(store, "old", suffix);
 	let linked = script;
 	let present = "1.0.0";
-	const devBinary = "/example/.cargo/bin/ruvo";
+	const cargo = env.CARGO_INSTALL_ROOT ?? env.CARGO_HOME ?? paths.join(home, ".cargo");
+	const devBinary = paths.join(cargo, "bin", windows ? "ruvo.exe" : "ruvo");
 	const calls = { requests: 0, installs: 0, launches: 0, restarted: false };
 	const messages: string[] = [];
 	const exit = new Error("process.exit");
@@ -83,6 +88,8 @@ async function invoke(
 	const require = Object.assign(() => ({ version: "1.0.0" }), {
 		resolve: (name: string) => root + "/" + name,
 	});
+	/** Windows の実体には、起動時のドライブ表記が異なっても同じ文字列を返す。 */
+	const real = (path: string) => path === direct && local ? linked : path.replace(/^c:/, "C:");
 	const modules: Record<string, Record<string, unknown>> = {
 		"node:child_process": {
 			/** npm のグローバルディレクトリ照会と更新を記録する。 */
@@ -101,13 +108,13 @@ async function invoke(
 				}
 
 				if (argv[0] === "root") {
-					assert.equal(program, "npm");
+					assert.equal(program, windows ? "npm.cmd" : "npm");
 					roots++;
 					return { status: 0, stdout: root + "\n" };
 				}
 
 				if (local) {
-					verifyInstall(local, program, argv);
+					verifyInstall(local, windows ? program.replace(/\.cmd$/, "") : program, argv);
 					assert.equal(opts.cwd, app);
 					assert.equal(opts.env?.npm_config_ignore_scripts, "true");
 					assert.equal(opts.env?.YARN_ENABLE_SCRIPTS, "false");
@@ -119,14 +126,19 @@ async function invoke(
 
 					if (local.result !== "unchanged") {
 						present = latest;
-						linked = local.result === "missing" ? "" : store + "new" + suffix;
+						linked = local.result === "missing" ? "" : paths.join(store, "new", suffix);
 					}
 
 					return { status: 0 };
 				}
 
-				assert.equal(program, "npm");
-				assert.deepEqual([...argv], ["install", "-g", "--fetch-retries=0", "@ruvodev/cli@1.0.1"]);
+				if (windows && root.includes("Yarn")) {
+					assert.equal(program, "yarn.cmd");
+					assert.deepEqual([...argv], ["global", "add", "@ruvodev/cli@1.0.1"]);
+				} else {
+					assert.equal(program, windows ? "npm.cmd" : "npm");
+					assert.deepEqual([...argv], ["install", "-g", "--fetch-retries=0", "@ruvodev/cli@1.0.1"]);
+				}
 				calls.installs++;
 				return { status: 0 };
 			},
@@ -154,38 +166,39 @@ async function invoke(
 			},
 		},
 		"node:fs": {
-			existsSync: (path: string) => (development && path === "/example/.ruvo/dev-build")
-				|| (!!local?.lock && path === app + "/" + local.lock),
+			existsSync: (path: string) => (development && path === paths.join(home, ".ruvo/dev-build"))
+				|| (!!local?.lock && path === paths.join(app, local.lock)),
 			statSync: (path: string) => ({ isFile: () => development && path === devBinary }),
 			openSync: (path: string) => path === devBinary ? 3 : unexpected(),
 			readSync: () => 2, closeSync: () => {},
 			/** パッケージ管理の道具が差し替えたファイルを返す。 */
 			readFileSync(path: string) {
-				if (local && path === app + "/package.json") {
+				if (local && path === paths.join(app, "package.json")) {
 					return JSON.stringify(local.manifest);
 				}
 
-				if (local && linked && path === posix.resolve(posix.dirname(linked), "../package.json")) {
+				if (local && linked && path === paths.resolve(paths.dirname(linked), "../package.json")) {
 					return JSON.stringify({ name: "@ruvodev/cli", version: present });
 				}
 
 				return unexpected();
 			},
-			realpathSync: (name: string) => name === direct && local ? linked : name,
+			realpathSync: Object.assign((path: string) => windows ? unexpected() : real(path), { native: real }),
 		},
 		"node:module": { createRequire: () => require },
-		"node:os": { homedir: () => "/example" },
+		"node:os": { homedir: () => home },
 		"node:path": {
-			delimiter: ":", dirname: posix.dirname, join: posix.join, sep: "/",
-			resolve: (value: string) => posix.resolve(app, value),
+			delimiter: paths.delimiter, dirname: paths.dirname, join: paths.join, sep: paths.sep,
+			resolve: (value: string) => paths.resolve(app, value),
 		},
-		"node:url": { fileURLToPath: (url: string) => decodeURIComponent(new URL(url).pathname) },
+		"node:url": { fileURLToPath: (url: string) => fileURLToPath(url, { windows }) },
 	};
 	const context = createContext({
 		Buffer,
 		console: { error: (message: string) => messages.push(message), log() {} },
 		process: {
-			platform: "linux", arch: "x64", execPath: "/example/node", argv: ["node", script, ...args],
+			platform: windows ? "win32" : "linux", arch: "x64",
+			execPath: "/example/node", argv: ["node", script, ...args],
 			env: { RUVO_LANG: "en", ...env }, on() {}, stderr: { write() {} },
 			/** 終了した後に本体を起動しないよう、評価をここで止める。 */
 			exit(code: number) {
@@ -202,7 +215,7 @@ async function invoke(
 	});
 	const entry = new SourceTextModule(launcher, {
 		context,
-		initializeImportMeta: (meta) => { meta.url = "file://" + script; },
+		initializeImportMeta: (meta) => { meta.url = pathToFileURL(script, { windows }).href; },
 	});
 
 	await entry.link((id) => {
@@ -290,6 +303,17 @@ async function inApp(local: Local, args = ["check"], env = {}, latest = "1.0.1")
 const deps = { dependencies: { "@ruvodev/cli": "^1.0.0", other: "1.0.0" } };
 const dev = { devDependencies: { "@ruvodev/cli": "1.0.0" } };
 const unchanged = { ...skipped, requests: 1 };
+
+const windowsRoot = "C:\\Users\\Example\\AppData\\Roaming\\npm\\node_modules";
+const yarnRoot = "C:\\Users\\Example\\AppData\\Local\\Yarn\\Data\\global\\node_modules";
+const cargoRoot = { CARGO_HOME: "C:\\cargo", CARGO_INSTALL_ROOT: "C:\\dev tools" };
+
+assert.deepEqual(await invoke(["dev", "windows"], {}, false, "1.0.1", windowsRoot), updated);
+assert.deepEqual(await invoke(["dev", "windows"], {}, false, "1.0.1", yarnRoot), updated);
+assert.deepEqual(await invoke(["dev", "windows"], cargoRoot, true, "1.0.1", windowsRoot), skipped);
+assert.deepEqual(await invoke(
+	["build", "windows", "--root", "c:\\example\\my app"], {}, false, "1.0.1", windowsRoot, { manifest: dev },
+), updated);
 
 for (const manifest of [deps, dev]) {
 	for (const [tool, lock] of [
