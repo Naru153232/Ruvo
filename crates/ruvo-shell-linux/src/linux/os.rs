@@ -42,6 +42,14 @@ impl Os for LinuxOs {
 		"linux"
 	}
 
+	/// Linux が KiB で公開する物理メモリの総量をバイトに直す。
+	fn physical_memory_bytes(&self) -> Option<u64> {
+		let info = std::fs::read_to_string("/proc/meminfo").ok()?;
+		let total = info.lines().find_map(|line| line.strip_prefix("MemTotal:"))?;
+
+		total.strip_suffix("kB")?.trim().parse::<u64>().ok()?.checked_mul(1024)
+	}
+
 	/// XDG Base Directory の規則に従う。相対パスの指定は、規則のとおり無視する。
 	fn data_directory(&self) -> Option<PathBuf> {
 		let directory = |name: &str| {

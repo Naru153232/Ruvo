@@ -559,6 +559,12 @@ final class RuvoView extends SurfaceView
 				});
 	}
 
+	/** 起動時に JS 用のメモリ上限を決めるための値を返す。 */
+	@Override
+	public int memoryClass() {
+		return ViewDevice.memoryClass(getContext());
+	}
+
 	/** OS がこのアプリだけに割り当てた保存先を返す。 */
 	@Override
 	public String storageDirectory() {

@@ -12,7 +12,7 @@ use std::rc::Rc;
 #[cfg(feature = "development")]
 use ruvo_dev_client::DevLink;
 use ruvo_engine::Engine;
-use ruvo_js_quickjs::QuickJsEngine;
+use ruvo_js_quickjs::{Limits, QuickJsEngine};
 use ruvo_platform::{Event, ScriptError, Viewport};
 #[cfg(feature = "development")]
 use ruvo_protocol::ServerMessage;
@@ -56,8 +56,9 @@ impl Host {
 	) -> Result<Self, ScriptError> {
 		let requests = Rc::<RefCell<Requests>>::default();
 		let text = text_system(os.as_ref());
+		let limits = Limits::development().with_physical_memory(os.physical_memory_bytes());
 		let platform = DesktopPlatform::new(os, requests.clone(), link);
-		let engine = Engine::new(platform, QuickJsEngine::new()?, text, viewport)?;
+		let engine = Engine::new(platform, QuickJsEngine::with_limits(limits)?, text, viewport)?;
 
 		Ok(Self::with(engine, requests))
 	}
@@ -71,10 +72,11 @@ impl Host {
 		})?;
 		let requests = Rc::<RefCell<Requests>>::default();
 		let text = text_system(os.as_ref());
+		let limits = Limits::packaged().with_physical_memory(os.physical_memory_bytes());
 		let platform = DesktopPlatform::new(os, requests.clone(), &bundle.identifier);
 		let engine = Engine::from_files(
 			platform,
-			QuickJsEngine::new()?,
+			QuickJsEngine::with_limits(limits)?,
 			text,
 			viewport,
 			&files.script,

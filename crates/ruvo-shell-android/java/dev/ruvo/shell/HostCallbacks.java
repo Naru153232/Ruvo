@@ -14,6 +14,11 @@ interface HostCallbacks {
 	/** 開発サーバーから何か届いた。通信用のスレッドから呼ばれる。 */
 	void onServerEvent();
 
+	/** アプリのヒープの目安を MiB で返す。Android 以外では既定の上限を使う。 */
+	default int memoryClass() {
+		return 0;
+	}
+
 	/** このアプリの内部ストレージを返す。外部ストレージの権限は不要。 */
 	String storageDirectory();
 

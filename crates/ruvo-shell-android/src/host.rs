@@ -16,7 +16,7 @@ use std::sync::mpsc::{Receiver, channel};
 #[cfg(feature = "development")]
 use ruvo_dev_client::{DevLink, LinkEvent};
 use ruvo_engine::{EditCommand, Engine, SelectionEnd};
-use ruvo_js_quickjs::QuickJsEngine;
+use ruvo_js_quickjs::{Limits, QuickJsEngine};
 use ruvo_platform::{
 	Event, KeyEvent, Lifecycle, LogLevel, Platform, Point, PointerEvent, PointerKind, PointerPhase,
 	TextInput, TextSelection, Viewport, WheelEvent,
@@ -40,6 +40,23 @@ use crate::viewport::WindowMetrics;
 
 /// Android で動かす Engine。
 pub type AndroidEngine = Engine<AndroidPlatform, QuickJsEngine, ParleyText>;
+
+/// Android のヒープの目安が既定値より小さければ、ネイティブ側の JS もその範囲に収める。
+pub(crate) fn js_limits(memory_class: i32) -> Limits {
+	let mut limits = if cfg!(feature = "development") {
+		Limits::development()
+	} else {
+		Limits::packaged()
+	};
+
+	if memory_class > 0 {
+		let bytes = (memory_class as usize).saturating_mul(1024 * 1024);
+
+		limits.memory_bytes = limits.memory_bytes.min(bytes);
+	}
+
+	limits
+}
 
 /// 続けて描けなかったときに、描画面を作り直す回数の上限。
 const MAX_SURFACE_RETRIES: u32 = 3;
@@ -149,7 +166,7 @@ impl Host {
 		let mut text = ParleyText::new();
 
 		text.set_language(language);
-		let engine = QuickJsEngine::new()
+		let engine = QuickJsEngine::with_limits(js_limits(services.memory_class()))
 			.and_then(|js| Engine::new(platform, js, text, viewport))
 			.map_err(|error| msg!("engine.start", error.message))?;
 
@@ -175,8 +192,9 @@ impl Host {
 	) -> Result<Self, String> {
 		// 起動に失敗したときの文も、端末の言語で出す。
 		ruvo_platform::message::set_language(language);
-		let parts =
-			Parts::read(script, resources).map_err(|error| msg!("engine.start", error.message))?;
+		let limits = js_limits(services.memory_class());
+		let parts = Parts::read_with_limits(script, resources, limits)
+			.map_err(|error| msg!("engine.start", error.message))?;
 
 		Self::from_parts(services, metrics, language, parts)
 	}

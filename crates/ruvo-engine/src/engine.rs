@@ -2,6 +2,7 @@
 
 mod host_events;
 mod layer;
+mod recovery;
 mod reorder;
 mod requests;
 mod updates;
@@ -76,6 +77,7 @@ pub struct Engine<P, J, T> {
 	/// CSS と一緒に反映する素材の差分。失敗した更新では表示中のものを解放しない。
 	pending_assets: updates::PendingAssets,
 	scripts: Scripts,
+	recovery: recovery::Recovery,
 	scene: Scene,
 	/// ホストに渡してある、描画面の上に重ねる表示。
 	pub(crate) overlays: Vec<ruvo_platform::Overlay>,
@@ -233,6 +235,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			pending_styles: updates::PendingStyles::default(),
 			pending_assets: updates::PendingAssets::default(),
 			scripts: Scripts::default(),
+			recovery: recovery::Recovery::default(),
 			scene: Scene::default(),
 			overlays: Vec::new(),
 			covered: Default::default(),
@@ -271,6 +274,14 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			svg_cache: HashMap::new(),
 			log_limit: Default::default(),
 		};
+
+		Self::configure_script(&mut engine);
+		engine.settle();
+		engine
+	}
+
+	/// 初回も強制終了からの復旧時も、モジュールの評価前にホストと表示環境を伝える。
+	fn configure_script(engine: &mut Self) {
 		let (storage, files) = engine.platform.storage().map_or((false, false), |s| {
 			(s.supports_settings(), s.supports_files())
 		});
@@ -316,9 +327,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			.collect();
 		engine.styles.set_platform(engine.platform.name());
 		engine.emit(0, "hostInfo", host);
-		engine.emit(0, "viewport", viewport_payload(&viewport));
-		engine.settle();
-		engine
+		engine.emit(0, "viewport", viewport_payload(&engine.viewport));
 	}
 
 	/// ホストが渡した値を変更できる形で返す。
@@ -506,6 +515,10 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let mut gesture = Gesture::new(pressed);
 
 		for _ in 0..MAX_DRAINS {
+			if self.js.needs_restart() {
+				break;
+			}
+
 			let (output, failures) = match self.scripts.drain(&mut self.js) {
 				Ok(result) => result,
 				Err(error) => {
@@ -533,11 +546,19 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 			for op in output.ops {
 				self.apply_op(&op, &mut gesture);
+
+				if self.js.needs_restart() {
+					break;
+				}
 			}
 
 			if idle {
 				break;
 			}
+		}
+
+		if self.js.needs_restart() {
+			self.stop_script();
 		}
 
 		errors

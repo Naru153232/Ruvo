@@ -17,6 +17,11 @@ pub trait Services {
 	/// 開発者向けの記録を出す。
 	fn log(&self, level: LogLevel, message: &str);
 
+	/// ActivityManager が示すヒープの目安（MiB）。取得できなければ 0。
+	fn memory_class(&self) -> i32 {
+		0
+	}
+
 	/// アプリの内部ディレクトリを返す。テストや利用できないホストでは None。
 	#[cfg(any(feature = "storage", feature = "files"))]
 	fn storage_directory(&self) -> Option<std::path::PathBuf> {

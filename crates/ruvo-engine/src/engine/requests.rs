@@ -42,6 +42,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			_ => return self.configure_host(kind, args.first()),
 		};
 
+		self.recovery.note_request(kind, target);
+
 		if let Err(error) = result {
 			self.report(&error, None);
 		}

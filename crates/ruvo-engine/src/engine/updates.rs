@@ -98,18 +98,18 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			.stage(update.assets, &update.removed, update.full_assets);
 		self.pending_styles
 			.stage(&self.styles, update.styles, &update.removed, full);
-		let entry = &update.entry;
-		let result = self.scripts.apply(
-			&mut self.js,
-			entry,
-			update.modules,
-			update.removed,
-			update.reset_state,
-			full,
-		);
+		let restart = self.js.needs_restart();
+
+		self.scripts
+			.stage(update.modules, update.removed, full, restart);
+		let result = self.resume_script().and_then(|()| {
+			self.scripts
+				.apply(&mut self.js, &update.entry, update.reset_state)
+		});
 
 		// 新しい要素を処理する前に素材と CSS を確定する。失敗時は旧画面を残す。
 		if matches!(result, Ok(true)) {
+			self.replace_stopped_tree();
 			let assets = std::mem::take(&mut self.pending_assets);
 			let styles = std::mem::take(&mut self.pending_styles);
 

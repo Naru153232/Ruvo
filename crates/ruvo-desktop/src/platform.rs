@@ -28,6 +28,11 @@ pub trait Os {
 	/// `ruvo dev <名前>` で使う名前を返す。
 	fn name(&self) -> &'static str;
 
+	/// OS が使える物理メモリの総量。読み取れなければ JS の既定値を使う。
+	fn physical_memory_bytes(&self) -> Option<u64> {
+		None
+	}
+
 	/// アプリのデータを置く、利用者ごとのディレクトリを返す。
 	fn data_directory(&self) -> Option<PathBuf>;
 

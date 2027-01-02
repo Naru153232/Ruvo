@@ -17,6 +17,15 @@ impl Services for JavaServices {
 		write_log(level, message);
 	}
 
+	/// ホストを作るときだけ端末のヒープの目安を取得する。
+	fn memory_class(&self) -> i32 {
+		self.call(|env, callbacks| {
+			env.call_method(callbacks, jni_str!("memoryClass"), jni_sig!(() -> jint), &[])?
+				.i()
+		})
+		.unwrap_or_default()
+	}
+
 	/// 起動時にアプリ専用ディレクトリを一度取得する。JS 側には共有しない。
 	#[cfg(any(feature = "storage", feature = "files"))]
 	fn storage_directory(&self) -> Option<std::path::PathBuf> {

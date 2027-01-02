@@ -25,10 +25,11 @@ final class AppSource {
 	/** 共有ライブラリとファイルの読み込み、JS の評価、フォントの検索を、UI スレッドの外で始める。 */
 	static void prepare(Context context) {
 		AssetManager assets = context.getAssets();
+		int memoryClass = ViewDevice.memoryClass(context);
 		FutureTask<byte[][]> task = new FutureTask<>(() -> {
 			byte[][] files = readAll(assets);
 
-			Native.prepareApp(files[0], files[1]);
+			Native.prepareApp(files[0], files[1], memoryClass);
 			return files;
 		});
 
