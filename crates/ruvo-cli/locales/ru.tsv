@@ -663,3 +663,17 @@ No answer was entered	Ничего не введено
 Checking packages	Проверка пакетов
 ruvo {} is up to date	Установлена последняя версия ruvo {}
 Using ruvo {}	Используется ruvo {}
+Install the build on a connected device and open it, without a development server	Установить сборку на подключённое устройство и открыть её без сервера разработки
+Device name or ID for --install (without a value: choose from a list)	Имя или ID устройства для --install (без значения: выбрать из списка)
+--install supports only ios and android	--install поддерживает только ios и android
+"{wanted}" is not a connected device	"{wanted}" не является подключённым устройством
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	Нет подключённых устройств. Подключите кабелем, разблокируйте и включите режим разработчика (iOS) или отладку по USB (Android)
+Several devices are connected. Choose one with --device	Подключено несколько устройств. Выберите одно с помощью --device
+The device CPU {other} is not supported	Процессор устройства {other} не поддерживается
+Installing on {}	Установка на {}
+The app was installed but could not be opened. Open it on the device	Приложение установлено, но открыть его не удалось. Откройте его на устройстве
+--install requires an appId specific to the app	Для --install нужен собственный appId приложения
+Preparing development signing with Xcode	Подготовка подписи разработки в Xcode
+Xcode did not create a provisioning profile	Xcode не создал профиль provisioning
+Cannot read the code signature	Не удалось прочитать подпись кода
+Installed on the device	Установлено на устройство

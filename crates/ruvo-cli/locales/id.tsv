@@ -663,3 +663,17 @@ No answer was entered	Tidak ada jawaban yang dimasukkan
 Checking packages	Memeriksa paket
 ruvo {} is up to date	ruvo {} sudah versi terbaru
 Using ruvo {}	Menggunakan ruvo {}
+Install the build on a connected device and open it, without a development server	Pasang build ke perangkat yang tersambung dan buka, tanpa server pengembangan
+Device name or ID for --install (without a value: choose from a list)	Nama atau ID perangkat untuk --install (tanpa nilai: pilih dari daftar)
+--install supports only ios and android	--install hanya mendukung ios dan android
+"{wanted}" is not a connected device	"{wanted}" bukan perangkat yang tersambung
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	Tidak ada perangkat tersambung. Sambungkan dengan kabel, buka kunci, lalu aktifkan Mode Pengembang (iOS) atau debugging USB (Android)
+Several devices are connected. Choose one with --device	Ada beberapa perangkat tersambung. Pilih salah satu dengan --device
+The device CPU {other} is not supported	CPU perangkat {other} tidak didukung
+Installing on {}	Memasang ke {}
+The app was installed but could not be opened. Open it on the device	Aplikasi terpasang tetapi tidak dapat dibuka. Buka di perangkat
+--install requires an appId specific to the app	--install memerlukan appId khusus untuk aplikasi
+Preparing development signing with Xcode	Menyiapkan penandatanganan pengembangan dengan Xcode
+Xcode did not create a provisioning profile	Xcode tidak membuat profil provisioning
+Cannot read the code signature	Tidak dapat membaca tanda tangan kode
+Installed on the device	Terpasang di perangkat
