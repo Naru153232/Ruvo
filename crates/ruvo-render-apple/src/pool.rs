@@ -9,6 +9,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// 空いたまま持つ領域の上限。下の面、動いている面、ガラスより手前の面の 1 枚ずつに足りる。
 const MAX_FREE: usize = 3;
+/// 大きな外部ディスプレイやプレビューのために、枚数とは別に空き領域の合計も制限する。
+const MAX_FREE_BYTES: usize = 48 * 1024 * 1024;
 
 /// 空いた領域を残す間に、ほかの領域を使ってよい回数。越えたら要らなくなったとみなす。
 const MAX_IDLE: u8 = 4;
@@ -56,15 +58,19 @@ impl Pool {
 
 	/// 使い終えた領域を受け取る。上限を越えた分は、古いものから手放す。
 	fn give(&mut self, pixels: Vec<u8>, generation: u64) {
-		if generation != self.generation {
+		if generation != self.generation || pixels.capacity() > MAX_FREE_BYTES {
 			return;
 		}
 
-		if self.free.len() >= MAX_FREE {
-			self.free.remove(0);
+		let mut used: usize = self.free.iter().map(|slot| slot.pixels.capacity()).sum();
+
+		while self.free.len() >= MAX_FREE || used + pixels.capacity() > MAX_FREE_BYTES {
+			used -= self.free.remove(0).pixels.capacity();
 		}
 
-		self.free.push(Free { pixels, idle: 0 });
+		if self.free.try_reserve(1).is_ok() {
+			self.free.push(Free { pixels, idle: 0 });
+		}
 	}
 }
 

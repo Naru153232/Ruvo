@@ -9,7 +9,7 @@ pub use overlays::overlays;
 
 use std::ffi::c_void;
 use std::ptr::{self, NonNull};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use objc2_core_foundation::CFRetained;
 use objc2_core_graphics::{
@@ -71,30 +71,48 @@ impl AsRef<[u8]> for Drawn {
 	}
 }
 
-/// Core Graphics が画素を読み終えたときに、画像が持っていた参照を手放す。
-///
-/// 最後の参照なら、領域は次の描画で使えるようになる。どのスレッドからでも呼ばれる。
-///
-/// # Safety
-///
-/// `info` は [`provider`] が `Arc::into_raw` で渡した値で、プロバイダーごとに一度だけ呼ぶこと。
-unsafe extern "C-unwind" fn release(info: *mut c_void, _data: NonNull<c_void>, _size: usize) {
-	// SAFETY: 呼び出し元の約束により、渡した参照 1 つ分をここで一度だけ引き取る。
-	// Surface は Send + Sync なので、解放するスレッドは問わない。
-	drop(unsafe { Arc::from_raw(info.cast_const().cast::<Surface>()) });
+/// OS が読んでいる間だけ参照を預かる。作成失敗時に解放通知が来ても来なくても回収できる。
+/// 通常は表示中の数枚だけ。画素の本体を複製したり、フレームごとに管理領域を確保したりしない。
+static PROVIDERS: Mutex<Vec<Arc<Surface>>> = Mutex::new(Vec::new());
+
+/// 参照の取り出しは一度だけ。OS の呼び出しと領域の返却中にはロックを持たない。
+fn relinquish(info: *mut c_void) {
+	let mut live = PROVIDERS.lock().unwrap_or_else(PoisonError::into_inner);
+	let found = live.iter().position(|item| Arc::as_ptr(item).cast::<c_void>() == info.cast_const());
+	let released = found.map(|index| live.swap_remove(index));
+
+	drop(live);
+	drop(released);
 }
 
-/// 画素を写さずに読ませる。解放の通知が届くまで、プロバイダーが領域への参照を 1 つ持つ。
+/// Core Graphics が画素を読み終えた。同じ通知が重なっても生ポインターを読み書きしない。
+extern "C-unwind" fn release(info: *mut c_void, _data: NonNull<c_void>, _size: usize) {
+	relinquish(info);
+}
+
+/// 画素は画像の解放まで PROVIDERS が読み取り専用で保持する。
 fn provider(surface: &Arc<Surface>) -> Option<CFRetained<CGDataProvider>> {
 	let pixels = surface.pixels();
-	let (data, len) = (pixels.as_ptr(), pixels.len());
-	let info = Arc::into_raw(Arc::clone(surface));
+	let info = Arc::as_ptr(surface).cast_mut().cast::<c_void>();
 
-	// SAFETY: data は len バイトの初期化済みの領域を指す。info の参照が release まで領域を保ち、
-	// 共有後は誰も書き込まない。release は info を一度だけ引き取る。
-	// 作成に失敗したときは release が呼ばれたかを確かめられないので、二重に解放しないよう
-	// 参照を残す。領域は失われるが、置き場には戻らず上書きもされない。
-	unsafe { CGDataProvider::with_data(info.cast_mut().cast(), data.cast(), len, Some(release)) }
+	{
+		let mut live = PROVIDERS.lock().unwrap_or_else(PoisonError::into_inner);
+
+		live.try_reserve(1).ok()?;
+		live.push(Arc::clone(surface));
+	}
+
+	// SAFETY: 読み取り専用の領域は作成中は呼び出し側、成功後は解放通知まで PROVIDERS が保つ。
+	// info は領域を特定するための値であり、所有権の復元やポインターの参照は行わない。
+	let result = unsafe {
+		CGDataProvider::with_data(info, pixels.as_ptr().cast(), pixels.len(), Some(release))
+	};
+
+	if result.is_none() {
+		relinquish(info);
+	}
+
+	result
 }
 
 /// 表示用の領域に描く。画像の参照がすべて解放されるまで、次の描画で上書きしない。
