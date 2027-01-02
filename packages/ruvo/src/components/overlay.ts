@@ -1,6 +1,7 @@
 // 仕様書12章の、画面に重ねて表示する部品。開閉の状態はアプリが持つ。
 // 見た目の既定値は Engine の default.css にあり、アプリの CSS はいつも優先する。
 import { BottomSheet } from "ruvo/bottom-sheet";
+import { withoutTabScroll } from "ruvo/layout";
 import { nativeControl } from "ruvo/native-control";
 import type { NativeChoice } from "ruvo/native-control";
 import { withParts } from "ruvo/jsx-runtime";
@@ -127,7 +128,7 @@ function overlay(kind: string, props: ModalProps): VNode | null {
 		role: "dialog",
 		...rest,
 		...marker?.props,
-		children,
+		children: withoutTabScroll(children),
 		class: names,
 		style: own ? [own, styleText(style)].filter(Boolean).join("; ") : style,
 		// 面の上の操作が、背景を押したことにならないようにする。

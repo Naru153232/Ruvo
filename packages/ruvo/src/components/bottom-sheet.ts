@@ -4,6 +4,7 @@ import { withParts } from "ruvo/jsx-runtime";
 import { modalEvents } from "ruvo/modal-events";
 import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
+import { withoutTabScroll } from "ruvo/layout";
 import { nativeControl } from "ruvo/native-control";
 import type { ControlEvent, NativeChoice } from "ruvo/native-control";
 import { jsx } from "ruvo/jsx-runtime";
@@ -202,6 +203,7 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 	}
 
 	const closing = !visible;
+	const sheetContent = withoutTabScroll(children);
 
 	if (isSystem) {
 		const onControl = (event: ControlEvent): void => {
@@ -262,7 +264,7 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 						children: jsx("view", {
 							class: "ruvo-bottom-sheet-content",
 							onLayout: (event: LayoutEvent) => setContent(event.height),
-							children,
+							children: sheetContent,
 						}),
 					}),
 				],
@@ -316,7 +318,7 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 				children: jsx("view", {
 					class: "ruvo-bottom-sheet-content",
 					onLayout: (event: LayoutEvent) => setContent(event.height),
-					children,
+					children: sheetContent,
 				}),
 			}),
 		],

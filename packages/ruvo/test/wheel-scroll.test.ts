@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { installMockHost } from "./mock-host.ts";
 
 const host = installMockHost();
-const { render, WheelPicker, useState } = await import("ruvo");
+const { BottomTabs, render, WheelPicker, useState } = await import("ruvo");
 const { jsx } = await import("ruvo/jsx-runtime");
 const engine = (globalThis as any).__ruvo;
 const commit = engine.commit.bind(engine);
@@ -16,6 +16,21 @@ engine.commit = (ops: unknown[][]) => {
 	commands.push(...ops.filter((op) => op[0] === "command"));
 	commit(ops.filter((op) => op[0] !== "command"));
 };
+
+/** Windows などでホイールを回しても、画面全体はスクロールしていない。 */
+test("a fallback wheel cannot minimize the enclosing tab bar", () => {
+	engine.hostInfo = { name: "windows" };
+	render(jsx(BottomTabs, {
+		value: "home", items: [{ value: "home", label: "家" }],
+		minimizeBehavior: "onScrollDown", minimizeStyle: "hide",
+		children: jsx(WheelPicker, { value: "b", options: ["a", "b", "c"] }),
+	}));
+	const wheel = host.find((node) => String(node.props.class).includes("ruvo-wheel-list"));
+
+	host.emit(wheel.id, "scroll", { left: 0, top: 32 });
+	assert.match(host.dump(), /ruvo-bottom-bar/);
+	render(jsx("view", {}));
+});
 
 /** 代替表示で移動した後に OS の輪で別の行を選ぶ。 */
 test("a pending fallback scroll cannot undo the native wheel selection", async () => {
