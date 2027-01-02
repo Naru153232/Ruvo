@@ -281,9 +281,14 @@ ruvo_host_apple::guarded_class!(
 			let controller = target.controller.clone();
 			let resume = target.dialog.is_none() && target.resume_keys.get();
 			let button = Weak::from_retained(&self.retain());
+			let end = if animator.is_some() {
+				"menu animator completion"
+			} else {
+				"menu end fallback (no animator)"
+			};
 			let done = RcBlock::new(move || {
 				ruvo_host_apple::callback(|| {
-					super::timing::mark_for(operation, "menu animator completion");
+					super::timing::mark_for(operation, end);
 					if let Some(button) = button.load() {
 						if button.ivars().generation.get() == generation && button.ivars().phase.get() == Phase::Ending {
 							button.complete();

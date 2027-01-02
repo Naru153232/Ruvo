@@ -7,6 +7,7 @@ use objc2_ui_kit::{NSObjectUIAccessibility, UIView, UIViewAutoresizing, UIViewCo
 use ruvo_platform::{Control, NodeId, Overlay, OverlayContent, Rect};
 use ruvo_shell_ios::presentation::{Kind, foremost, heights, opening};
 
+use super::super::present::holds_menu;
 use super::{Cover, Phase, RootController, ScreenIvars, Sheet, SheetScreen, configure};
 
 /// 描画面に載った子の管理者も一緒に移す。ビューだけを移すと UIKit が表示時に親の不一致で停止する。
@@ -208,6 +209,7 @@ impl RootController {
 			opening(&sheet.control, sheet.frame).map(|(kind, index)| {
 				sheet.phase = Phase::Open;
 				sheet.index = index;
+				sheet.stuck = false;
 
 				let settings = (kind == Kind::Sheet).then(|| sheet.control.clone());
 
@@ -291,6 +293,8 @@ impl RootController {
 			frame,
 			index,
 			phase: Phase::Open,
+			refused: false,
+			stuck: false,
 		});
 		self.show_sheet(&screen);
 	}
@@ -317,26 +321,92 @@ impl RootController {
 		screen.show_on(self, None);
 	}
 
-	/// 開いているのに UIKit に出ていないシートがあるか。
-	pub(in crate::ios) fn has_unpresented_sheet(&self) -> bool {
-		self.unpresented_sheet().is_some()
+	/// 出し直しを待つシートがあるか。
+	pub(in crate::ios) fn has_refused_sheet(&self) -> bool {
+		self.refused_sheet().is_some()
 	}
 
-	/// 下から数えて最初の、出ていないシートの画面。
-	fn unpresented_sheet(&self) -> Option<Retained<SheetScreen>> {
+	/// 出し直しを待つシートのうち下の一つを出す。待つものがなければ `false`。
+	pub(in crate::ios) fn present_refused_sheet(&self, next: &DynBlock<dyn Fn()>) -> bool {
+		let Some(screen) = self.refused_sheet() else {
+			return false;
+		};
+
+		screen.show_on(self, Some(next));
+		self.place_sheet();
+		true
+	}
+
+	/// 出し直しを待つシートのうち、いちばん下の画面。
+	fn refused_sheet(&self) -> Option<Retained<SheetScreen>> {
 		(self.ivars().sheets.borrow().iter())
 			.find(|sheet| {
-				sheet.phase == Phase::Open && sheet.screen.presentingViewController().is_none()
+				sheet.refused
+					&& sheet.phase == Phase::Open
+					&& sheet.screen.presentingViewController().is_none()
 			})
 			.map(|sheet| sheet.screen.clone())
 	}
 
-	/// 出ていないシートを一つ出す。
-	pub(in crate::ios) fn present_unpresented_sheet(&self, next: &DynBlock<dyn Fn()>) {
-		if let Some(screen) = self.unpresented_sheet() {
-			screen.show_on(self, Some(next));
-			self.place_sheet();
+	/// この画面のシートに、出し直しを待つかを記録する。
+	pub(in crate::ios) fn set_sheet_refused(&self, screen: &UIViewController, refused: bool) {
+		for sheet in self.ivars().sheets.borrow_mut().iter_mut() {
+			let own: &UIViewController = &sheet.screen;
+
+			if std::ptr::eq(own, screen) {
+				sheet.refused = refused;
+			}
 		}
+	}
+
+	/// 退場中のシートで、UIKit が退場を始めなかったことを覚える。
+	pub(super) fn set_dismiss_refused(&self, sender: &SheetScreen) {
+		if let Some(sheet) = self.ivars().sheets.borrow_mut().last_mut()
+			&& sheet.phase == Phase::Leaving
+			&& std::ptr::eq(&*sheet.screen, sender)
+		{
+			sheet.stuck = true;
+		}
+	}
+
+	/// 退場のやり直しを待つシートがあるか。
+	pub(in crate::ios) fn has_stuck_sheet(&self) -> bool {
+		(self.ivars().sheets.borrow().last())
+			.is_some_and(|sheet| sheet.stuck && sheet.phase == Phase::Leaving)
+	}
+
+	/// メニューが外れた後に、同じシートの退場だけをもう一度頼む。
+	///
+	/// 上に何かを出している間に閉じると、その表示だけが閉じるので待つ。
+	pub(in crate::ios) fn retry_stuck_sheet(&self) {
+		let screen = {
+			let mut slot = self.ivars().sheets.borrow_mut();
+			let Some(sheet) = slot
+				.last_mut()
+				.filter(|sheet| sheet.stuck && sheet.phase == Phase::Leaving)
+			else {
+				return;
+			};
+
+			if sheet.screen.presentedViewController().is_some()
+				|| (sheet.screen.presentingViewController())
+					.is_some_and(|parent| holds_menu(&parent))
+			{
+				return;
+			}
+
+			sheet.stuck = false;
+
+			// 既に外れたか、閉じている途中なら、何も頼まない。
+			if sheet.screen.presentingViewController().is_none() || sheet.screen.isBeingDismissed()
+			{
+				return;
+			}
+
+			sheet.screen.clone()
+		};
+
+		self.leave_sheet(&screen);
 	}
 
 	/// 届いた指定に合わせて、開いているシートを直す。
@@ -450,9 +520,12 @@ impl RootController {
 		};
 
 		// UIKit に断られて出ていないシートは、退場を頼まずに描画面を戻す。
-		if self.ivars().blocked.get() && screen.presentingViewController().is_none() {
+		let refused = (self.ivars().sheets.borrow().last()).is_some_and(|sheet| sheet.refused);
+
+		if refused && screen.presentingViewController().is_none() {
 			if let Some(sheet) = self.ivars().sheets.borrow_mut().last_mut() {
 				sheet.phase = Phase::Closed;
+				sheet.refused = false;
 			}
 			self.restore_canvas();
 			return;
@@ -463,8 +536,13 @@ impl RootController {
 			return;
 		}
 
+		self.leave_sheet(&screen);
+	}
+
+	/// 閉じる動きを頼み、完了でシートの状態を進める。
+	fn leave_sheet(&self, screen: &SheetScreen) {
 		let owner = Weak::from_retained(&self.retain());
-		let sender = Weak::from_retained(&screen);
+		let sender = Weak::from_retained(&screen.retain());
 		// 後から届く完了には、この退場を起こした操作の番号を持たせる。
 		let operations = super::super::timing::operations();
 		let done = RcBlock::new(move || {
@@ -477,7 +555,7 @@ impl RootController {
 			});
 		});
 
-		super::super::timing::mark(if super::super::present::holds_menu(&screen) {
+		super::super::timing::mark(if holds_menu(screen) {
 			"screen.leave (menu still presented)"
 		} else {
 			"screen.leave"

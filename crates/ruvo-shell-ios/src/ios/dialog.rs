@@ -39,6 +39,21 @@ enum Shown {
 pub struct Open {
 	id: u32,
 	shown: Shown,
+	/// UIKit に断られ、出し直しを待っている。置き換えや取り消しで、依頼と一緒に消える。
+	refused: bool,
+}
+
+impl Open {
+	/// 表示に使う画面。メニューは画面を持たない。
+	fn screen(&self) -> Option<&UIViewController> {
+		Some(match &self.shown {
+			Shown::Alert(alert) => alert,
+			Shown::Picker(screen) => screen,
+			Shown::Popover(popover) => &popover.screen,
+			Shown::Color(color) => &color.screen,
+			Shown::Menu(_) => return None,
+		})
+	}
 }
 
 /// 使える種類を返す。
@@ -99,6 +114,7 @@ impl RootController {
 				*self.ivars().dialog.borrow_mut() = Some(Open {
 					id: request.id,
 					shown: Shown::Popover(popover),
+					refused: false,
 				});
 				self.present_screen(&screen, true, None);
 			}
@@ -203,6 +219,7 @@ impl RootController {
 		*self.ivars().dialog.borrow_mut() = Some(Open {
 			id,
 			shown: Shown::Alert(alert.clone()),
+			refused: false,
 		});
 		self.present_screen(&alert, true, None);
 	}
@@ -303,6 +320,7 @@ impl RootController {
 		*self.ivars().dialog.borrow_mut() = Some(Open {
 			id,
 			shown: Shown::Picker(screen.clone()),
+			refused: false,
 		});
 		self.present_screen(&screen, true, None);
 	}
@@ -315,6 +333,7 @@ impl RootController {
 		*self.ivars().dialog.borrow_mut() = Some(Open {
 			id: request.id,
 			shown: Shown::Color(color),
+			refused: false,
 		});
 		self.present_screen(&screen, true, None);
 	}
@@ -370,6 +389,7 @@ impl RootController {
 		*self.ivars().dialog.borrow_mut() = Some(Open {
 			id,
 			shown: Shown::Menu(button.clone()),
+			refused: false,
 		});
 		super::timing::mark_for(id, "menu open requested");
 		button.present();
@@ -405,20 +425,10 @@ impl RootController {
 		}
 	}
 
-	/// 依頼を覚えているのに、UIKit に断られて出ていないダイアログの画面。
-	pub(super) fn unpresented_dialog(&self) -> Option<Retained<UIViewController>> {
-		if !self.ivars().blocked.get() {
-			return None;
-		}
-
+	/// 出し直しを待つダイアログの画面。
+	pub(super) fn refused_dialog(&self) -> Option<Retained<UIViewController>> {
 		let slot = self.ivars().dialog.borrow();
-		let screen: &UIViewController = match &slot.as_ref()?.shown {
-			Shown::Alert(alert) => alert,
-			Shown::Picker(screen) => screen,
-			Shown::Popover(popover) => &popover.screen,
-			Shown::Color(color) => &color.screen,
-			Shown::Menu(_) => return None,
-		};
+		let screen = slot.as_ref().filter(|open| open.refused)?.screen()?;
 
 		screen
 			.presentingViewController()
@@ -426,14 +436,23 @@ impl RootController {
 			.then(|| screen.retain())
 	}
 
+	/// この画面のダイアログに、出し直しを待つかを記録する。
+	pub(super) fn set_dialog_refused(&self, screen: &UIViewController, refused: bool) {
+		if let Some(open) = self.ivars().dialog.borrow_mut().as_mut()
+			&& open.screen().is_some_and(|own| std::ptr::eq(own, screen))
+		{
+			open.refused = refused;
+		}
+	}
+
 	/// 開いた表示を、アプリに答えずに閉じる。
 	pub(super) fn close_dialog(&self, id: u32) {
 		self.dismiss_dialog(id);
 		// 開く前の取り消しでは UIKit から終了通知が届かない。SDK に答えずに解放する。
-		// UIKit が断って出ていない画面も、後から出し直さないように捨てる。
-		let hidden = self.unpresented_dialog().is_some();
+		// UIKit に断られた画面も、依頼ごと捨てる。
 		let removed = self.ivars().dialog.borrow_mut().take_if(|open| {
-			open.id == id && (hidden || matches!(open.shown, Shown::Popover(_) | Shown::Menu(_)))
+			open.id == id
+				&& (open.refused || matches!(open.shown, Shown::Popover(_) | Shown::Menu(_)))
 		});
 		if let Some(Open {
 			shown: Shown::Menu(button),
@@ -512,9 +531,10 @@ impl RootController {
 
 		if let Shown::Menu(button) = open.shown {
 			button.detach();
+			self.answer_operation(id, answer);
+		} else {
+			self.drive(move |host| host.engine.answer_dialog(id, answer));
 		}
-
-		self.answer_operation(id, answer);
 	}
 
 	/// 答えを Engine に渡す。項目を選んだときだけ、反映と次の描画まで計測の続きにする。

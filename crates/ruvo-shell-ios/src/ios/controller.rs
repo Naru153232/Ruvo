@@ -90,8 +90,6 @@ pub struct Ivars {
 	pub(super) dialog: RefCell<Option<super::dialog::Open>>,
 	/// 選択を伝え終え、閉じる動きの間だけ残している一時ボタン。
 	pub(super) retiring: RefCell<Vec<Retained<super::menu::MenuButton>>>,
-	/// メニューが残っていて UIKit が表示を断り、やり直しを待っているか。
-	pub(super) blocked: Cell<bool>,
 	/// アプリが選んだ画面の設定と、UIKit に反映済みの設定。
 	pub screen: Cell<ScreenOptions>,
 	pub applied_screen: Cell<ScreenOptions>,
@@ -447,7 +445,6 @@ impl RootController {
 			typing: Cell::new(false),
 			dialog: RefCell::new(None),
 			retiring: RefCell::default(),
-			blocked: Cell::new(false),
 			screen: Cell::default(),
 			applied_screen: Cell::default(),
 			keyboard: Cell::new(CGRect::ZERO),

@@ -119,12 +119,6 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 		};
 	}, [shown]);
 
-	// 副作用は commit の後に動くので、閉じる指定を Engine に渡し終えた時点になる。
-	useEffect(() => {
-		closedBy.current = !visible && shown ? runtime.traced : undefined;
-		trace(closedBy.current, "sheet visible=false committed");
-	}, [visible]);
-
 	const [index, setIndex] = useState(initialDetent);
 	/** 指で動かしている間の高さ。 */
 	const [held, setHeld] = useState<number | null>(null);
@@ -146,6 +140,10 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 	const lowest = Math.min(...heights);
 
 	useEffect(() => {
+		// 副作用は commit の後に動くので、閉じる指定を Engine に渡し終えた時点になる。
+		closedBy.current = !visible && shown ? runtime.traced : undefined;
+		trace(closedBy.current, "sheet visible=false committed");
+
 		if (visible) {
 			setIndex(initialDetent);
 			setHeld(null);

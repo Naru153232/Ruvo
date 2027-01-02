@@ -217,6 +217,11 @@ const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 // globalThis に置き、このモジュールが再評価されても id を再利用せず、画面も忘れない。
 const host = globalThis as typeof globalThis & { __ruvoRuntime?: Runtime };
+/** 記録する関数がある開発版の iOS か。ほかでは、記録のための状態を持たない。 */
+export function tracing(): boolean {
+	return typeof (globalThis as { __ruvoTrace?: unknown }).__ruvoTrace === "function";
+}
+
 /**
  * メニュー操作の段階を記録する。時刻は、記録する関数を置いた開発版の iOS が付ける。
  * 操作の番号がないときと、ほかの環境では何もしない。
@@ -319,7 +324,9 @@ function settle(errors: unknown[]): void {
 		}
 
 		if (runtime.dirty) {
+			trace(runtime.traced, "render begin");
 			runAll([() => runtime.flush?.()], errors);
+			trace(runtime.traced, "render end");
 		}
 
 		runEffects(errors);
@@ -387,6 +394,12 @@ export function batch<T>(work: () => T): T {
 		settle(errors);
 	} finally {
 		runtime.busy = false;
+
+		// 例外でも番号を残さず、後の無関係な処理を記録しない。
+		if (runtime.traced !== undefined) {
+			trace(runtime.traced, errors.length ? "batch failed" : "batch end");
+			runtime.traced = undefined;
+		}
 	}
 
 	raise(errors);

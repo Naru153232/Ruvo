@@ -221,9 +221,14 @@ impl SheetScreen {
 			None => self.dismissViewControllerAnimated_completion(animated, done),
 		}
 
-		// 退場はやり直さない。メニューと重なって始まらない場合があるかは、記録で確かめる。
-		if menu && self.presentingViewController().is_some() && !self.isBeingDismissed() {
+		// メニューと重なって退場が始まらなければ覚え、メニューが外れた知らせで一度だけ頼み直す。
+		if menu
+			&& self.presentingViewController().is_some()
+			&& !self.isBeingDismissed()
+			&& let Some(owner) = self.ivars().owner.load()
+		{
 			timing::mark("dismiss not started (menu)");
+			owner.set_dismiss_refused(self);
 		}
 	}
 

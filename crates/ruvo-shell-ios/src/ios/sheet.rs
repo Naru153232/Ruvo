@@ -51,6 +51,10 @@ pub struct Sheet {
 	/// 今の止まる高さの番号。
 	index: usize,
 	phase: Phase,
+	/// UIKit に表示を断られ、出し直しを待っている。
+	refused: bool,
+	/// メニューと重なって UIKit が退場を始めず、やり直しを待っている。
+	stuck: bool,
 }
 
 /// [`SheetScreen`] が持つ状態。

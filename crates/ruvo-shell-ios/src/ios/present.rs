@@ -1,7 +1,7 @@
-//! メニューがまだ外れていないために UIKit が断った表示を、閉じ終えた知らせでやり直す。
+//! メニューがまだ外れていないために UIKit が断った表示と退場を、閉じ終えた知らせでやり直す。
 //!
-//! 画面は別に覚えない。開いているシートとダイアログのうち、まだ出ていないものを出し直すので、
-//! 取り消された画面は残らない。決まった時間は待たない。退場はやり直さない。
+//! 画面は別に覚えない。断られた印はシートとダイアログの状態に持たせるので、置き換えや取り消しで
+//! 一緒に消える。下へ払うなどで閉じた画面には印がなく、出し直さない。決まった時間は待たない。
 
 use block2::{DynBlock, RcBlock};
 use dispatch2::{DispatchQueue, MainThreadBound};
@@ -21,6 +21,17 @@ pub(super) fn holds_menu(screen: &UIViewController) -> bool {
 }
 
 impl RootController {
+	/// 出し直しを待つ表示があるか。
+	fn has_refused(&self) -> bool {
+		self.has_refused_sheet() || self.refused_dialog().is_some()
+	}
+
+	/// この画面の依頼に、出し直しを待つかを記録する。
+	fn set_refused(&self, screen: &UIViewController, refused: bool) {
+		self.set_sheet_refused(screen, refused);
+		self.set_dialog_refused(screen, refused);
+	}
+
 	/// 手前の画面の上に出す。出せたかを返す。
 	///
 	/// 先に断られた画面があるときは、順番を保つため、ここでは出さない。`retried` はやり直しの
@@ -31,7 +42,8 @@ impl RootController {
 		animated: bool,
 		retried: Option<&DynBlock<dyn Fn()>>,
 	) -> bool {
-		if retried.is_none() && self.ivars().blocked.get() {
+		if retried.is_none() && self.has_refused() {
+			self.set_refused(screen, true);
 			self.retry_blocked_later();
 			return false;
 		}
@@ -42,18 +54,21 @@ impl RootController {
 
 		// UIKit は、受け付けた表示の親をこの呼び出しの中で設定する。
 		let shown = screen.presentingViewController().is_some();
+		// やり直しが別の理由で出せなくても、次の知らせまで依頼を残す。
+		let refused = !shown && (retried.is_some() || holds_menu(&top));
 
-		if !shown && holds_menu(&top) {
-			self.ivars().blocked.set(true);
+		self.set_refused(screen, refused);
+
+		if refused {
 			timing::mark("present refused by menu");
 		}
 
 		shown
 	}
 
-	/// 完了の知らせの処理を抜けてから、断られた表示をやり直す。
+	/// 完了の知らせの処理を抜けてから、断られた表示と退場をやり直す。
 	pub(super) fn retry_blocked_later(&self) {
-		if !self.ivars().blocked.get() {
+		if !self.has_refused() && !self.has_stuck_sheet() {
 			return;
 		}
 
@@ -70,9 +85,12 @@ impl RootController {
 		});
 	}
 
-	/// シートを下から順に、その後でダイアログを、一度に一つ出す。
+	/// 止まった退場を先に進め、次にシートを下から順に、その後でダイアログを一つ出す。
 	fn present_blocked(&self) {
-		if !self.ivars().blocked.replace(false) {
+		self.retry_stuck_sheet();
+
+		// 表示の途中の画面には重ねない。完了の知らせか、次の指でやり直す。
+		if self.top_screen().isBeingPresented() {
 			return;
 		}
 
@@ -85,11 +103,9 @@ impl RootController {
 			});
 		});
 
-		// 出し終えた知らせで残りを出すので、印を立てておく。
-		if self.has_unpresented_sheet() {
-			self.ivars().blocked.set(true);
-			self.present_unpresented_sheet(&next);
-		} else if let Some(screen) = self.unpresented_dialog() {
+		if !self.present_refused_sheet(&next)
+			&& let Some(screen) = self.refused_dialog()
+		{
 			self.present_screen(&screen, true, Some(&next));
 		}
 	}

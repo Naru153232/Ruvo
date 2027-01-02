@@ -2,7 +2,7 @@
 import type { PopoverWheelColumn } from "ruvo/popover";
 import { onAppEvent } from "ruvo/app";
 import { byteLength, host } from "ruvo/operation";
-import { runtime, trace } from "ruvo/runtime";
+import { runtime, trace, tracing } from "ruvo/runtime";
 
 export type DialogKind = "alert" | "sheet" | "menu" | "date" | "time" | "month" | "color" | "popover";
 
@@ -79,22 +79,14 @@ function finish(id: number, button: number | null, text: string): void {
 
 	answers.delete(id);
 
-	// 取り消しは計測しない。
-	if (!pending?.menu || button === null) {
+	// 取り消しと配布版は計測しない。番号は、この通知を配る同期の batch の終わりに片付く。
+	if (!pending?.menu || button === null || !runtime.busy || !tracing()) {
 		pending?.answer({ button, text });
 		return;
 	}
 
 	runtime.traced = id;
 	trace(id, "dialog received");
-	// 呼び出し元の再評価と副作用が終わった後に動く。
-	queueMicrotask(() => {
-		trace(id, "dialog event handled");
-
-		if (runtime.traced === id) {
-			runtime.traced = undefined;
-		}
-	});
 	pending.answer({ button, text, operation: id });
 }
 
