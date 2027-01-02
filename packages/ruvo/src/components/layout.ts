@@ -200,6 +200,11 @@ export const ScrollerContext = createContext<{ current: Scroller } | null>(null)
 /** 下タブの内容にある縦の入れ物が、移動前後の位置を知らせる。横の入れ物は除く。 */
 export const TabScrollContext = createContext<((top: number, before: number) => void) | undefined>(undefined);
 
+/** 選択欄や手前の面でのスクロールは、背後のタブを縮めたり戻したりしない。 */
+export function withoutTabScroll(children: Child): VNode {
+	return jsx(TabScrollContext.Provider, { value: undefined, children });
+}
+
 /**
  * スクロールの位置を覚える。通知は外側へも伝わるので、一番内側の入れ物だけが数え、
  * 通知に印を付ける。

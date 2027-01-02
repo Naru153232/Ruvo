@@ -5,7 +5,7 @@ import { jsx } from "ruvo/jsx-runtime";
 import type {
 	Component, ElementHandle, ElementProps, KeyEvent, LayoutEvent, ScrollEvent, VNode,
 } from "ruvo/jsx-runtime";
-import { ScrollView } from "ruvo/layout";
+import { ScrollView, withoutTabScroll } from "ruvo/layout";
 import { nativeControl } from "ruvo/native-control";
 import type { NativeChoice } from "ruvo/native-control";
 import { styleText } from "ruvo/props";
@@ -142,7 +142,7 @@ export const WheelPicker: Component<WheelPickerProps> = (props) => {
 		}
 	};
 
-	return jsx("view", {
+	return withoutTabScroll(jsx("view", {
 		role: "spinbutton",
 		"aria-valuenow": index,
 		"aria-valuetext": items[found]?.label,
@@ -196,7 +196,7 @@ export const WheelPicker: Component<WheelPickerProps> = (props) => {
 				],
 			}),
 		],
-	});
+	}));
 };
 
 withParts(WheelPicker, {

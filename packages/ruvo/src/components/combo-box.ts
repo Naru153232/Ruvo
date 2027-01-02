@@ -2,14 +2,14 @@
 import { useViewport } from "ruvo/app";
 import { jsx, withParts } from "ruvo/jsx-runtime";
 import type {
-	Child, Component, ElementHandle, ElementProps, KeyEvent, Parts, ScrollEvent, VNode,
+	Child, Component, ElementHandle, ElementProps, KeyEvent, Parts, VNode,
 } from "ruvo/jsx-runtime";
-import { GlassView, ScrollerContext, trackScroll } from "ruvo/layout";
+import { GlassView, ScrollerContext, withoutTabScroll } from "ruvo/layout";
 import { VirtualList } from "ruvo/list";
 import type { VirtualListHandle } from "ruvo/list";
+import { dropdown } from "ruvo/menu-layout";
 import { nativeControl } from "ruvo/native-control";
 import type { NativeChoice } from "ruvo/native-control";
-import { beside } from "ruvo/popover";
 import { styleText } from "ruvo/props";
 import { useContext, useEffect, useMemo, useRef, useState } from "ruvo/state";
 import { clock } from "ruvo/timer";
@@ -43,6 +43,7 @@ export type ComboBoxProps = ViewProps & NativeChoice & {
 const LINGER = 200;
 /** 標準の行の高さ。長い一覧はこの6行分までとし、各行の実際の高さは測る。 */
 const ROW = 44;
+const VISIBLE_ROWS = 6;
 
 /** 閉じている間は候補を調べない。入力が候補と一致したら、ほかへ移れるようにすべて出す。 */
 function matches(options: readonly string[], value: string, shown: boolean): readonly string[] {
@@ -106,8 +107,9 @@ export const ComboBox: Component<ComboBoxProps> = (props) => {
 	const [active, setActive] = useState(-1);
 	const focused = useRef(false);
 	const pressing = useRef(false);
-	const { width, height, keyboardHeight = 0 } = useViewport();
-	const space = Math.max(0, height - keyboardHeight);
+	const viewport = useViewport();
+	const { width, height, keyboardHeight, safeArea } = viewport;
+	const space = Math.max(0, height - Math.max(keyboardHeight, safeArea.bottom));
 	// 標準部品を明示した場合と従来表示では、対応するホストに選択を任せる。
 	const prefer = (native === true && glass === undefined) || (native !== false && glass === false);
 	const system = nativeControl(prefer && !renderOption && !renderIndicator && !tint, "combo", {
@@ -120,7 +122,8 @@ export const ComboBox: Component<ComboBoxProps> = (props) => {
 	const variant = glass === false || system ? undefined : glass === "clear" ? "clear" : "regular";
 	const shown = box !== null && !disabled && !system;
 	const found = useMemo(() => matches(options, value, shown), [options, value, shown]);
-	const open = shown && found.length > 0 && box.y + box.height > 0 && box.y < space;
+	const open = shown && found.length > 0 && box.y + box.height > safeArea.top && box.y < space
+		&& box.x + box.width > safeArea.left && box.x < width - safeArea.right;
 
 	/** 閉じるまでの待ち時間を取り消す。 */
 	const stay = (): void => {
@@ -190,7 +193,7 @@ export const ComboBox: Component<ComboBoxProps> = (props) => {
 		if (shown) {
 			measure();
 		}
-	}, [width, height, keyboardHeight]);
+	}, [width, height, keyboardHeight, safeArea.top, safeArea.right, safeArea.bottom, safeArea.left]);
 
 	/** 上下で候補を移り、Enter で選び、Escape で閉じる。 */
 	const press = (event: KeyEvent): void => {
@@ -282,15 +285,14 @@ export const ComboBox: Component<ComboBoxProps> = (props) => {
 			],
 		}, index);
 	};
-	const at = open ? beside(box, width, space) : undefined;
-
-	if (at?.bottom && keyboardHeight) {
-		at.bottom = `${parseFloat(at.bottom) + keyboardHeight}px`;
-	}
+	// ContextMenu と同じ配置で安全領域とキーボードを避ける。幅は入力欄に合わせて伸ばせる。
+	const at = open
+		? dropdown(box, viewport, Math.min(found.length, VISIBLE_ROWS), false, "auto", width)
+		: undefined;
 
 	// 枠線と余白を除いた内側だけをスクロールする。候補が少なければ高さは中身に合わせる。
 	const room = at ? Math.max(0, parseFloat(at["max-height"]!) - 10) : 0;
-	const virtual = found.length > 6 || found.length * ROW > room;
+	const virtual = found.length > VISIBLE_ROWS || found.length * ROW > room;
 	/** 候補を選ばずに指を離したら、欄を離れた後の待ち時間を数え直す。 */
 	const release = (): void => {
 		pressing.current = false;
@@ -309,12 +311,11 @@ export const ComboBox: Component<ComboBoxProps> = (props) => {
 		},
 		onPointerUp: release,
 		onPointerCancel: release,
-		onScroll: (event: ScrollEvent) => {
-			trackScroll({ element: null, top: 0 }, event);
-			linger();
-		},
+		// スクロール通知は動いた要素にだけ届く。長い一覧では内側の仮想一覧で受け取る。
+		onScroll: virtual ? undefined : linger,
 		children: virtual ? jsx(VirtualList<string>, {
-			ref: listRef, height: Math.min(room, ROW * 6), items: found, renderItem: row,
+			ref: listRef, height: Math.min(room, ROW * VISIBLE_ROWS), items: found, renderItem: row,
+			onScroll: linger,
 		}, value) : found.map(row),
 	}) : null;
 
@@ -330,7 +331,7 @@ export const ComboBox: Component<ComboBoxProps> = (props) => {
 			variant ? jsx(GlassView, {
 				ref: anchor, class: "ruvo-combo-field", variant, tint, children: [input, toggle],
 			}) : input,
-			list,
+			list && withoutTabScroll(list),
 		],
 	});
 };

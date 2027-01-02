@@ -6,7 +6,7 @@ import type { MockNode } from "./mock-host.ts";
 import type { ComboBoxProps } from "ruvo";
 
 const host = installMockHost();
-const { render, ComboBox, ScrollView } = await import("ruvo");
+const { BottomTabs, render, ComboBox, ScrollView } = await import("ruvo");
 const { jsx } = await import("ruvo/jsx-runtime");
 const engine = (globalThis as any).__ruvo;
 const commit = engine.commit.bind(engine);
@@ -47,12 +47,12 @@ function show(props: Partial<ComboBoxProps> = {}, native = false): MockNode {
 }
 
 /** 欄の画面内での位置を返す。 */
-async function measured(y = 100): Promise<void> {
+async function measured(y = 100, width = 240): Promise<void> {
 	const slots = calls.splice(0).filter((call) => call[2] === "measure");
 
 	assert.ok(slots.length);
 	for (const [, id, , token] of slots) {
-		host.emit(id as number, "measured", { token, x: 20, y, width: 240, height: 44, pageX: 20, pageY: y });
+		host.emit(id as number, "measured", { token, x: 20, y, width, height: 44, pageX: 20, pageY: y });
 	}
 	await tick();
 }
@@ -227,6 +227,32 @@ test("a pending measurement is discarded after blur and pressing a row keeps the
 	assert.equal(all("ruvo-combo-list").length, 1);
 	host.emit(list.id, "pointercancel", { pointerId: 3, x: 0, y: 0 });
 	await tick(240);
+	assert.equal(all("ruvo-combo-list").length, 0);
+});
+
+test("Windows の広い入力欄に幅を合わせ、候補を回してもタブを縮めたり閉じたりしない", async () => {
+	engine.hostInfo = { name: "windows" };
+	host.emit(0, "viewport", { width: 900, height: 600, keyboardHeight: 0 });
+	render(jsx(BottomTabs, {
+		value: "home", items: [{ value: "home", label: "家" }], minimizeBehavior: "onScrollDown",
+		children: jsx(ComboBox, {
+			value: "", options: Array.from({ length: 100 }, (_, index) => String(index)),
+		}),
+	}));
+	const input = all("ruvo-combo-input")[0];
+
+	host.emit(input.id, "focus");
+	await measured(100, 480);
+	assert.match(String(all("ruvo-combo-list")[0].props.style), /min-width: 480px/);
+	const scroller = all("ruvo-virtual-list")[0];
+
+	host.emit(input.id, "blur");
+	await tick(120);
+	host.emit(scroller.id, "scroll", { left: 0, top: 132 });
+	await tick(115);
+	assert.equal(all("ruvo-bottom-bar").length, 1);
+	assert.equal(all("ruvo-combo-list").length, 1);
+	host.emit(all("ruvo-combo-option")[0].id, "click", { x: 0, y: 0 });
 	assert.equal(all("ruvo-combo-list").length, 0);
 });
 
