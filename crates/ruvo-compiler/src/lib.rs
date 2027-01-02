@@ -59,7 +59,7 @@ use update::State;
 
 pub use audit::PackageReport;
 pub use cache::{CacheStats, DEFAULT_CACHE_LIMIT};
-pub use config::{CONFIG_FILE, MAX_CONFIG_BYTES, parse_config};
+pub use config::{CONFIG_FILE, MAX_CONFIG_BYTES, migrate_config, parse_config};
 pub use native_code::{
 	NativeField, NativeFunction, NativeLanguage, NativeParameter, NativeShape, NativeSource,
 	NativeType, NativeUnit, native_files, native_headers, native_jars, write_native_types,

@@ -520,6 +520,7 @@ pub fn update(root: &Path, source: &Path) -> Result<()> {
 		crate::deps::update_packages(&root, source)?;
 	}
 
+	crate::config::migrate(&root, true, false)?;
 	let changed = crate::updates::changes(&before, &crate::updates::installed(&root));
 	let types_changed = legacy && fs::read(&marker).ok() != types_before;
 

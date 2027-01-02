@@ -46,6 +46,8 @@ check_cli() {
 			"${CARGO_TARGET_DIR:-target}/debug/ruvo"
 		check startup-update node --experimental-strip-types scripts/verify-startup-update.ts \
 			"${CARGO_TARGET_DIR:-target}/debug/ruvo"
+		check config-migration node --experimental-strip-types scripts/verify-config-migration.ts \
+			"${CARGO_TARGET_DIR:-target}/debug/ruvo"
 		check update-packages node --experimental-strip-types scripts/verify-update-packages.ts \
 			"${CARGO_TARGET_DIR:-target}/debug/ruvo"
 	else

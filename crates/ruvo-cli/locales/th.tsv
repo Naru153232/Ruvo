@@ -395,6 +395,11 @@ Update types/ruvo of a generated project to this CLI's SDK	อัปเดต ty
 Type check TypeScript including unused declarations and missing returns	ตรวจชนิดข้อมูล TypeScript รวมถึงการประกาศที่ไม่ได้ใช้และ return ที่ขาดไป
 Show names and identifiers of available virtual devices	แสดงชื่อและตัวระบุของอุปกรณ์เสมือนที่ใช้ได้
 Diagnose development tools and SDKs	วินิจฉัยเครื่องมือพัฒนาและ SDK
+Migrate ruvo.config.ts to platform sections	จัดกลุ่มการตั้งค่า ruvo.config.ts ตามแพลตฟอร์ม
+Updated ruvo.config.ts to use platform sections	จัดกลุ่มการตั้งค่า ruvo.config.ts ตามแพลตฟอร์มแล้ว
+Run ruvo check --fix to migrate ruvo.config.ts	เรียกใช้ ruvo check --fix เพื่อย้ายการตั้งค่า ruvo.config.ts
+ruvo.config.ts is read-only	ruvo.config.ts เป็นไฟล์อ่านอย่างเดียว
+ruvo.config.ts changed while migrating. Try again	ruvo.config.ts เปลี่ยนแปลงระหว่างย้ายการตั้งค่า โปรดลองอีกครั้ง
 Check TypeScript types, TSX and CSS, and dependencies	ตรวจชนิดข้อมูล TypeScript, TSX, CSS และ dependency
 Build an app that does not connect to the development server	บิลด์แอปที่ไม่เชื่อมต่อกับเซิร์ฟเวอร์สำหรับพัฒนา
 Output directory inside the project (default: dist/<platform>)	โฟลเดอร์ผลลัพธ์ภายในโปรเจกต์ (ค่าเริ่มต้น: dist/<platform>)
