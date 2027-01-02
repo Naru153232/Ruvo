@@ -27,7 +27,7 @@ test("OS の年月の画面には YYYY-MM の値と範囲を渡す", () => {
 	render(jsx(MonthPicker, {
 		value: "2027-01", minimumDate: "2026-04-10", maximumDate: "2028-03",
 	}));
-	host.emit(host.find((node) => node.props.class === "ruvo-select-trigger").id, "press");
+	host.emit(host.find((node) => node.props.class === "ruvo-select-trigger").id, "click", { x: 0, y: 0 });
 
 	assert.equal(requests.at(-1)?.kind, "month");
 	assert.deepEqual(requests.at(-1)?.moment, {
