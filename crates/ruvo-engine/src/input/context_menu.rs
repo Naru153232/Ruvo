@@ -8,8 +8,10 @@ use serde_json::{Value, json};
 use super::input_available;
 use crate::engine::Engine;
 use crate::hit::{hit, shown_rect};
-use crate::paint::paint_subtree;
-use ruvo_platform::{DialogButton, JsEngine, NodeId, Platform, Point, Rect, Scene, TextSystem};
+use crate::paint::{boxes, paint_subtree};
+use ruvo_platform::{
+	DialogButton, JsEngine, NodeId, Platform, Point, Rect, Scene, Size, TextSystem,
+};
 
 /// ある位置で開くメニュー。
 pub struct ContextMenu {
@@ -18,6 +20,8 @@ pub struct ContextMenu {
 	pub items: Vec<DialogButton>,
 	/// プレビューにする要素の、画面の上の枠。
 	pub rect: Rect,
+	/// 要素の角を左上から時計回りに並べた半径。長押しの前後で同じ輪郭を使う。
+	pub radii: [Size; 4],
 }
 
 impl ContextMenu {
@@ -60,11 +64,23 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 				self.resolve_menu_icons(&mut items);
 
+				let rect = shown_rect(&self.tree, id);
+				let mut radii = boxes::outer_shape(&node.style, rect).radii;
+				// メニューが透明なラッパーのときは、同じ枠を占める直下のカードの角を使う。
+				if radii == [Size::default(); 4]
+					&& let [child] = node.children.as_slice()
+					&& let Some(card) = self.tree.get(*child)
+					&& shown_rect(&self.tree, *child) == rect
+				{
+					radii = boxes::outer_shape(&card.style, rect).radii;
+				}
+
 				return Some(ContextMenu {
 					node: id,
 					title,
 					items,
-					rect: shown_rect(&self.tree, id),
+					rect,
+					radii,
 				});
 			}
 

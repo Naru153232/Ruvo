@@ -20,21 +20,44 @@ use objc2_ui_kit::{
 	UIImageOrientation, UIImageView, UIMenuElement, UIPreviewParameters, UIPreviewTarget,
 	UITargetedPreview, UIViewController,
 };
-use ruvo_platform::{NodeId, Point};
+use ruvo_platform::{NodeId, Point, Size};
 
 use super::controller::RootController;
 use super::menu;
 use super::text_view::TextView;
 
-/// プレビューの角の丸み。
-const RADIUS: f64 = 12.0;
+/// CSS の四隅をプレビューの座標で描く。楕円の四分円は三次ベジェで近似する。
+fn outline(size: CGSize, radii: [Size; 4]) -> Retained<UIBezierPath> {
+	let path = UIBezierPath::new();
+	let [tl, tr, br, bl] = radii.map(|r| (f64::from(r.width), f64::from(r.height)));
+	let (w, h) = (size.width, size.height);
+	let point = CGPoint::new;
+	path.moveToPoint(point(tl.0, 0.0));
+	for (start, corner, end) in [
+		(point(w - tr.0, 0.0), point(w, 0.0), point(w, tr.1)),
+		(point(w, h - br.1), point(w, h), point(w - br.0, h)),
+		(point(bl.0, h), point(0.0, h), point(0.0, h - bl.1)),
+		(point(0.0, tl.1), point(0.0, 0.0), point(tl.0, 0.0)),
+	] {
+		let control = |p: CGPoint| {
+			point(
+				p.x + (corner.x - p.x) * 0.5522847498,
+				p.y + (corner.y - p.y) * 0.5522847498,
+			)
+		};
+		path.addLineToPoint(start);
+		path.addCurveToPoint_controlPoint1_controlPoint2(end, control(start), control(end));
+	}
+	path.closePath();
+	path
+}
 
 /// メニューの受け手が持つ状態。
 pub struct Ivars {
 	controller: Weak<RootController>,
 	view: Weak<TextView>,
 	/// 開いているメニューの要素と、プレビューの枠。
-	shown: Cell<Option<(NodeId, CGRect)>>,
+	shown: Cell<Option<(NodeId, CGRect, [Size; 4])>>,
 	/// 選んだ項目の番号。
 	chosen: Cell<Option<usize>>,
 }
@@ -88,7 +111,7 @@ ruvo_host_apple::guarded_class!(
 			_configuration: &UIContextMenuConfiguration,
 			_animator: Option<&ProtocolObject<dyn UIContextMenuInteractionAnimating>>,
 		) {
-			let Some((node, _)) = self.ivars().shown.get() else {
+			let Some((node, ..)) = self.ivars().shown.get() else {
 				return;
 			};
 
@@ -153,7 +176,7 @@ impl MenuDelegate {
 			Retained::autorelease_return(built.clone())
 		});
 
-		self.ivars().shown.set(Some((menu.node, rect)));
+		self.ivars().shown.set(Some((menu.node, rect, menu.radii)));
 		self.ivars().chosen.set(None);
 
 		// `preview` があれば、その画像を置いた画面を OS に渡す。
@@ -200,7 +223,7 @@ impl MenuDelegate {
 	fn preview(&self) -> Option<Retained<UITargetedPreview>> {
 		let mtm = self.mtm();
 		let view = self.ivars().view.load()?;
-		let (_, rect) = self.ivars().shown.get()?;
+		let (_, rect, radii) = self.ivars().shown.get()?;
 		let snapshot = view.resizableSnapshotViewFromRect_afterScreenUpdates_withCapInsets(
 			rect,
 			false,
@@ -211,12 +234,9 @@ impl MenuDelegate {
 				right: 0.0,
 			},
 		)?;
-		let bounds = CGRect::new(CGPoint::new(0.0, 0.0), rect.size);
 		let parameters = UIPreviewParameters::init(UIPreviewParameters::alloc(mtm));
 
-		parameters.setVisiblePath(Some(&UIBezierPath::bezierPathWithRoundedRect_cornerRadius(
-			bounds, RADIUS,
-		)));
+		parameters.setVisiblePath(Some(&outline(rect.size, radii)));
 		parameters.setBackgroundColor(Some(&UIColor::clearColor()));
 
 		let center = CGPoint::new(
@@ -236,7 +256,7 @@ impl MenuDelegate {
 
 	/// 閉じたことを、選んだ項目と一緒に一度だけ伝える。
 	fn finish(&self) {
-		let Some((node, _)) = self.ivars().shown.take() else {
+		let Some((node, ..)) = self.ivars().shown.take() else {
 			return;
 		};
 		let index = self.ivars().chosen.take();
