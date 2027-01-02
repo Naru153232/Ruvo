@@ -116,3 +116,38 @@ test("手動の指定、一覧の装飾、iOS 以外の表示を変更しない"
 	render(jsx(DateTimePicker, { styles }));
 	assert.equal(all("ruvo-select-trigger").length, 5);
 });
+
+test("暦の読み上げは月と地域ごとに書式を共有し、日だけの変化では作り直さない", () => {
+	const original = Intl.DateTimeFormat;
+	let created = 0;
+
+	Intl.DateTimeFormat = new Proxy(original, {
+		construct(target, args) {
+			created += 1;
+			return Reflect.construct(target, args);
+		},
+	});
+
+	try {
+		const draw = (value: string): void => render(jsx(MultiDatePicker, { value: [value] }));
+
+		engine.hostInfo = { locale: "ja-JP", controls: { days: support } };
+		draw("2026-04-01");
+		assert.match(String(all("ruvo-calendar-day")[0]!.props["aria-label"]), /2026年4月1日/);
+		assert.ok(created <= 3, `${created} 個の書式を作成`);
+
+		created = 0;
+		draw("2026-04-02");
+		assert.equal(created, 0);
+		assert.equal(all("ruvo-calendar-day")[1]!.props["aria-pressed"], true);
+		host.emit(all("ruvo-calendar-turn")[1]!.id, "click", {});
+		assert.match(String(all("ruvo-calendar-day")[0]!.props["aria-label"]), /2026年5月1日/);
+		assert.ok(created <= 3);
+
+		engine.hostInfo = { ...engine.hostInfo, locale: "en-US" };
+		draw("2026-04-02");
+		assert.match(String(all("ruvo-calendar-day")[0]!.props["aria-label"]), /May 1, 2026/);
+	} finally {
+		Intl.DateTimeFormat = original;
+	}
+});
