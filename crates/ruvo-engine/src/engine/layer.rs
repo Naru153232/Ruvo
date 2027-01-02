@@ -91,6 +91,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			&& !self.tree.needs_layout
 			&& self.commands.is_empty()
 			&& !self.measures.is_pending()
+			&& !self.tree.motion_events.is_pending()
 			&& self.image_results.is_empty()
 			&& self.focused_input().is_none()
 	}

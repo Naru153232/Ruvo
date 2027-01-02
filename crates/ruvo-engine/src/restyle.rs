@@ -9,7 +9,7 @@ use ruvo_platform::{NodeId, Size, Time, Viewport};
 use crate::css::cascade::{Around, StyleSet, apply_one, query_size};
 use crate::css::sheet::Rule;
 use crate::css::style::{ContainerType, Display, Position, Style, UserSelect};
-use crate::motion::{NodeMotion, Tracks, covers};
+use crate::motion::{Tracks, covers};
 use crate::pseudo;
 use crate::tree::{Content, ElementRef, Reach, SiblingIndex, Tree};
 
@@ -154,13 +154,15 @@ impl Restyler<'_> {
 		let mut moving = std::mem::take(&mut self.tree.moving);
 
 		moving.retain(|&id| {
+			let mut changes = self.tree.motion_events.changes(id);
 			let Some(node) = self.tree.get_mut(id) else {
 				return false;
 			};
-			let (shown, continues) = node.motion.sample(&node.base, self.now);
+			let (shown, continues) = node.motion.sample(&node.base, self.now, &mut changes);
 			let inherited = node.style.text != shown.text;
 			let resized = node.style.text.font.size != shown.text.font.size;
 
+			self.tree.motion_events.queue(id, changes);
 			self.show(id, shown);
 
 			if inherited {
@@ -274,6 +276,14 @@ impl Restyler<'_> {
 			});
 			let child = pseudo::id(host, which);
 			let Some((text, mut style)) = found else {
+				// 元の要素は残るので、消える擬似要素の動きは取り消しを通知する。
+				let mut changes = self.tree.motion_events.changes(child);
+
+				if let Some(node) = self.tree.get_mut(child) {
+					node.motion.cancel(self.now, &mut changes);
+					self.tree.motion_events.queue(child, changes);
+				}
+
 				self.tree.drop_generated(child);
 				continue;
 			};
@@ -403,16 +413,17 @@ impl Restyler<'_> {
 		let (old, shown, styled) = (node.base.clone(), node.style.clone(), node.styled);
 		let mut motion =
 			std::mem::take(&mut self.tree.nodes.get_mut(&id).expect("確認済み").motion);
+		let mut changes = self.tree.motion_events.changes(id);
 		let still = hidden || self.viewport.reduced_motion;
 
 		if hidden {
-			motion = NodeMotion::default();
+			motion.cancel(self.now, &mut changes);
 		}
 
 		let was_shown = old.layout.display != Display::None && !(moves && self.is_revealed(id));
 
 		if styled && !still && was_shown {
-			motion.start_transitions(&old, &new, &shown, self.now);
+			motion.start_transitions(&old, &new, &shown, self.now, &mut changes);
 		}
 
 		// `@container` の計算し直しは、初めて見せる値を決める途中なので、遷移させない。
@@ -426,11 +437,12 @@ impl Restyler<'_> {
 			&new.motion.animations[..]
 		};
 
-		motion.set_animations(animations, self.now, |name| {
+		motion.set_animations(animations, self.now, &mut changes, |name| {
 			self.frames(id, name, &new, &parent, root_size, query)
 		});
-		let (shown, continues) = motion.sample(&new, self.now);
+		let (shown, continues) = motion.sample(&new, self.now, &mut changes);
 
+		self.tree.motion_events.queue(id, changes);
 		// 終わったアニメーションは、`forwards` の結果を保つために `motion` には残る。
 		match continues {
 			true => self.tree.moving.insert(id),

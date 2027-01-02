@@ -234,6 +234,25 @@ export type InputEvent = {
 	preventDefault(): void;
 };
 
+/** 要素自身か、その擬似要素の CSS アニメーション。待ち時間を除いた秒数を返す。 */
+export type AnimationEvent = {
+	type: "animationend" | "animationcancel";
+	animationName: string;
+	elapsedTime: number;
+	pseudoElement: "" | "::before" | "::after";
+};
+
+/** CSS の遷移は、実際に変わったプロパティごとに通知する。待ち時間を除いた秒数を返す。 */
+export type TransitionEvent = {
+	type: "transitionend" | "transitioncancel";
+	propertyName: string;
+	elapsedTime: number;
+	pseudoElement: "" | "::before" | "::after";
+};
+
+/** 自身と子孫の動きがすべて終わったときに、依頼した番号を返す。 */
+export type MotionEndEvent = { type: "motionend"; token: number };
+
 /** 要素を配置した位置と大きさ。`x` と `y` は親の左上から数える。 */
 export type LayoutEvent = {
 	type: string;
@@ -474,6 +493,16 @@ type BaseProps = AccessibilityProps & {
 	onTouchCancel?: (event: PointerEvent) => void;
 	/** 配置した位置か大きさが変わるたびに呼ぶ。最初の配置でも呼ぶ。 */
 	onLayout?: (event: LayoutEvent) => void;
+	/** 要素自身の CSS アニメーションが終了したとき、または途中で取り消されたとき。 */
+	onAnimationEnd?: (event: AnimationEvent) => void;
+	onAnimationCancel?: (event: AnimationEvent) => void;
+	/** 要素自身の CSS の遷移が終了したとき、または途中で取り消されたとき。 */
+	onTransitionEnd?: (event: TransitionEvent) => void;
+	onTransitionCancel?: (event: TransitionEvent) => void;
+	/** 退場ごとに新しい正の安全な整数を付ける。属性を外すと通知を取り消す。 */
+	"data-ruvo-motion-end"?: number;
+	/** 子孫を含め、遅延中の動きも待つ。無限ループと一時停止を除き、依頼ごとに一度だけ呼ぶ。 */
+	onMotionEnd?: (event: MotionEndEvent) => void;
 	/** 右クリック、指の長押し、メニューのキー。使ったら `preventDefault` を呼ぶ。 */
 	onContextMenu?: (event: ClickEvent) => void;
 	onPointerDown?: (event: PointerEvent) => void;

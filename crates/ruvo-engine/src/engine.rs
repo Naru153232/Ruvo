@@ -281,6 +281,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		let dialogs = engine.platform.dialog_support();
 		let host = json!({
 			"name": engine.platform.name(), "locale": engine.platform.locale(), "storage": storage, "files": files,
+			"motionEnd": true,
 			"clipboardWrite": support.clipboard_write, "haptics": support.haptics,
 			"notifications": engine.platform.supports_notifications(),
 			"location": engine.platform.supports_location(),
@@ -667,6 +668,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 			|| self.input.scrolling.is_moving()
 			|| self.input.auto_scroll.is_some()
 			|| self.measures.is_pending()
+			|| self.tree.motion_events.is_pending()
 			|| !self.commands.is_empty()
 	}
 
@@ -913,6 +915,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.scene = scene;
 		self.update_overlays(overlays);
 		self.dirty = false;
+
+		// 背面での明示的な撮影中に終わった動きも、復帰時の最初の描画で伝える。
+		if !self.background {
+			self.emit_motion_events();
+		}
+
 		self.settle();
 		true
 	}

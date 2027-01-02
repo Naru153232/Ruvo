@@ -15,7 +15,7 @@ use crate::css::style::{ContainerType, Display, Outer, RecentStyles, Style};
 use crate::css::token::has_container_unit;
 use crate::edit::Editor;
 use crate::layout::{GridLines, Inherited, LayoutCache};
-use crate::motion::NodeMotion;
+use crate::motion::{MotionEvents, NodeMotion};
 use crate::overflow::Bounds;
 use crate::pseudo;
 use crate::selection::Selection;
@@ -215,6 +215,8 @@ pub struct Tree {
 	pub sticky: BTreeSet<NodeId>,
 	/// 動きの途中の要素。
 	pub moving: BTreeSet<NodeId>,
+	/// CSS の動きの通知先と、次の描画後に渡す通知。
+	pub motion_events: MotionEvents,
 	/// 次の配置で並びが確定する行と仮想一覧。再配置の前後で表示位置を合わせる。
 	pub reordering: Vec<NodeId>,
 	/// 継続中の動きを最後に進めた時刻。
@@ -552,6 +554,11 @@ impl Tree {
 		let Some(element) = self.nodes.get_mut(&id).and_then(|node| node.element_mut()) else {
 			return;
 		};
+
+		if self.motion_events.set_prop(id, element, name, value) {
+			return;
+		}
+
 		// 操作の受け渡しにだけ使い、スタイルや配置の再計算は起こさない。
 		if name == "ruvoVerticalDrag" {
 			if value.as_bool() == Some(true) {
@@ -807,6 +814,7 @@ impl Tree {
 			self.vertical_drags.remove(&id);
 			self.sticky.remove(&id);
 			self.moving.remove(&id);
+			self.motion_events.remove(id);
 			self.revealed.remove(&id);
 			self.recolor.remove(&id);
 			self.svgs.remove(&id);

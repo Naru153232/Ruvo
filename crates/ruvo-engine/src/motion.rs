@@ -1,5 +1,6 @@
 //! `transition` と `animation`。時刻から、いま見せるスタイルを作る。
 
+mod events;
 mod matrix;
 pub(crate) mod property;
 mod tracks;
@@ -8,6 +9,7 @@ use std::rc::Rc;
 
 use ruvo_platform::Time;
 
+pub(crate) use events::{Changes, MotionEvents};
 pub use matrix::mix_matrix;
 pub use property::{PROPERTIES, covers};
 use property::{Value, mix};
@@ -50,6 +52,8 @@ struct Playing {
 	start: Time,
 	/// 止めている間は、止めた時刻。
 	held: Option<Time>,
+	/// 最終位置を保つ間も、終了を知らせるのは一度だけ。
+	finished: bool,
 	tracks: Tracks,
 }
 
@@ -62,7 +66,14 @@ enum Progress {
 
 impl NodeMotion {
 	/// 並べ替えは元へ戻る動きではないため、遷移の反転で時間を短くしない。
-	pub(crate) fn settle_y(&mut self, base: &Style, shown: &Style, offset: f32, now: Time) -> bool {
+	pub(crate) fn settle_y(
+		&mut self,
+		base: &Style,
+		shown: &Style,
+		offset: f32,
+		now: Time,
+		changes: &mut Changes,
+	) -> bool {
 		let mut specs = base.motion.transitions.iter().rev();
 		let Some(spec) = specs.find(|spec| covers(&spec.property, "transform")) else {
 			return false;
@@ -77,7 +88,10 @@ impl NodeMotion {
 			.position(|p| p.name == "transform")
 			.expect("変形");
 		let transitions = &mut self.active.get_or_insert_default().transitions;
-		transitions.retain(|item| item.property != index);
+
+		if let Some(at) = transitions.iter().position(|item| item.property == index) {
+			changes.transition(&transitions.swap_remove(at), Some(now));
+		}
 
 		let mut ops = shown.paint.transform.clone();
 
@@ -117,9 +131,29 @@ impl NodeMotion {
 			.is_some_and(|active| !active.transitions.is_empty() || !active.animations.is_empty())
 	}
 
+	/// 非表示になった要素の動きを、停止中のものも含めて取り消す。
+	pub(crate) fn cancel(&mut self, now: Time, changes: &mut Changes) {
+		if let Some(active) = self.active.take() {
+			for running in &active.transitions {
+				changes.transition(running, Some(now));
+			}
+
+			for playing in &active.animations {
+				changes.animation(playing, Some(now));
+			}
+		}
+	}
+
 	/// スタイルが `old` から `new` に変わったときに、必要な遷移を始める。
 	/// `shown` は直前まで見せていたスタイル。
-	pub fn start_transitions(&mut self, old: &Style, new: &Style, shown: &Style, now: Time) {
+	pub fn start_transitions(
+		&mut self,
+		old: &Style,
+		new: &Style,
+		shown: &Style,
+		now: Time,
+		changes: &mut Changes,
+	) {
 		if new.motion.transitions.is_empty()
 			&& self
 				.active
@@ -127,6 +161,20 @@ impl NodeMotion {
 				.is_none_or(|active| active.transitions.is_empty())
 		{
 			return;
+		}
+
+		// 値自体が変わらなくても、transition-property から外れれば遷移はそこで終わる。
+		if let Some(active) = &mut self.active {
+			active.transitions.retain(|running| {
+				let name = PROPERTIES[running.property].name;
+				let keep = new.motion.transitions.iter().any(|spec| covers(&spec.property, name));
+
+				if !keep {
+					changes.transition(running, Some(now));
+				}
+
+				keep
+			});
 		}
 
 		for (index, property) in PROPERTIES.iter().enumerate() {
@@ -142,6 +190,11 @@ impl NodeMotion {
 
 				Some(transitions.swap_remove(at))
 			});
+
+			if let Some(previous) = &running {
+				changes.transition(previous, Some(now));
+			}
+
 			// 後に書いたものを優先する。
 			let mut specs = new.motion.transitions.iter().rev();
 			let Some(spec) = specs.find(|spec| covers(&spec.property, property.name)) else {
@@ -150,7 +203,8 @@ impl NodeMotion {
 			let from = (property.get)(shown);
 			let mut timing = spec.timing.clone();
 
-			if timing.duration + timing.delay <= 0.0 || mix(&from, &to, 0.5).is_none() {
+			if from == to || timing.duration + timing.delay <= 0.0 || mix(&from, &to, 0.5).is_none()
+			{
 				continue;
 			}
 
@@ -193,20 +247,27 @@ impl NodeMotion {
 		&mut self,
 		specs: &[AnimationSpec],
 		now: Time,
+		changes: &mut Changes,
 		mut tracks: impl FnMut(&str) -> Option<Tracks>,
 	) {
-		let old = self
+		let mut old = self
 			.active
 			.as_mut()
 			.map(|active| std::mem::take(&mut active.animations))
 			.unwrap_or_default();
 
-		for spec in specs {
+		// 同名のアニメーションが複数あれば、末尾の指定から一対一で引き継ぐ。
+		for spec in specs.iter().rev() {
 			if let Some(tracks) = tracks(&spec.name) {
-				let previous = old.iter().find(|playing| playing.spec.name == spec.name);
+				let previous = old.iter().rposition(|playing| playing.spec.name == spec.name);
+				let (mut start, held, finished) = match previous {
+					Some(at) => {
+						let playing = old.remove(at);
 
-				let (mut start, held) =
-					previous.map_or((now, None), |playing| (playing.start, playing.held));
+						(playing.start, playing.held, playing.finished)
+					}
+					None => (now, None, false),
+				};
 
 				if let Some(held) = held.filter(|_| !spec.paused) {
 					start += now - held;
@@ -222,21 +283,42 @@ impl NodeMotion {
 					spec: spec.clone(),
 					start,
 					held: spec.paused.then(|| held.unwrap_or(now)),
+					finished,
 					tracks,
 				});
 			}
 		}
+
+		if let Some(active) = &mut self.active {
+			active.animations.reverse();
+		}
+
+		for removed in &old {
+			changes.animation(removed, Some(now));
+		}
 	}
 
 	/// いま見せるスタイルを返す。終わった遷移は取り除く。2つ目の値は、続きがあるか。
-	pub fn sample(&mut self, base: &Rc<Style>, now: Time) -> (Rc<Style>, bool) {
+	pub fn sample(
+		&mut self,
+		base: &Rc<Style>,
+		now: Time,
+		changes: &mut Changes,
+	) -> (Rc<Style>, bool) {
 		let Some(active) = self.active.as_mut() else {
 			return (base.clone(), false);
 		};
 
-		active
-			.transitions
-			.retain(|r| now < r.start + f64::from(r.timing.delay + r.timing.duration));
+		active.transitions.retain(|running| {
+			let timing = &running.timing;
+			let keep = now < running.start + f64::from(timing.delay + timing.duration);
+
+			if !keep {
+				changes.transition(running, None);
+			}
+
+			keep
+		});
 
 		if active.transitions.is_empty() && active.animations.is_empty() {
 			self.active = None;
@@ -246,8 +328,8 @@ impl NodeMotion {
 		let mut style = (**base).clone();
 		let mut running = !active.transitions.is_empty();
 
-		for playing in &active.animations {
-			running |= playing.apply(&mut style, base, now);
+		for playing in &mut active.animations {
+			running |= playing.apply(&mut style, base, now, changes);
 		}
 
 		for transition in &active.transitions {
@@ -274,8 +356,16 @@ impl Running {
 
 impl Playing {
 	/// いまの値を `style` に入れ、まだ続くかを返す。
-	fn apply(&self, style: &mut Style, base: &Style, now: Time) -> bool {
-		let (progress, continues) = match self.progress(now) {
+	fn apply(&mut self, style: &mut Style, base: &Style, now: Time, changes: &mut Changes) -> bool {
+		let phase = self.progress(now);
+		let ended = matches!(phase, Progress::After);
+
+		if ended && self.spec.iterations.is_finite() {
+			changes.animation(self, None);
+		}
+
+		self.finished = ended;
+		let (progress, continues) = match phase {
 			Progress::Before if self.spec.fill_backwards => (self.directed(0.0), !self.spec.paused),
 			Progress::Before => return !self.spec.paused,
 			Progress::Active(progress) => (progress, !self.spec.paused),
@@ -412,17 +502,18 @@ mod tests {
 		};
 		let (zero, one) = (with_opacity(0.0), with_opacity(1.0));
 		let mut motion = NodeMotion::default();
+		let mut changes = Changes::default();
 
-		motion.start_transitions(&zero, &zero, &zero, 0.0);
+		motion.start_transitions(&zero, &zero, &zero, 0.0, &mut changes);
 		assert!(motion.active.is_none());
-		motion.start_transitions(&zero, &one, &zero, 0.0);
+		motion.start_transitions(&zero, &one, &zero, 0.0, &mut changes);
 		assert!(motion.is_active());
-		let (shown, running) = motion.sample(&one, 25.0);
+		let (shown, running) = motion.sample(&one, 25.0, &mut changes);
 
 		assert_eq!((shown.paint.opacity, running), (0.25, true));
-		motion.start_transitions(&one, &zero, &shown, 25.0);
-		assert_eq!(motion.sample(&zero, 37.5).0.paint.opacity, 0.125);
-		let (shown, running) = motion.sample(&zero, 50.0);
+		motion.start_transitions(&one, &zero, &shown, 25.0, &mut changes);
+		assert_eq!(motion.sample(&zero, 37.5, &mut changes).0.paint.opacity, 0.125);
+		let (shown, running) = motion.sample(&zero, 50.0, &mut changes);
 
 		assert_eq!((shown.paint.opacity, running), (0.0, false));
 		assert!(motion.active.is_none());
