@@ -292,6 +292,9 @@ Unsupported condition	เงื่อนไขที่ไม่รองรั�
 Replace it with a supported at-rule and condition.	เปลี่ยนเป็น at-rule และเงื่อนไขที่รองรับ
 Check for missing parentheses, colons or semicolons.	ตรวจสอบวงเล็บ โคลอน หรืออัฒภาคที่หายไป
 Warning {}:{} {} {}	คำเตือน {}:{} {} {}
+{} is deprecated. Use {}.	เลิกใช้ {} แล้ว โปรดใช้ {}
+{} is unavailable on {}. Provide {}.	ไม่สามารถใช้ {} บน {} ได้ โปรดระบุ {}
+{} is not exported by ruvo. Try {}.	ruvo ไม่ได้ส่งออก {} ลองใช้ {}
 \n  Did you mean this property: {}	\n  คุณหมายถึงพร็อพเพอร์ตีนี้หรือไม่: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  วิธีแก้: {} ("CSS warnings" ใน docs/cli.md)
 Type check failed. {}	ตรวจชนิดข้อมูลไม่ผ่าน {}

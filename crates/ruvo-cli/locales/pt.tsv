@@ -292,6 +292,9 @@ Unsupported condition	Condição não compatível
 Replace it with a supported at-rule and condition.	Substitua por uma regra @ e uma condição compatíveis.
 Check for missing parentheses, colons or semicolons.	Verifique se faltam parênteses, dois-pontos ou ponto e vírgula.
 Warning {}:{} {} {}	Aviso {}:{} {} {}
+{} is deprecated. Use {}.	{} está obsoleto. Use {}.
+{} is unavailable on {}. Provide {}.	{} não está disponível em {}. Indique {}.
+{} is not exported by ruvo. Try {}.	ruvo não exporta {}. Tente {}.
 \n  Did you mean this property: {}	\n  Você quis dizer esta propriedade? {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Como corrigir: {} ("CSS warnings" em docs/cli.md)
 Type check failed. {}	A verificação de tipos falhou. {}

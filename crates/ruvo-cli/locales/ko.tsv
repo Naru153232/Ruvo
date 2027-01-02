@@ -292,6 +292,9 @@ Unsupported condition	지원하지 않는 조건
 Replace it with a supported at-rule and condition.	지원하는 at 규칙과 조건으로 바꾸세요.
 Check for missing parentheses, colons or semicolons.	빠진 괄호, 콜론, 세미콜론이 없는지 확인하세요.
 Warning {}:{} {} {}	경고 {}:{} {} {}
+{} is deprecated. Use {}.	{} 사용은 권장되지 않습니다. {}을(를) 사용하세요.
+{} is unavailable on {}. Provide {}.	{}은(는) {}에서 사용할 수 없습니다. {}을(를) 지정하세요.
+{} is not exported by ruvo. Try {}.	ruvo에서 {}을(를) 내보내지 않습니다. {}을(를) 사용해 보세요.
 \n  Did you mean this property: {}	\n  혹시 이 속성인가요: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  해결 방법: {} (docs/cli.md의 "CSS warnings")
 Type check failed. {}	타입 검사에 실패했습니다. {}

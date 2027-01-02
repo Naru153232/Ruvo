@@ -292,6 +292,9 @@ Unsupported condition	Kondisi tidak didukung
 Replace it with a supported at-rule and condition.	Ganti dengan at-rule dan kondisi yang didukung.
 Check for missing parentheses, colons or semicolons.	Periksa tanda kurung, titik dua, atau titik koma yang hilang.
 Warning {}:{} {} {}	Peringatan {}:{} {} {}
+{} is deprecated. Use {}.	{} sudah usang. Gunakan {}.
+{} is unavailable on {}. Provide {}.	{} tidak tersedia di {}. Tentukan {}.
+{} is not exported by ruvo. Try {}.	ruvo tidak mengekspor {}. Coba {}.
 \n  Did you mean this property: {}	\n  Apakah maksud Anda properti ini: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Cara memperbaiki: {} ("CSS warnings" di docs/cli.md)
 Type check failed. {}	Pemeriksaan tipe gagal. {}

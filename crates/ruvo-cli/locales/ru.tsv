@@ -292,6 +292,9 @@ Unsupported condition	Неподдерживаемое условие
 Replace it with a supported at-rule and condition.	Замените на поддерживаемое at-правило и условие.
 Check for missing parentheses, colons or semicolons.	Проверьте, не пропущены ли скобки, двоеточия или точки с запятой.
 Warning {}:{} {} {}	Предупреждение {}:{} {} {}
+{} is deprecated. Use {}.	Компонент {} устарел. Используйте {}.
+{} is unavailable on {}. Provide {}.	Компонент {} недоступен на платформе {}. Укажите {}.
+{} is not exported by ruvo. Try {}.	ruvo не экспортирует {}. Попробуйте {}.
 \n  Did you mean this property: {}	\n  Возможно, вы имели в виду свойство: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Как исправить: {} («CSS warnings» в docs/cli.md)
 Type check failed. {}	Проверка типов не пройдена. {}

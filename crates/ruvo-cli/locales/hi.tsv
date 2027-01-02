@@ -292,6 +292,9 @@ Unsupported condition	असमर्थित शर्त
 Replace it with a supported at-rule and condition.	इसे समर्थित at-rule और शर्त से बदलें।
 Check for missing parentheses, colons or semicolons.	छूटे हुए कोष्ठक, कोलन या सेमीकोलन जाँचें।
 Warning {}:{} {} {}	चेतावनी {}:{} {} {}
+{} is deprecated. Use {}.	{} का उपयोग अब अनुशंसित नहीं है। {} का उपयोग करें।
+{} is unavailable on {}. Provide {}.	{} इस प्लेटफ़ॉर्म पर उपलब्ध नहीं है: {}। {} निर्दिष्ट करें।
+{} is not exported by ruvo. Try {}.	ruvo से {} निर्यात नहीं किया जाता। {} आज़माएँ।
 \n  Did you mean this property: {}	\n  क्या आपका मतलब यह प्रॉपर्टी था: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  कैसे ठीक करें: {} (docs/cli.md में "CSS warnings")
 Type check failed. {}	टाइप जाँच विफल रही। {}

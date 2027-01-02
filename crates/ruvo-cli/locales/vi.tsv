@@ -292,6 +292,9 @@ Unsupported condition	Điều kiện không được hỗ trợ
 Replace it with a supported at-rule and condition.	Thay bằng at-rule và điều kiện được hỗ trợ.
 Check for missing parentheses, colons or semicolons.	Kiểm tra dấu ngoặc, dấu hai chấm hoặc chấm phẩy bị thiếu.
 Warning {}:{} {} {}	Cảnh báo {}:{} {} {}
+{} is deprecated. Use {}.	{} không còn được khuyến nghị. Hãy dùng {}.
+{} is unavailable on {}. Provide {}.	{} không khả dụng trên {}. Hãy chỉ định {}.
+{} is not exported by ruvo. Try {}.	ruvo không xuất {}. Hãy thử {}.
 \n  Did you mean this property: {}	\n  Ý bạn là thuộc tính này: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Cách sửa: {} ("CSS warnings" trong docs/cli.md)
 Type check failed. {}	Kiểm tra kiểu thất bại. {}

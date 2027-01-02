@@ -292,6 +292,9 @@ Unsupported condition	不支持的条件
 Replace it with a supported at-rule and condition.	请换成受支持的 at 规则和条件。
 Check for missing parentheses, colons or semicolons.	请检查是否缺少括号、冒号或分号。
 Warning {}:{} {} {}	警告 {}:{} {} {}
+{} is deprecated. Use {}.	{} 已弃用。请改用 {}。
+{} is unavailable on {}. Provide {}.	{} 在 {} 上不可用。请指定 {}。
+{} is not exported by ruvo. Try {}.	ruvo 未导出 {}。请尝试 {}。
 \n  Did you mean this property: {}	\n  您是否想用这个属性：{}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  解决方法：{}（docs/cli.md 中的“CSS warnings”）
 Type check failed. {}	类型检查失败。{}

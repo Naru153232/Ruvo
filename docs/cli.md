@@ -69,7 +69,7 @@ iOS と macOS のアプリを作って動かすには、Xcode を入れた Mac �
 
 ## JSON 出力
 
-`check`、`lint`、`test`、`build` に `--json` を付けると、標準出力に 1 つの JSON を書きます。途中経過、警告、ホストの出力、型エラーの原文は標準エラーに出ます。終了コードは指定しない場合と同じです。CSS の警告は `diagnostics` に含みません。引数の誤りは JSON にせず、終了コード 2 になります。
+`check`、`lint`、`test`、`build` に `--json` を付けると、標準出力に 1 つの JSON を書きます。途中経過、警告、ホストの出力、型エラーの原文は標準エラーに出ます。終了コードは指定しない場合と同じです。CSS とコンポーネントの警告は `diagnostics` に含みません。引数の誤りは JSON にせず、終了コード 2 になります。
 
 ```json
 {"ok":false,"command":"check","error":"…","diagnostics":[{"file":"src/App.tsx","line":12,"column":5,"code":"RUVO-TS-2322","message":"TS2322 …"}]}
@@ -138,6 +138,29 @@ Web は HTML、JS、CSS、WASM、リソースを同じ場所から HTTP で配�
 `--symbols <フォルダー>` は、エラーの位置を調べる[対応表と照合用の一覧](use/release.md#不具合の位置を調べる)を配布先の外に作ります。既定の出力先は `dist/<対象>` です。`--out-dir` にはプロジェクト内の相対パスを指定します。`clean` は標準出力先の生成記録を照合して、未変更のディレクトリだけを削除します。別の出力先、エンジンキャッシュ、アプリのソースは削除しません。
 
 コマンドが成功すると終了コード 0、実行時の失敗には 1、コマンドライン引数の形式エラーには 2 を返します。`dev` は編集時のエラーを表示し、修正と再保存を待ちます。
+
+## コンポーネントの警告
+
+`ruvo check` と `ruvo lint` は、アプリから読み込む JSX / TSX 内で使っている部品について、ファイル名、行、列、コード、代替案を標準エラーに表示します。警告だけで検査が失敗することはありません。
+
+| コード | 意味と対処 |
+|---|---|
+| `RUVO-UI-001` | 非推奨の部品。`NativeBottomTabs` は `ruvo/bottom-tabs` の `BottomTabs` に移行し、`appearance="glass"` を指定します。`NativeBottomTab.View` は `BottomTab.View` に `options={{ appearance: "glass" }}` を指定し、子を `BottomTab.Item` に変えます。`Tabs` は `Tab.View` と `Tab.Item`、`GlassPanel` は `GlassView` と `Text` に移行します。 |
+| `RUVO-UI-002` | 設定の `platforms` に指定したすべての対象で表示できない部品。`SymbolView` は iOS と macOS、`AppleSignInButton` は iOS、`WebView` と `PdfView` は iOS、macOS、Android、Web で表示できます。ほかの環境には `fallback` を用意します。 |
+| `RUVO-UI-003` | `ruvo` から直接読み込めない名前。たとえば `WebView` は `ruvo/web-view` から読み込み、`TextInput` には `Input` を検討してください。該当する型エラーがあり候補が分かる場合に表示します。型エラーの終了コードと診断は維持します。 |
+
+たとえば、Web 専用のアプリで [SymbolView](use/symbol-view.md) を使う場合は、同じ意味の文字や画像を用意できます。
+
+```tsx
+import { SymbolView, Text } from "ruvo";
+
+// シンボルを表示できない環境には文字を表示する。
+export default function App() {
+	return <SymbolView name="house" fallback={<Text>ホーム</Text>} />;
+}
+```
+
+名前付き import の別名と名前空間 import を区別します。型だけの参照、コメント、同名のローカル部品は対象外です。OS の警告は `platforms` の指定がない場合、対応する OS が含まれる場合、`fallback` や属性の展開がある場合、`if`、三項演算子、短絡評価による条件分岐の内側では表示しません。独自のラッパーや実行時に決まる表示までは追跡しません。
 
 ## CSS の警告
 
