@@ -45,7 +45,7 @@ const cases: Record<string, string> = {
 	counter: "testCounter", input: "testTyping", touch: "testTouches",
 	navigation: "testNavigation", device: "testPalette", preferences: "testStorage",
 	notifications: "testNotifications", denied: "testDenial", camera: "testCamera",
-	secrets: "testSecrets", glass: "testGlass", dates: "testDateGestures",
+	secrets: "testSecrets", glass: "testGlass", dates: "testDateGestures", menus: "testMenus",
 };
 const selected = process.argv.length > 3 ? process.argv.slice(3) : Object.keys(cases);
 
@@ -134,6 +134,7 @@ async function verify(root: string, id: string, apps: string[]): Promise<void> {
 
 	const checks = [
 		["input", "InputTests"], ["navigation", "NavigationTests"], ["glass", "GlassTests"],
+		["menus", "MenuTests"],
 	];
 
 	for (const [sample, target] of checks) {

@@ -18,8 +18,8 @@ export function buildSample(root: string, os: "ios" | "android", name: string, i
 	const permission = os === "android" && sample === "location"
 		? ', permissions: { location: "approximate" }' : "";
 
-	// 安全な保存、ガラスの表示、日時選択は、検査専用の小さなアプリで確かめる。
-	const source = sample === "secrets" || sample === "glass" || sample === "dates"
+	// 安全な保存、ガラスの表示、日時選択、メニューは、検査専用の小さなアプリで確かめる。
+	const source = ["secrets", "glass", "dates", "menus"].includes(sample)
 		? join("scripts/mobile", sample) : join("examples", sample, "src");
 
 	cpSync(source, join(dir, "src"), { recursive: true });

@@ -20,6 +20,11 @@ node --experimental-strip-types scripts/verify-ios.ts
 
 `node --experimental-strip-types scripts/verify-ios.ts "" glass` で[ガラスの検査](../scripts/mobile/glass/App.tsx)だけを実行できます。吹き出しの内外と通知の背面をタップし、[同梱版のテスト](../scripts/mobile/ios/GlassTests/GlassTests.swift)で UIKit の表示を調べます。iOS 26 以降は既定の `Popover` と `showToast` に `UIGlassEffect` が重なり、`glass: false` の指定時や閉じた後には残らないことを確認します。iOS 26 より前はどちらの表示でも OS のガラスを使いません。
 
+`node --experimental-strip-types scripts/verify-ios.ts "" menus` は、[メニューの画面](../scripts/mobile/menus/App.tsx)を開きます。
+通常のドロップダウンがボタンの下に出ることと、ツールバーの標準メニューで選択や中止ができることを調べます。
+[同梱版のテスト](../scripts/mobile/ios/MenuTests/MenuTests.swift)では、標準メニューの項目の順や状態と、
+`SystemButton` を押しても影を四角く切らず、親の枠からはみ出す部分だけを切る設定を確かめます。
+
 `node --experimental-strip-types scripts/verify-ios.ts "" dates` は、日時選択とスクロールの回帰を[検証用の画面](../scripts/mobile/dates/App.tsx)で調べます。[同梱版のテスト](../scripts/mobile/ios/DateTests/DateTests.swift)は次の点を UIKit の部品で確かめます。
 
 - 既定の `DateTimePicker` と、`display` を省いて `styles={{ trigger: { borderRadius: 16 }, band: { background: "#eee" } }}` を渡した `DateTimePicker` が `UIDatePicker` を使い、指定していない下限を付けない。
