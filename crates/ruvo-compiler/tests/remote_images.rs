@@ -120,6 +120,14 @@ fn tab_icons_and_avatar_select_external_images() {
 			true,
 		),
 		(
+			r#"<BottomTab.Item title="H" options={{activeIcon:"https://example.invalid/h.png"}}/>"#,
+			true,
+		),
+		(
+			r#"<BottomTabs items={[{activeIcon:"https://example.invalid/i.png"}]}/>"#,
+			true,
+		),
+		(
 			r#"<Avatar name="D" src="https://example.invalid/d.png"/>"#,
 			true,
 		),

@@ -45,6 +45,27 @@ fn a_control_replaces_the_drawn_part() {
 	assert_eq!(control.track, None);
 }
 
+/// ガラス風の下タブは押している間だけ絵柄を入れ替え、取り消すと通常の絵柄に戻す。
+#[test]
+fn bottom_tab_previews_the_active_icon_until_cancel() {
+	let ops = r#"
+		['create',1,'view'],['root',1],['create',2,'button'],
+		['prop',2,'class','ruvo-bottom-tab ruvo-bottom-previewable'],['insert',1,2,null],
+		['create',3,'view'],['prop',3,'class','ruvo-bottom-indicator'],['insert',2,3,null],
+		['create',4,'view'],['prop',4,'class','ruvo-bottom-resting'],['insert',3,4,null],
+		['text',5,'A'],['insert',4,5,null],
+		['create',6,'view'],['prop',6,'class','ruvo-bottom-preview'],['insert',3,6,null],
+		['text',7,'B'],['insert',6,7,null]
+	"#;
+	let mut app = App::with_ops(ops, "button{flex:none;width:100px;height:50px}");
+
+	assert_eq!(app.texts(), ["A"]);
+	app.pointer(PointerKind::Touch, PointerPhase::Down, 50.0, 25.0);
+	assert_eq!(app.texts(), ["B"]);
+	app.pointer(PointerKind::Touch, PointerPhase::Cancel, 50.0, 25.0);
+	assert_eq!(app.texts(), ["A"]);
+}
+
 /// OS のボタンを使わないときも、フォーカスと押下の面はボタンの角に沿う。
 #[test]
 fn system_button_focus_and_press_follow_its_shape() {

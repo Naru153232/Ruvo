@@ -265,6 +265,50 @@ test("iOS の標準バーを展開時に使い、縮小時は文字だけのタ�
 	assert.equal(labels().length, 4);
 });
 
+test("iOS にはガラスが通る前に通常と選択用の絵柄を渡し、選択は変えない", () => {
+	engine.hostInfo = { name: "ios", native: ["tabBar"] };
+	const chosen: string[] = [];
+
+	render(jsx(BottomTab.View, {
+		appearance: "glass", value: "home", onChange: (value: string) => chosen.push(value),
+		children: [
+			jsx(BottomTab.Item, { name: "home", icon: "home", selectedIcon: "home-on" }),
+			jsx(BottomTab.Item, { name: "hidden", hidden: true, activeIcon: "skip" }),
+			jsx(BottomTab.Item, { name: "books", icon: "book", options: { activeIcon: "book-on" } }),
+			jsx(BottomTab.Item, {
+				name: "likes", icon: ({ selected }: { selected: boolean }) => selected ? "full" : "empty",
+			}),
+			jsx(BottomTab.Item, { name: "search", role: "search", activeIcon: "search-on" }),
+		],
+	}));
+
+	const bar = host.find((node) => node.tag === "native");
+	const data = JSON.parse(String(bar.props.data));
+
+	assert.equal(data.props.selected, "home");
+	assert.deepEqual(bar.children.map((slot) => slot.children[0]?.props.src), [
+		"home", "home-on", "book", "book-on", "empty", "full", undefined, "search-on",
+	]);
+	assert.deepEqual(chosen, []);
+});
+
+test("Ruvo のガラスは未選択で押せる項目だけに押下用の絵柄を用意する", () => {
+	const tabs = [
+		{ ...items[0], icon: "house", activeIcon: "house-on" },
+		{ ...items[1], icon: "book", activeIcon: "book-on" },
+		{ ...items[3], icon: "lock", activeIcon: "lock-on" },
+	];
+
+	show({ items: tabs, appearance: "glass", native: false });
+	assert.deepEqual(all("ruvo-bottom-preview").map((icon) => icon.props.src), ["book-on"]);
+	assert.deepEqual(all("ruvo-bottom-resting").map((icon) => icon.props.src), ["book"]);
+	assert.equal(all("ruvo-bottom-tab")[1]!.props["aria-selected"], false);
+	show({ items: tabs, appearance: "standard" });
+	assert.equal(all("ruvo-bottom-preview").length, 0);
+	show({ items: tabs, appearance: "glass", layout: "side" });
+	assert.equal(all("ruvo-bottom-preview").length, 0);
+});
+
 test("自作のバーには表示中の項目と対応する操作を渡す", () => {
 	const chosen: string[] = [];
 

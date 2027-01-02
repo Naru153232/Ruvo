@@ -30,7 +30,7 @@ export default function App() {
 |---|---|
 | `name` | 項目を区別する値。省略すると `title` |
 | `title` | 見出し |
-| `icon`、`selectedIcon` | [アイコン](#アイコン)。`import` した画像、画像の URL、`<House />` のような部品、`({ selected }) => …` のいずれか |
+| `icon`、`activeIcon`、`selectedIcon` | [アイコン](#アイコン)。`import` した画像、画像の URL、`<House />` のような部品、`({ selected }) => …` のいずれか |
 | `badge` | 数か短い文字。`true` は数字のない点 |
 | `role` | `"search"` は検索のタブ |
 | `section` | 横のバーの区切りの見出し |
@@ -43,6 +43,10 @@ export default function App() {
 
 手元の画像も、npm のアイコン集も使えます。
 
+`icon` は通常の絵柄、`activeIcon` は選択用の絵柄です。従来の `selectedIcon` も使えます。両方を同じ場所に書くと `selectedIcon` を優先します。
+
+iOS 26 以降の標準バーでは、ガラスが未選択のタブを通るときにも選択用の絵柄を使えるよう、両方の絵柄を OS に渡します。Ruvo が描く下のバーでは、`appearance="glass"` のときに押している間だけ選択用の絵柄を先に表示します。どちらも、この表示だけで画面が切り替わったり `onChange` が呼ばれたりすることはありません。
+
 ```tsx
 import { BottomTab, Text } from "ruvo";
 import { House, Heart } from "lucide-react";
@@ -51,7 +55,7 @@ import avatar from "./avatar.png";
 export default function App() {
 	return (
 		<BottomTab.View>
-			<BottomTab.Item title="ホーム" icon={<House />}>
+			<BottomTab.Item title="ホーム" icon={<House />} activeIcon={<House fill="currentColor" />}>
 				<Text>ホーム</Text>
 			</BottomTab.Item>
 			<BottomTab.Item title="お気に入り" icon={({ selected }) => <Heart fill={selected ? "currentColor" : "none"} />}>

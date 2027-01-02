@@ -21,6 +21,8 @@ export type BottomTabItem = {
 	icon?: TabIcon;
 	/** 選んでいる間のアイコン。省略すると `icon` を使う。 */
 	selectedIcon?: TabIcon;
+	/** `selectedIcon` の別名。選択前にガラスが重なる間にも使う。 */
+	activeIcon?: TabIcon;
 	/** 押せなくする。 */
 	disabled?: boolean;
 	/** 0 と空文字は表示しない。`true` は数字のない点。 */
@@ -133,6 +135,13 @@ type AccessoryFrame = {
 	hostHeight: number;
 };
 
+/** 選択時の絵柄。通常と同じ静止画や SF Symbols は OS 側で再利用する。 */
+function activeIcon(item: BottomTabItem, system = false): TabIcon | undefined {
+	const dynamic = typeof item.icon === "function" && !(system && item.systemIcon);
+
+	return item.selectedIcon ?? item.activeIcon ?? (dynamic ? item.icon : undefined);
+}
+
 /** OS のタブバー。子は OS に渡す絵柄で、画面には出さない。 */
 function systemBar(
 	props: BottomTabsProps, selected: string | undefined, press: (next: string) => void, inset: boolean,
@@ -147,15 +156,14 @@ function systemBar(
 		? { position: "absolute", left: 0, right: 0, bottom: 0, height }
 		: { flexShrink: 0, height, marginTop: `${-room}px` };
 	const slot = (item: BottomTabItem, chosen: boolean): VNode => {
-		// 状態から作る関数は、`selectedIcon` がなければ選択中の絵柄も作る。
-		const source = chosen
-			? item.selectedIcon ?? (typeof item.icon === "function" ? item.icon : undefined)
-			: item.icon;
+		// ガラスが重なる前に、未選択の項目も両方の絵柄を用意する。
+		const source = chosen ? activeIcon(item, true) : item.icon;
+		const symbol = chosen ? item.selectedSystemIcon : item.systemIcon;
 
 		return jsx("view", {
 			// 色の指定がない絵柄を黒にそろえ、OS が色を付ける形として扱えるようにする。
 			style: { position: "absolute", visibility: "hidden", color: "#000000" },
-			children: source && !item.systemIcon ? iconView(source, chosen, "ruvo-bottom-icon") : null,
+			children: source && !symbol ? iconView(source, chosen, "ruvo-bottom-icon") : null,
 		}, `${item.value}:${chosen}`);
 	};
 
@@ -196,18 +204,26 @@ const SearchIcon = (): VNode => jsx("svg", {
 
 /** タブを 1 つ作る。 */
 function tab(
-	item: BottomTabItem, state: BottomTabState, props: BottomTabsProps, compact = false, glass = false,
+	item: BottomTabItem, state: BottomTabState, props: BottomTabsProps, compact = false, side = false,
 ): VNode {
 	const { selected, press } = state;
 	const { renderTab, tint, inactiveTint, labels = true } = props;
+	const glass = compact || (!side && props.appearance === "glass");
 	const color = selected ? tint : inactiveTint;
-	const source = (selected ? item.selectedIcon : undefined) ?? item.icon
+	const active = activeIcon(item);
+	const source = (selected ? active : undefined) ?? item.icon
 		?? (item.role === "search" ? jsx(SearchIcon, {}) : undefined);
+	// Ruvo が描くガラスでは押下中だけ絵柄を切り替える。選択、見出し、読み上げは変えない。
+	const preview = glass && !selected && !item.disabled && !renderTab && active
+		? iconView(active, true, "ruvo-bottom-icon ruvo-bottom-preview") : null;
+	const iconClass = preview ? "ruvo-bottom-icon ruvo-bottom-resting" : "ruvo-bottom-icon";
 	const badge = badgeText(item.badge);
 	const indicator = jsx("view", {
 		class: "ruvo-bottom-indicator",
+		style: preview && tint ? { "--ruvo-bottom-preview-tint": tint } : undefined,
 		children: [
-			source ? iconView(source, selected, "ruvo-bottom-icon") : null,
+			source ? iconView(source, selected, iconClass) : null,
+			preview,
 			item.badge === true
 				? jsx("view", { class: "ruvo-bottom-badge ruvo-bottom-dot" })
 				: badge ? jsx("text", { class: "ruvo-bottom-badge", children: badge }) : null,
@@ -220,11 +236,12 @@ function tab(
 		class: "ruvo-bottom-label", numberOfLines: compact ? 1 : undefined, children: item.label,
 	}) : null;
 
-	const name = selected ? "ruvo-bottom-tab ruvo-checked" : "ruvo-bottom-tab";
+	const name = selected ? "ruvo-bottom-tab ruvo-checked"
+		: preview ? "ruvo-bottom-tab ruvo-bottom-previewable" : "ruvo-bottom-tab";
 
 	return jsx("button", {
-		class: glass ? name + " ruvo-glass" : name,
-		"data-glass": glass ? "regular" : undefined,
+		class: compact ? name + " ruvo-glass" : name,
+		"data-glass": compact ? "regular" : undefined,
 		role: "tab",
 		"aria-selected": selected,
 		"aria-label": badge.trim() ? `${item.label} ${badge}` : item.label,
@@ -403,7 +420,7 @@ function expandedBar(
 	const side = state.layout === "side";
 	const items = props.renderBar ? customBar(props.renderBar, visible, state)
 		: visible.flatMap((item, index) => {
-			const made = tab(item, tabState(item, state), props);
+			const made = tab(item, tabState(item, state), props, false, side);
 
 			if (side && item.section && item.section !== visible[index - 1]?.section) {
 				const title = jsx("text", {
@@ -440,7 +457,7 @@ function strip(
 	const current = visible.find((item) => item.value === state.selected)!;
 	const search = !state.searching && visible.find((item) => item.role === "search");
 	/** 数が少ないときにも、選択中の検索タブを二重に表示しない。 */
-	const make = (item: BottomTabItem): VNode => tab(item, tabState(item, state), props, true, true);
+	const make = (item: BottomTabItem): VNode => tab(item, tabState(item, state), props, true);
 
 	return jsx("view", {
 		class: "ruvo-bottom-strip ruvo-bottom-bar ruvo-bottom-compact",
