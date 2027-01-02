@@ -78,6 +78,8 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 	/** まだ作っていない行へ移るときの、移り先。 */
 	const pending = useRef<string | null>(null);
 	const virtual = rows.length > VIRTUAL_ROWS;
+	/** 最初から仮想化する一覧か。開閉で仮想化に切り替わるときは、全体を出し直して見せない。 */
+	const startedVirtual = useRef(virtual);
 
 	/** 開閉を切り替えて知らせる。 */
 	const toggle = (id: string): void => {
@@ -212,7 +214,9 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 		role: "tree",
 		...rest,
 		disabled,
-		class: ["ruvo-tree", className ?? name].filter(Boolean).join(" "),
+		class: ["ruvo-tree", startedVirtual.current && "ruvo-tree-appear", className ?? name]
+			.filter(Boolean)
+			.join(" "),
 		children: virtual
 			? jsx(VirtualList<TreeRow>, {
 				ref: list,
