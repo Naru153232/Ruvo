@@ -74,6 +74,7 @@
 		"./overlay": "./src/components/overlay.ts",
 		"./modal-events": "./src/components/modal-events.ts",
 		"./context-menu": "./src/components/context-menu.ts",
+		"./menu-layout": "./src/components/menu-layout.ts",
 		"./picker": "./src/components/picker.ts",
 		"./month-grid": "./src/components/month-grid.ts",
 		"./wheel-picker": "./src/components/wheel-picker.ts",

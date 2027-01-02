@@ -18,7 +18,9 @@ import { ContextMenu, Text } from "ruvo";
 
 iOS と Android の長押しでは、押した要素のプレビューが浮き上がってメニューが出ます。iOS は OS の標準のメニューです。
 
-`mode="dropdown"` にすると、右クリックや長押しではなく、子を押すとメニューを開きます。プレビューは出しません。出す位置は OS が決めます。`placement` で側を指定できます。
+`mode="dropdown"` にすると、子を押すとメニューを開きます。プレビューは出しません。
+iOS の通常のドロップダウンは、ボタンを隠さないよう Ruvo が配置します。
+`placement` で優先する側を指定できます。
 
 ```tsx
 import { Button, ContextMenu } from "ruvo";
@@ -60,7 +62,13 @@ import { MenuButton } from "ruvo";
 
 ### `placement`
 
-`mode="dropdown"` の `ContextMenu` と `MenuButton` の、メニューを出す位置です。`"auto"` は OS のメニューの位置決めに任せます (OS のメニューがない環境では、下に入れば下、入らなければ上)。`"top"`、`"bottom"`、`"left"`、`"right"` はその側に出します。OS のメニューは側を指定できないので、このときは Ruvo が描きます。
+`mode="dropdown"` の `ContextMenu` と `MenuButton` の、メニューを出す位置です。
+Ruvo が描く `"auto"` では、行数と見出しから高さを見積もり、ボタンの下に入れば下、入りきらなければ上下の広い側に開きます。
+上下に一行も置けなければ、左右の余裕も調べます。
+切り欠きやソフトウェアキーボードを避け、長い一覧はその範囲でスクロールできます。
+
+`"top"`、`"bottom"`、`"left"`、`"right"` を指定すると、Ruvo がその側を優先して描きます。
+一行分の高さやメニューの幅が足りないときは、ほかの側も使います。
 
 ```tsx
 <MenuButton placement="top" items={items}>並べ替え</MenuButton>;
@@ -73,10 +81,12 @@ import { MenuButton } from "ruvo";
 ### `native`
 
 `false` で、OS のメニューがあっても Ruvo が描きます。
+通常のドロップダウンを iOS のメニューにするには `native={true}` と `placement="auto"` を指定します。
+OS が位置を決めるのでボタンに重なることがあります。長押しの動きは変わりません。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
-| `boolean` | `true` | すべて |
+| `boolean` | iOS の通常のドロップダウンは `false`、ほかは `true` | すべて |
 
 ### `onClose`
 
