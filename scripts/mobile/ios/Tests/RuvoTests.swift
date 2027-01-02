@@ -226,6 +226,39 @@ final class RuvoTests: XCTestCase {
 		app.buttons["通知を消す"].tap()
 	}
 
+	/// 通常のメニューはボタンの下に出し、標準のものはボタンから選択と中止を行う。
+	func testMenus() {
+		let app = openSample("menus")
+		let center = CGVector(dx: 0.5, dy: 0.5)
+		let remove = app.buttons["消す"]
+		visible(remove)
+		remove.coordinate(withNormalizedOffset: center).press(forDuration: 0.2)
+		visible(app.staticTexts["消した"])
+
+		let button = app.buttons["開く"]
+		let bottom = button.frame.maxY
+		button.tap()
+		let sort = app.buttons["並べ替える"]
+		visible(sort)
+		XCTAssertGreaterThan(sort.frame.minY, bottom)
+		sort.tap()
+		visible(app.staticTexts["並べ替えた"])
+
+		let trigger = app.buttons["操作"]
+		let action = app.buttons["保存する"].firstMatch
+		visible(trigger)
+		trigger.coordinate(withNormalizedOffset: center).tap()
+		visible(action)
+		XCTAssertFalse(app.keyboards.firstMatch.exists)
+		action.tap()
+		visible(app.staticTexts["保存した"])
+		trigger.coordinate(withNormalizedOffset: center).tap()
+		visible(action)
+		XCTAssertFalse(app.keyboards.firstMatch.exists)
+		app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.53)).tap()
+		visible(app.staticTexts["標準を閉じた"])
+	}
+
 	/// 同時に二本の指を押した記録が残り、離すと触れている数だけがゼロに戻る。
 	func testTouches() {
 		let app = openSample("touch")

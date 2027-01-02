@@ -18,7 +18,9 @@ import { ContextMenu, Text } from "ruvo";
 
 iOS と Android の長押しでは、押した要素のプレビューが浮き上がってメニューが出ます。iOS は OS の標準のメニューです。
 
-`mode="dropdown"` にすると、右クリックや長押しではなく、子を押すとメニューを開きます。プレビューは出しません。出す位置は OS が決めます。`placement` で側を指定できます。
+`mode="dropdown"` にすると、子を押すとメニューを開きます。プレビューは出しません。
+iOS の通常のドロップダウンは、ボタンを隠さないよう Ruvo が配置します。
+`placement` で優先する側を指定できます。
 
 ```tsx
 import { Button, ContextMenu } from "ruvo";
@@ -28,7 +30,7 @@ import { Button, ContextMenu } from "ruvo";
 </ContextMenu>;
 ```
 
-`MenuButton` は、押すと同じメニューを開くボタンです。
+`MenuButton` は、押すと OS のメニューを開くボタンです。対応していない環境では Ruvo が描きます。
 
 ```tsx
 import { MenuButton } from "ruvo";
@@ -37,6 +39,30 @@ import { MenuButton } from "ruvo";
 ```
 
 [View の props](view.md) も使えます。`MenuButton` は [Button の props](button.md) です。
+
+## iOS でボタンから直接開く
+
+ツールバーのボタンにメニューを付けるときは、`MenuButton` の `variant` を指定します。
+文字のボタン自体に UIKit の標準メニューを付けるため、押したボタンからメニューへ切り替わる動きは OS が担当します。
+iOS 26 以降は `bordered` と `prominent` がガラスになります。
+
+```tsx
+import { MenuButton, Toolbar } from "ruvo";
+
+<Toolbar
+	title="メモ"
+	trailing={
+		<MenuButton variant="bordered" items={items}>
+			操作
+		</MenuButton>
+	}
+>
+	{content}
+</Toolbar>;
+```
+
+ボタンを残したまま下に出す場合は `placement="bottom"` を指定してください。
+OS のメニューは開く向きやアニメーションをアプリから指定できません。
 
 ## Props
 
@@ -60,7 +86,13 @@ import { MenuButton } from "ruvo";
 
 ### `placement`
 
-`mode="dropdown"` の `ContextMenu` と `MenuButton` の、メニューを出す位置です。`"auto"` は OS のメニューの位置決めに任せます (OS のメニューがない環境では、下に入れば下、入らなければ上)。`"top"`、`"bottom"`、`"left"`、`"right"` はその側に出します。OS のメニューは側を指定できないので、このときは Ruvo が描きます。
+`mode="dropdown"` の `ContextMenu` と `MenuButton` の、メニューを出す位置です。
+Ruvo が描く `"auto"` では、行数と見出しから高さを見積もり、ボタンの下に入れば下、入りきらなければ上下の広い側に開きます。
+上下に一行も置けなければ、左右の余裕も調べます。
+切り欠きやソフトウェアキーボードを避け、長い一覧はその範囲でスクロールできます。
+
+`"top"`、`"bottom"`、`"left"`、`"right"` を指定すると、Ruvo がその側を優先して描きます。
+一行分の高さやメニューの幅が足りないときは、ほかの側も使います。
 
 ```tsx
 <MenuButton placement="top" items={items}>並べ替え</MenuButton>;
@@ -73,10 +105,23 @@ import { MenuButton } from "ruvo";
 ### `native`
 
 `false` で、OS のメニューがあっても Ruvo が描きます。
+ドロップダウンを iOS のメニューにするには `native={true}` と `placement="auto"` を指定します。
+OS が位置を決めるのでボタンに重なることがあります。長押しの動きは変わりません。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
-| `boolean` | `true` | すべて |
+| `boolean` | iOS の `ContextMenu mode="dropdown"` は `false`、`MenuButton` を含むほかの組み合わせは `true` | すべて |
+
+### `variant`
+
+`MenuButton` だけ。[SystemButton](system-button.md) と同じ種類の見た目を選べます。
+`placement="auto"` のとき、対応する iOS で文字列か数値を子にすると、ボタンが直接メニューを開きます。
+`native={false}` や向きを指定した場合、子に独自の要素を置いた場合は Ruvo がボタンを描きます。
+省略すると従来のボタンです。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `"plain" \| "bordered" \| "prominent"` | 指定なし | すべて |
 
 ### `onClose`
 

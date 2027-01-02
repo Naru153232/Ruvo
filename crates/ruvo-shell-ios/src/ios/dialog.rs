@@ -7,14 +7,13 @@ use std::ptr::NonNull;
 
 use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::{AnyClass, ProtocolObject};
-use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send, sel};
+use objc2::runtime::AnyClass;
+use objc2::{DefinedClass, MainThreadOnly, Message, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSArray, NSDate, NSObjectProtocol, NSString, NSTimeZone};
+use objc2_foundation::{NSArray, NSDate, NSString, NSTimeZone};
 use objc2_ui_kit::{
 	UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIBarButtonItem,
-	UIButton, UIColor, UIContextMenuConfiguration, UIContextMenuConfigurationElementOrder,
-	UIContextMenuInteraction, UIContextMenuInteractionAnimating, UIDatePicker, UIDatePickerMode,
+	UIColor, UIContextMenuConfigurationElementOrder, UIDatePicker, UIDatePickerMode,
 	UIDatePickerStyle, UIModalPresentationStyle, UINavigationController, UIPopoverArrowDirection,
 	UISheetPresentationControllerDetent, UITextField, UITraitEnvironment, UIUserInterfaceIdiom,
 	UIViewAutoresizing, UIViewController,
@@ -23,7 +22,7 @@ use ruvo_platform::{DialogAnswer, DialogKind, DialogRequest, DialogRole, DialogS
 
 use super::color_dialog::ColorScreen;
 use super::controller::RootController;
-use super::menu;
+use super::menu::{self, MenuButton};
 
 /// 開いている表示。
 enum Shown {
@@ -38,58 +37,6 @@ pub struct Open {
 	id: u32,
 	shown: Shown,
 }
-
-/// メニューを閉じたときの届け先。
-pub struct Target {
-	controller: Weak<RootController>,
-	id: u32,
-}
-
-define_class!(
-	/// メニューを付けるための、見えないボタン。閉じたことを知らせる。
-	// SAFETY: 上書きするメソッドでは super を呼ぶ。Drop はない。
-	#[unsafe(super(UIButton))]
-	#[thread_kind = MainThreadOnly]
-	#[ivars = Target]
-	pub struct MenuButton;
-
-	// SAFETY: 継承した UIButton が各メソッドの条件を満たす。
-	unsafe impl NSObjectProtocol for MenuButton {}
-
-	impl MenuButton {
-		/// メニューが閉じ始めた。選んだ項目の処理が先に届くよう、閉じ終えてから伝える。
-		// SAFETY: 引数の型は UIControl の宣言に合わせた。呼び出しの間だけ借りる。
-		#[unsafe(method(contextMenuInteraction:willEndForConfiguration:animator:))]
-		fn will_end(
-			&self,
-			interaction: &UIContextMenuInteraction,
-			configuration: &UIContextMenuConfiguration,
-			animator: Option<&ProtocolObject<dyn UIContextMenuInteractionAnimating>>,
-		) {
-			// SAFETY: 親クラスの同じメソッドに、受け取った引数をそのまま渡す。
-			let _: () = unsafe {
-				msg_send![
-					super(self),
-					contextMenuInteraction: interaction,
-					willEndForConfiguration: configuration,
-					animator: animator,
-				]
-			};
-			let target = self.ivars();
-			let (controller, id) = (target.controller.clone(), target.id);
-			let done = RcBlock::new(move || {
-				if let Some(controller) = controller.load() {
-					controller.finish_dialog(id, DialogAnswer::default());
-				}
-			});
-
-			match animator {
-				Some(animator) => animator.addCompletion(&done),
-				None => done.call(()),
-			}
-		}
-	}
-);
 
 /// 使える種類を返す。
 pub fn supported() -> DialogSupport {
@@ -356,7 +303,6 @@ impl RootController {
 
 	/// 指定した位置からメニューを開く。
 	fn open_menu(&self, request: &DialogRequest) {
-		let mtm = self.mtm();
 		let id = request.id;
 		let [x, y] = request.at.unwrap_or_default();
 		let menu = menu::build(
@@ -374,19 +320,13 @@ impl RootController {
 			},
 		);
 
-		let button = MenuButton::alloc(mtm).set_ivars(Target {
-			controller: Weak::from_retained(&self.retain()),
-			id,
-		});
 		// 元の要素の枠があれば、ボタンを重ねて OS に位置を決めさせる。
 		let [left, top, width, height] = request.anchor.unwrap_or([x, y, 1.0, 1.0]);
 		let frame = CGRect::new(
 			CGPoint::new(f64::from(left), f64::from(top)),
 			CGSize::new(f64::from(width), f64::from(height)),
 		);
-		// SAFETY: UIButton の initWithFrame: の形と一致する。
-		let button: Retained<MenuButton> =
-			unsafe { msg_send![super(button), initWithFrame: frame] };
+		let button = MenuButton::new(self, frame, Some(id));
 
 		button.setMenu(Some(&menu));
 		button.setShowsMenuAsPrimaryAction(true);

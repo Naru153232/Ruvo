@@ -170,7 +170,10 @@ impl SystemControl {
 			}
 			ControlKind::Days => Box::new(days::Days::new(owner)?),
 			ControlKind::Color => Box::new(color::Well::new(owner, variant)),
-			ControlKind::Button => Box::new(button::Press::new(owner, variant)),
+			ControlKind::Button => match variant.strip_prefix("menu-") {
+				Some(style) => Box::new(button::Dropdown::new(owner, style)),
+				None => Box::new(button::Press::new(owner, variant)),
+			},
 			ControlKind::Select => Box::new(button::Select::new(owner)),
 			ControlKind::Search => Box::new(search::Search::new(owner)),
 			ControlKind::Paste => Box::new(paste::Paste::new(owner)?),
