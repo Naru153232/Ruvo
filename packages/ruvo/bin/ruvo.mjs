@@ -3,17 +3,17 @@
 // 公開した package は node_modules に入り型を除去できないため、ここだけ JavaScript で書く。
 
 import { spawn, spawnSync } from "node:child_process";
-import { closeSync, existsSync, openSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { delimiter, dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { localInstaller, localLauncher } from "./project.mjs";
+import { localInstaller, localLauncher, physicalPath } from "./project.mjs";
 
 /** 先頭が `#!` のファイル（この起動役や npm の代理スクリプト）を本体と取り違えないようにする。 */
 function isNative(path) {
 	try {
-		const real = realpathSync(path);
+		const real = physicalPath(path);
 
 		if (!statSync(real).isFile()) {
 			return false;
@@ -46,7 +46,9 @@ function packagedBinary() {
 }
 
 /** グローバルの置き場所の形から分かる、この起動役を入れた道具。 */
-function globalInstaller(path) {
+function globalInstaller(file) {
+	const path = process.platform === "win32" ? file.replaceAll("\\", "/").toLowerCase() : file;
+
 	if (path.includes("/install/global/node_modules/")) {
 		return "bun";
 	}
@@ -55,12 +57,17 @@ function globalInstaller(path) {
 		return "pnpm";
 	}
 
-	return path.includes("/yarn/global/") ? "yarn" : undefined;
+	if (path.includes("/yarn/global/") ||
+		(process.platform === "win32" && path.includes("/yarn/data/global/node_modules/"))) {
+		return "yarn";
+	}
+
+	return undefined;
 }
 
 /** 本体に、導入元の道具と、同じ版のソースのパッケージを伝える。 */
 function environment(binary) {
-	const tool = globalInstaller(fileURLToPath(import.meta.url).replaceAll("\\", "/"));
+	const tool = globalInstaller(fileURLToPath(import.meta.url));
 	const base = { ...process.env };
 
 	// 再照会を止める印は起動役で消費し、アプリやその子には渡さない。
@@ -100,7 +107,8 @@ function developmentBinary() {
 	}
 
 	const name = process.platform === "win32" ? "ruvo.exe" : "ruvo";
-	const path = join(process.env.CARGO_HOME || join(homedir(), ".cargo"), "bin", name);
+	const root = process.env.CARGO_INSTALL_ROOT || process.env.CARGO_HOME || join(homedir(), ".cargo");
+	const path = join(root, "bin", name);
 
 	if (!isNative(path)) {
 		return undefined;
@@ -236,7 +244,7 @@ function installer(args, current, latest) {
 	let self;
 
 	try {
-		self = realpathSync(fileURLToPath(import.meta.url));
+		self = physicalPath(fileURLToPath(import.meta.url));
 	} catch {
 		return undefined;
 	}
@@ -254,25 +262,17 @@ function installer(args, current, latest) {
 		return /^\d/.test(requested) && newer(requested, latest) ? undefined : local;
 	}
 
-	const path = self.replaceAll("\\", "/");
+	const command = globalInstaller(self);
 
-	if (path.includes("/install/global/node_modules/")) {
-		return { command: "bun", add: ["add", "-g"] };
-	}
-
-	if (path.includes("/pnpm/global/")) {
-		return { command: "pnpm", add: ["add", "-g"] };
-	}
-
-	if (path.includes("/yarn/global/")) {
-		return { command: "yarn", add: ["global", "add"] };
+	if (command) {
+		return { command, add: command === "yarn" ? ["global", "add"] : ["add", "-g"] };
 	}
 
 	const npm = shell ? "npm.cmd" : "npm";
 	const result = spawnSync(npm, ["root", "-g"], { encoding: "utf8", shell });
 
 	try {
-		if (result.status === 0 && self.startsWith(realpathSync(result.stdout.trim()) + sep)) {
+		if (result.status === 0 && self.startsWith(physicalPath(result.stdout.trim()) + sep)) {
 			return { command: "npm", add: ["install", "-g", "--fetch-retries=0"] };
 		}
 	} catch {
