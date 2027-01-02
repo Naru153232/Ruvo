@@ -102,21 +102,20 @@ mod tests {
 	#[test]
 	fn links_only_declared_frameworks() -> Result<()> {
 		let root = tempfile::tempdir()?;
-		let folder = root.path().join("SDK files/Ads.framework");
-		let spec =
-			r#"{"defines":["USE_ADS"],"frameworks":["SDK files/Ads.framework"],"objc":true}"#;
+		let folder = root.path().join("SDK files/SampleKit.framework");
+		let spec = r#"{"defines":["USE_SAMPLE_KIT"],"frameworks":["SDK files/SampleKit.framework"],"objc":true}"#;
 
 		std::fs::create_dir_all(&folder)?;
-		std::fs::write(folder.join("Ads"), "one")?;
+		std::fs::write(folder.join("SampleKit"), "one")?;
 		let first = Link::parse(root.path(), spec)?;
 
 		assert_eq!(
 			first.arguments[..5],
-			["-D", "USE_ADS", "-Xlinker", "-ObjC", "-F"]
+			["-D", "USE_SAMPLE_KIT", "-Xlinker", "-ObjC", "-F"]
 		);
 		assert!(first.arguments[5].ends_with("SDK files"));
-		assert_eq!(first.arguments[6..], ["-framework", "Ads"]);
-		std::fs::write(folder.join("Ads"), "two")?;
+		assert_eq!(first.arguments[6..], ["-framework", "SampleKit"]);
+		std::fs::write(folder.join("SampleKit"), "two")?;
 		assert_ne!(first.digests, Link::parse(root.path(), spec)?.digests);
 		assert!(Link::parse(root.path(), r#"{"defines":["-o"]}"#).is_err());
 		assert!(Link::parse(root.path(), r#"{"flags":["-o"]}"#).is_err());

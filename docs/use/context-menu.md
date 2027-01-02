@@ -125,7 +125,7 @@ import add from "./add.svg";
     { label: "今週", checked: true, onPress: thisWeek },
     { label: "追加", icon: add, separatorBefore: true, onPress: create },
 ]}>
-    <Text>時間割を選択</Text>
+    <Text>項目を選択</Text>
 </ContextMenu>
 ```
 

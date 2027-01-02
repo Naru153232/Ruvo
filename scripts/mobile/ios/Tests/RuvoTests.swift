@@ -258,8 +258,8 @@ final class RuvoTests: XCTestCase {
 		sort.tap()
 		visible(app.staticTexts["並べ替えた"])
 
-		let picker = app.buttons["時間割を選択"]
-		let add = app.buttons["時間割を追加"].firstMatch
+		let picker = app.buttons["項目を選択"]
+		let add = app.buttons["項目を追加"].firstMatch
 		visible(picker)
 		let edge = picker.frame.maxY
 		picker.tap()

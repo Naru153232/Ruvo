@@ -342,7 +342,7 @@ fn interactive_glass_owns_its_label_and_keeps_the_hit_target() {
 		r#"<View style="padding:20px">
 			<GlassView interactive role="button" onPress={() => console.log("選択")}
 				style="width:160px;height:48px;border-radius:24px">
-				<Text>時間割を選択</Text>
+				<Text>項目を選択</Text>
 			</GlassView>
 			<GlassView interactive style="height:48px"><Text>別の枠</Text></GlassView>
 		</View>"#,
@@ -354,7 +354,7 @@ fn interactive_glass_owns_its_label_and_keeps_the_hit_target() {
 	app.engine.snapshot_frame();
 
 	let children = app.engine.glass_children();
-	let label = |cmd: &Command| matches!(cmd, Command::Text(run) if run.text == "時間割を選択");
+	let label = |cmd: &Command| matches!(cmd, Command::Text(run) if run.text == "項目を選択");
 
 	assert_eq!(children.len(), 2);
 	assert_eq!(children[0].0, app.record.borrow().overlays[0].node);

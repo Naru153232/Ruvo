@@ -48,7 +48,7 @@
 `RUVO_IOS_NATIVE_LINK` に JSON を指定します。配布用と開発用のアプリの Swift ライブラリにだけ適用され、WidgetKit と macOS には渡りません。複数の Swift ファイルはひとつのライブラリになるため、ファイル単位の指定はできません。
 
 ```sh
-RUVO_IOS_NATIVE_LINK='{"defines":["USE_ADS"],"frameworks":["sdk/ios-arm64-simulator/Ads.framework"],"objc":true}' ruvo build ios
+RUVO_IOS_NATIVE_LINK='{"defines":["USE_SAMPLE_KIT"],"frameworks":["sdk/ios-arm64-simulator/SampleKit.framework"],"objc":true}' ruvo build ios
 ```
 
 - `frameworks` にはビルド先に合う静的な `.framework` ディレクトリを指定します。相対パスはアプリのルートから解決します。名前と同じバイナリが必要です。リソースの同梱は別途行います。
