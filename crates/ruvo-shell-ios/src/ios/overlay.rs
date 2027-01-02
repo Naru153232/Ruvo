@@ -16,6 +16,7 @@ use objc2_core_graphics::CGImage;
 use objc2_ui_kit::{UITextField, UIView};
 use ruvo_platform::{Color, ControlEvent, NodeId, Overlay, OverlayContent, Rect};
 use ruvo_render_apple as surface;
+use ruvo_shell_ios::overlay::clip_shadow;
 
 use super::control::{SystemControl, TouchGuard};
 use super::controller::RootController;
@@ -604,13 +605,9 @@ fn place(shown: &Shown, overlay: &Overlay) {
 		frame.height,
 	);
 
-	// ガラスは自分の影を枠の外に描く。全体が見えるときに切り抜くと、角に影が四角く残る。
-	// OS のタブバーの影も枠より上に広がる。切り抜くと上の端に線が出る。
-	let shadowed = matches!(shown.content, Content::Glass { .. })
-		|| matches!(&overlay.content, OverlayContent::Native { module, .. } if module == "tabBar");
-
-	if shadowed {
-		shown.clip.setClipsToBounds(clip != frame);
+	// 枠の外の効果を許しても、操作を受ける範囲は広げない。
+	if let Some(clips) = clip_shadow(overlay) {
+		shown.clip.setClipsToBounds(clips);
 	}
 
 	shown.clip.setHidden(!overlay.visible);

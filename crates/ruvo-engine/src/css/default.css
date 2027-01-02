@@ -4028,6 +4028,15 @@ textarea:focus {
 	align-self: flex-start;
 }
 
+/* Ruvo が描く場合も、押したときの面とキーボードの輪郭をボタンの丸みに合わせる。 */
+.ruvo-system-button {
+	border-radius: 9999px;
+}
+
+.ruvo-system-button:focus-visible {
+	outline-offset: 2px;
+}
+
 .ruvo-system-plain {
 	color: #2563eb;
 	background-color: transparent;
