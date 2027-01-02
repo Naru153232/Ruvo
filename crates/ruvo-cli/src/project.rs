@@ -496,14 +496,6 @@ fn write_sdk(root: &Path, relative: &str) -> Result<()> {
 	Ok(())
 }
 
-/// package.json が npm の `ruvo` に依存しているか調べる。
-fn depends_on_package(root: &Path) -> bool {
-	fs::read_to_string(root.join("package.json"))
-		.ok()
-		.and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-		.is_some_and(|package| package["dependencies"]["ruvo"].is_string())
-}
-
 /// アプリの依存と SDK を新しくし、変わったものだけを表示する。アプリの実装には触れない。
 pub fn update(root: &Path, source: &Path) -> Result<()> {
 	let root = root.canonicalize()?;
@@ -518,7 +510,7 @@ pub fn update(root: &Path, source: &Path) -> Result<()> {
 	let legacy = marker.is_file();
 
 	ensure!(
-		legacy || depends_on_package(&root),
+		legacy || crate::deps::depends_on_package(&root),
 		"package.json does not depend on ruvo. Point to a project created with ruvo init"
 	);
 
@@ -550,7 +542,9 @@ pub fn update(root: &Path, source: &Path) -> Result<()> {
 	};
 
 	for line in &changed {
-		if line.starts_with("ruvo ") && line.ends_with(env!("CARGO_PKG_VERSION")) {
+		if (line.starts_with("ruvo ") || line.starts_with("@ruvodev/core "))
+			&& line.ends_with(env!("CARGO_PKG_VERSION"))
+		{
 			println!("{line}{development}");
 		} else {
 			println!("{line}");

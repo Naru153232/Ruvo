@@ -111,6 +111,8 @@ function environment(url: string, label: string, source: string): NodeJS.Process
 		RUVO_SOURCE: source,
 		RUVO_HOME: join(work, `${label}-home`),
 		RUVO_LANG: "en",
+		CI: undefined,
+		RUVO_NO_CONSOLIDATE: "1",
 		RUVO_NO_UPDATE: "1",
 		npm_config_registry: url,
 		npm_config_cache: join(work, `${label}-npm`),
@@ -193,6 +195,57 @@ try {
 		expect(result.ok, `${args[0]} が失敗しました\n${result.output}`);
 		expect(installed(app) === version, `${args[0]} で SDK が CLI の版になりません`);
 		expect(readFileSync(manifestPath, "utf8").includes(`@${version}"`), "依存の版が更新されていません");
+	}
+
+	// CLI の管理印がないアプリでも、古い公式 SDK を開発依存のまま更新できる。
+	// 直接参照した場合にも別名の依存を勝手に増やさない。
+	for (const name of ["ruvo", "@ruvodev/core"]) {
+		const dir = join(work, name === "ruvo" ? "old-alias" : "old-core");
+		const target = join(dir, "node_modules", name);
+		const path = join(dir, "package.json");
+		const spec = (name === "ruvo" ? "npm:@ruvodev/core@" : "") + "0.0.1";
+		const json = JSON.stringify({ name: "old-app", private: true, devDependencies: { [name]: spec } });
+		const args = ["inspect", "--entry", "app.ts", "--json"];
+
+		mkdirSync(target, { recursive: true });
+		writeFileSync(path, json);
+		writeFileSync(join(dir, "app.ts"), "export default () => null;");
+		writeFileSync(join(target, "package.json"), '{"name":"@ruvodev/core","version":"0.0.1"}');
+
+		for (const skip of ["CI", "RUVO_NO_INSTALL", "RUVO_NO_UPDATE"]) {
+			const result = await run(dir, args, { ...env, RUVO_NO_UPDATE: undefined, [skip]: "1" });
+
+			expect(result.ok && readFileSync(path, "utf8") === json, skip + " でも依存が変わりました " + result.output);
+		}
+
+		const automatic = { ...env, RUVO_NO_UPDATE: undefined };
+		const result = await run(dir, args, automatic);
+		const updated = JSON.parse(readFileSync(path, "utf8"));
+
+		expect(result.ok, result.output);
+		expect(updated.devDependencies[name] === spec.replace("0.0.1", version) && !updated.dependencies,
+			"開発依存の指定が違います " + JSON.stringify(updated) + result.output);
+		const lock = join(dir, "package-lock.json");
+		const locked = readFileSync(lock, "utf8");
+
+		expect(JSON.parse(locked).packages["node_modules/" + name].version === version, "ロックが古いままです");
+		const inspect = () => JSON.parse(readFileSync(join(target, "package.json"), "utf8"));
+
+		expect(inspect().version === version && !inspect().ruvoDevelopment, "公開版に開発版の印が残っています");
+		const switching = await run(dir, args, { ...automatic, RUVO_SOURCE: repository });
+
+		expect(switching.ok && inspect().ruvoDevelopment, "手元の SDK に変わりません " + switching.output);
+		const index = join(target, "src/index.ts");
+		const original = readFileSync(index, "utf8");
+
+		writeFileSync(index, "// 古い開発版");
+		const latest = await run(dir, args, { ...automatic, RUVO_SOURCE: repository });
+
+		expect(latest.ok && readFileSync(index, "utf8") === original, "同じ版の変更を取り込みません");
+		const release = await run(dir, args, automatic);
+
+		expect(release.ok && !inspect().ruvoDevelopment, "開発版から同じ番号の公開版に戻りません");
+		expect(readFileSync(lock, "utf8") === locked, "開発版への切り替えでロックが変わりました");
 	}
 
 	// 4. 版を指定した既存のアプリは、その版のまま使う。

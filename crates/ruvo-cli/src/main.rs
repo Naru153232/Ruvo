@@ -115,7 +115,10 @@ fn run(cli: Cli) -> Result<()> {
 	}
 
 	// 型検査と起動の前に、アプリの npm の依存をそろえる。
-	if let Some(root) = cli.command.app_root() {
+	if let Some(root) = cli.command.app_root()
+		&& !matches!(&cli.command, Command::Dev { frozen: true, .. })
+		&& !matches!(&cli.command, Command::Test(test) if test.frozen)
+	{
 		deps::ensure_installed(root, &source)?;
 		deps::update_sdk(root, &source);
 	}
