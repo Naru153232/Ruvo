@@ -23,6 +23,8 @@ if (process.platform !== "win32") {
 	const pull = "git pull --ff-only --quiet";
 	const identify = "git rev-parse --verify HEAD";
 	const install = "cargo install --locked --path crates/ruvo-cli";
+	const channel = readFileSync("rust-toolchain.toml", "utf8").match(/^\s*channel\s*=\s*"([^"]+)"/m)?.[1];
+	assert.ok(channel);
 
 	/** 更新を一回行い、その回だけの呼び出しを作業場所と共に確かめる。 */
 	function upgrade(head: string, language = "ja", failure = "") {
@@ -51,9 +53,11 @@ if (process.platform !== "win32") {
   "rev-parse --short") [ -n "$MOCK_HEAD" ] || exit 1; echo a1b2c3d ;;
   *) exit 2 ;;
 esac`
-				: `case "$1 $2" in
-  "+nightly-test --version") exit 0 ;;
-esac
+				: `if [ "$2" = --version ]; then
+  [ "$MOCK_FAILURE" != no-proxy ] || exit 1
+  if [ "$MOCK_FAILURE" = selector ] && [ "$1" = +nightly-test ]; then exit 1; fi
+  exit 0
+fi
 echo "$RUVO_DEV_VERSION" > "$HOME/version"`;
 
 			writeFileSync(stub, `#!/bin/sh\necho "$(pwd -P)|${name} $*" >> "$HOME/calls.log"\n${reply}\n`);
@@ -82,25 +86,31 @@ echo "$RUVO_DEV_VERSION" > "$HOME/version"`;
 		assert.match(failed.stderr, /offline/);
 		assert.deepEqual(failed.calls, [pull]);
 
-		// 先に手動で pull した場合を含め、同じ版の別コミットなら 1 回だけ導入する。
-		const changed = upgrade("a1b2c3d".padEnd(commit.length, "0"));
+		// rustup 非対応の cargo は、選択子の対応を確認してから通常の引数で一度だけ導入する。
+		const changed = upgrade("a1b2c3d".padEnd(commit.length, "0"), "ja", "no-proxy");
 
 		assert.equal(changed.status, 0, changed.stderr);
-		assert.deepEqual(changed.calls, [pull, identify, "git rev-parse --short HEAD", install]);
+		assert.deepEqual(changed.calls, [
+			pull, identify, "git rev-parse --short HEAD", `cargo +${channel} --version`, install,
+		]);
 		assert.equal(readFileSync(join(scratch, "version"), "utf8").trim(), "dev.2 a1b2c3d");
 
-		// ID が分からないときは、従来どおりコミット名を付けずに導入する。
+		// rustup のコマンドが見つからなくても、プロキシが指定を受け付ければ固定版を明示する。
 		const unknown = upgrade("");
 
 		assert.equal(unknown.status, 0, unknown.stderr);
-		assert.deepEqual(unknown.calls, changed.calls);
+		assert.deepEqual(unknown.calls, [
+			pull, identify, "git rev-parse --short HEAD", `cargo +${channel} --version`,
+			`cargo +${channel} install --locked --path crates/ruvo-cli`,
+		]);
 		assert.equal(readFileSync(join(scratch, "version"), "utf8").trim(), "dev.3");
 		assert.equal(recordBuild(home), 4);
 
-		// rustup が版を返したときだけ、選択子を install より前に渡す。
+		// rustup の選択を優先し、取得できないときだけ固定版へ戻す。
 		const rustup = join(scratch, "rustup");
 		writeFileSync(rustup, `#!/bin/sh
 [ "$1 $2" = "show active-toolchain" ] || exit 1
+[ "$MOCK_FAILURE" != rustup ] || exit 1
 echo "nightly-test (overridden by rust-toolchain.toml)"
 `);
 		chmodSync(rustup, 0o755);
@@ -111,6 +121,15 @@ echo "nightly-test (overridden by rust-toolchain.toml)"
 			pull, identify, "git rev-parse --short HEAD",
 			"cargo +nightly-test --version",
 			"cargo +nightly-test install --locked --path crates/ruvo-cli",
+		]);
+		const fallback = upgrade("b".repeat(commit.length), "ja", "rustup");
+		assert.equal(fallback.status, 0, fallback.stderr);
+		assert.deepEqual(fallback.calls, unknown.calls);
+		const rejected = upgrade("b".repeat(commit.length), "ja", "selector");
+		assert.equal(rejected.status, 0, rejected.stderr);
+		assert.deepEqual(rejected.calls, [
+			pull, identify, "git rev-parse --short HEAD", "cargo +nightly-test --version",
+			`cargo +${channel} --version`, `cargo +${channel} install --locked --path crates/ruvo-cli`,
 		]);
 	} finally {
 		rmSync(scratch, { recursive: true, force: true });
