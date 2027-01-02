@@ -45,6 +45,12 @@ export default function SignIn({ nonce, send }: Props) {
 - `authorizationCode` は短い時間だけ使えます。トークンとの交換はサーバーで行い、交換に使う鍵をアプリに入れないでください。
 - 起動のたびに `appleCredentialState(user)` を呼び、`revoked` ならログアウトします。`user` は[機密情報の保存](secure-storage.md)に置きます。
 
+## 保存した利用者の状態を確認する
+
+`appleCredentialState(user)` は[Apple の照会](https://developer.apple.com/documentation/authenticationservices/asauthorizationappleidprovider/getcredentialstate%28foruserid%3Acompletion%3A%29)に成功した場合だけ、`authorized`、`revoked`、`notFound`、`transferred` のいずれかを返します。
+
+通信障害などで OS がエラーを返した場合は、`DeviceError` の `code` が `"io"` になり、Promise が失敗します。資格の有効性は未確認のままです。この失敗だけで保存済みの利用者情報を削除せず、通信の復帰後などに再照会してください。自動での再試行は行いません。
+
 ## 権限を付ける
 
 1. Apple の開発者サイトで、アプリの App ID の「Sign in with Apple」を有効にします。

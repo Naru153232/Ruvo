@@ -30,6 +30,12 @@ export default function App() {
 | `setAppIcon(name)` | `alternateIcons` の登録名に切り替える。`null` で既定に戻す |
 | `setIdleTimerDisabled(disabled)` | 自動ロックや画面の消灯を止める |
 
+## 通信状態の取得と復帰
+
+`System.connectivity()` は一度だけ現在の状態を調べます。`System.onConnectivityChange` は監視を始めたときの値と、その後の変化を知らせます。ネイティブ版は `Device.on("connectivity", ...)` と監視を共有し、最後の購読が解除されるまで監視を続けます。前面に戻ると再取得し、同じ状態なら重ねて通知しません。
+
+iOS と macOS の `connected` は [NWPath の状態](https://developer.apple.com/documentation/network/nwpath/status-swift.enum/satisfied) から決まります。個別のサーバーへの到達や要求の成功は、実際の通信結果で判断してください。
+
 ## OS ごとの対応
 
 ○ は使える、△ は制限つき、× は `unavailable` です。
