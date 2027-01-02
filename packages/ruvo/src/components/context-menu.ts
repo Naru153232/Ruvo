@@ -9,11 +9,14 @@ import { useViewport } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
 import { dropdown } from "ruvo/menu-layout";
 import type { MenuPlacement } from "ruvo/menu-layout";
+import { menuActions, menuItems, useMenuTrigger } from "ruvo/menu-trigger";
 import type {
-	Child, ClickEvent, Component, ElementHandle, ElementProps, Style, VNode,
+	Child, ClickEvent, Component, ElementHandle, ElementProps, ElementRef, Style, VNode,
 } from "ruvo/jsx-runtime";
 import { Platform } from "ruvo/environment";
 import { hasDialog, openDialog } from "ruvo/native-dialog";
+import { styleText } from "ruvo/props";
+import type { SystemButtonProps } from "ruvo/system-button";
 import { useEffect, useLayoutEffect, useRef, useState } from "ruvo/state";
 import { useLingeringValue } from "ruvo/timer";
 
@@ -218,7 +221,7 @@ export function useMenu(options: MenuOptions, target?: { current: ElementHandle 
 		}
 
 		// OS が返す番号は表示時の並び。配列や項目自体が編集されても操作を取り違えない。
-		const actions = items.map((item) => item.disabled ? undefined : item.onPress.bind(item));
+		const actions = menuActions(items);
 
 		shut.current = openDialog({
 			kind: "menu",
@@ -365,20 +368,14 @@ export function useMenu(options: MenuOptions, target?: { current: ElementHandle 
 	return { open, lift, drop, isOpen: at !== null || nativeOpen, menu };
 }
 
-/** 子の上で右クリックか長押しをすると、`items` のメニューを開く。 */
-export const ContextMenu: Component<ContextMenuProps> = (props) => {
-	const {
-		items, title, onOpen, onClose, native, children, onContextMenu, onPress,
-		preview, placement, mode = "context", class: given, className, ...rest
-	} = props;
+/** 測定に使う要素をアプリの `ref` にも渡す。 */
+function useAnchor(ref: ElementRef | undefined): {
+	anchor: { current: ElementHandle | null }; attach: ElementRef;
+} {
 	const anchor = useRef<ElementHandle | null>(null);
-	const { open, lift, drop, isOpen, menu } = useMenu({
-		items, title, onOpen, onClose, native, placement,
-	}, anchor);
-	/** アプリの `ref` にも、同じ要素を渡す。 */
-	const outer = useRef(rest.ref);
+	const outer = useRef(ref);
 
-	outer.current = rest.ref;
+	outer.current = ref;
 
 	const attach = useRef((element: ElementHandle | null): void => {
 		anchor.current = element;
@@ -392,6 +389,19 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 		}
 	}).current;
 
+	return { anchor, attach };
+}
+
+/** 子の上で右クリックか長押しをすると、`items` のメニューを開く。 */
+export const ContextMenu: Component<ContextMenuProps> = (props) => {
+	const {
+		items, title, onOpen, onClose, native, children, onContextMenu, onPress,
+		preview, placement, mode = "context", class: given, className, ...rest
+	} = props;
+	const { anchor, attach } = useAnchor(rest.ref);
+	const { open, lift, drop, isOpen, menu } = useMenu({
+		items, title, onOpen, onClose, native, placement,
+	}, anchor);
 	/** 開いた OS のメニューの項目の処理。開いた後に項目が変わっても取り違えない。 */
 	const chosen = useRef<((() => void) | undefined)[]>([]);
 
@@ -427,18 +437,9 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 		: null;
 	const offered: Record<string, unknown> = {
 		// 空の文字列は、外側の OS のメニューをこの中で開かせない印。
-		ruvoContextMenu: system && items.length > 0
-			? JSON.stringify({
-				title,
-				items: items.map(({ label, disabled, destructive, checked }) => ({
-					label, disabled, destructive, checked,
-				})),
-			})
-			: "",
+		ruvoContextMenu: system && items.length > 0 ? menuItems(title, items) : "",
 		onMenuOpen: () => {
-			chosen.current = items.map(
-				(item) => item.disabled ? undefined : item.onPress.bind(item),
-			);
+			chosen.current = menuActions(items);
 			onOpen?.();
 		},
 		onMenuClose: ({ index }: { index: number | null }) => {
@@ -492,14 +493,21 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 	});
 };
 
-export type MenuButtonProps = Omit<ElementProps["button"], "onPress" | "onClick"> & MenuOptions & Parts<"overlay" | "panel" | "title" | "item">;
+export type MenuButtonProps = Omit<ElementProps["button"], "onPress" | "onClick"> & MenuOptions & {
+	/** 文字のボタンに指定すると、対応する iOS でボタンから直接 OS のメニューを開く。 */
+	variant?: SystemButtonProps["variant"];
+} & Parts<"overlay" | "panel" | "title" | "item">;
 
 /** 押すとメニューを開くボタン。 */
 export const MenuButton: Component<MenuButtonProps> = (props) => {
-	const { items, title, onOpen, onClose, native, placement, children, ...rest } = props;
-	const button = useRef<ElementHandle | null>(null);
+	const {
+		items, title, onOpen, onClose, native, placement, children, variant, class: given,
+		className, style, ...rest
+	} = props;
+	const { anchor, attach } = useAnchor(rest.ref);
 	const options = { items, title, onOpen, onClose, native, placement };
-	const { drop, isOpen, menu } = useMenu(options, button);
+	const { drop, isOpen, menu } = useMenu(options, anchor);
+	const { control, expanded, events } = useMenuTrigger(props);
 	const scope: Record<string, unknown> = { ruvoFocusScope: true };
 
 	return jsx("view", {
@@ -507,11 +515,23 @@ export const MenuButton: Component<MenuButtonProps> = (props) => {
 		...scope,
 		children: [
 			jsx("button", {
-				"aria-expanded": isOpen,
 				...rest,
-				ref: button,
-				// ボタンを基準に開く。
-				onPress: () => button.current?.measureInWindow(drop),
+				...control?.props,
+				...events,
+				"aria-expanded": expanded || isOpen,
+				class: [
+					variant && `ruvo-system-button ruvo-system-${variant}`,
+					control && "ruvo-native-size", className ?? given,
+				].filter(Boolean).join(" ") || undefined,
+				style: control
+					? [styleText(control.size), styleText(style)].filter(Boolean).join("; ") : style,
+				ref: attach,
+				// Ruvo が描く環境とキーボードや読み上げからの押下。
+				onPress: () => {
+					if (!expanded && !isOpen && !rest.disabled) {
+						anchor.current?.measureInWindow(drop);
+					}
+				},
 				children,
 			}),
 			menu,

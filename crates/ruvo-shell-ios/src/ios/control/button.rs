@@ -5,12 +5,14 @@ use std::rc::Rc;
 
 use objc2::rc::{Retained, Weak};
 use objc2::{ClassType, MainThreadMarker, MainThreadOnly, Message, sel};
-use objc2_core_foundation::CGSize;
+use objc2_core_foundation::{CGRect, CGSize};
 use objc2_foundation::{NSArray, NSString};
 use objc2_ui_kit::{
 	NSLineBreakMode, UIButton, UIButtonConfiguration, UIButtonConfigurationIndicator,
-	UIControlEvents, UIMenu, UIMenuElement, UIMenuElementState, UIView,
+	UIContextMenuConfigurationElementOrder, UIControlEvents, UIMenu, UIMenuElement,
+	UIMenuElementState, UIView,
 };
+use ruvo_engine::ContextMenu;
 use ruvo_platform::{Control, ControlEvent, ControlKind, ControlSupport};
 
 use super::{Change, Moment, Part, listen, measured};
@@ -63,19 +65,26 @@ pub fn supported(mtm: MainThreadMarker) -> Vec<ControlSupport> {
 		retitle(&view, "A");
 		measured(&view, 0.0, CGSize::new(0.0, HEIGHT)).height as f32
 	};
-	let entry = |kind, variant| ControlSupport {
+	// 同じ設定のメニューボタンを測り直さない。
+	let plain = height("");
+	let bordered = height("bordered");
+	let prominent = height("prominent");
+	let entry = |kind, variant, height| ControlSupport {
 		kind,
 		variant,
 		width: 0.0,
-		height: height(variant),
+		height,
 		options: &["tint"],
 	};
 
 	vec![
-		entry(ControlKind::Button, ""),
-		entry(ControlKind::Button, "bordered"),
-		entry(ControlKind::Button, "prominent"),
-		entry(ControlKind::Select, ""),
+		entry(ControlKind::Button, "", plain),
+		entry(ControlKind::Button, "bordered", bordered),
+		entry(ControlKind::Button, "prominent", prominent),
+		entry(ControlKind::Button, "menu-plain", plain),
+		entry(ControlKind::Button, "menu-bordered", bordered),
+		entry(ControlKind::Button, "menu-prominent", prominent),
+		entry(ControlKind::Select, "", plain),
 	]
 }
 
@@ -115,6 +124,51 @@ impl Part for Press {
 	/// 押したことを返す。
 	fn event(&self) -> Option<ControlEvent> {
 		Some(ControlEvent::Change(1.0))
+	}
+}
+
+/// 押したボタンから直接開くメニュー。OS が押下から開閉の動きまでを扱う。
+pub struct Dropdown {
+	view: Retained<menu::MenuButton>,
+}
+
+impl Dropdown {
+	/// 開く直前に SDK が選択時の処理を覚える。閉じる通知は MenuButton が送る。
+	pub fn new(owner: &RootController, variant: &str) -> Self {
+		let view = menu::MenuButton::new(owner, CGRect::ZERO, None);
+
+		view.setConfiguration(Some(&configuration(variant, owner.mtm())));
+		view.setShowsMenuAsPrimaryAction(true);
+
+		if objc2::available!(ios = 16.0, ..) {
+			view.setPreferredMenuElementOrder(UIContextMenuConfigurationElementOrder::Fixed);
+		}
+
+		Self { view }
+	}
+}
+
+impl Part for Dropdown {
+	/// ボタンのビュー。
+	fn view(&self) -> &UIView {
+		&self.view
+	}
+
+	/// 長押しメニューと共通の指定を読む。開閉やほかの部品の更新では作り直さない。
+	fn update(&self, control: &Control, change: Change<'_>) {
+		if change.last.is_none_or(|last| last.items != control.items) {
+			retitle(&self.view, control.items.first().map_or("", String::as_str));
+		}
+
+		if change.last.is_some_and(|last| last.text == control.text) {
+			return;
+		}
+
+		let items = ContextMenu::read_items(&control.text).map(|(title, buttons)| {
+			menu::build(&*self.view, &title, &buttons, menu::MenuButton::choose)
+		});
+
+		self.view.setMenu(items.as_deref());
 	}
 }
 

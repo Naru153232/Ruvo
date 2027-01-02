@@ -231,6 +231,7 @@ pub const SDK_SOURCES: &[(&str, &str, &str)] = &[
 	source!("ruvo/overlay", "components/", "overlay.ts"),
 	source!("ruvo/context-menu", "components/", "context-menu.ts"),
 	source!("ruvo/menu-layout", "components/", "menu-layout.ts"),
+	source!("ruvo/menu-trigger", "components/", "menu-trigger.ts"),
 	source!("ruvo/month-grid", "components/", "month-grid.ts"),
 	source!("ruvo/wheel-picker", "components/", "wheel-picker.ts"),
 	source!("ruvo/date-display", "components/", "date-display.ts"),

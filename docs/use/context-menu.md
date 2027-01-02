@@ -40,6 +40,30 @@ import { MenuButton } from "ruvo";
 
 [View の props](view.md) も使えます。`MenuButton` は [Button の props](button.md) です。
 
+## iOS でボタンから直接開く
+
+ツールバーのボタンにメニューを付けるときは、`MenuButton` の `variant` を指定します。
+文字のボタン自体に UIKit の標準メニューを付けるため、押したボタンからメニューへ切り替わる動きは OS が担当します。
+iOS 26 以降は `bordered` と `prominent` がガラスになります。
+
+```tsx
+import { MenuButton, Toolbar } from "ruvo";
+
+<Toolbar
+	title="メモ"
+	trailing={
+		<MenuButton variant="bordered" items={items}>
+			操作
+		</MenuButton>
+	}
+>
+	{content}
+</Toolbar>;
+```
+
+ボタンを残したまま下に出す場合は `placement="bottom"` を指定してください。
+OS のメニューは開く向きやアニメーションをアプリから指定できません。
+
 ## Props
 
 ### `items`
@@ -87,6 +111,17 @@ OS が位置を決めるのでボタンに重なることがあります。長�
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
 | `boolean` | iOS の通常のドロップダウンは `false`、ほかは `true` | すべて |
+
+### `variant`
+
+`MenuButton` だけ。[SystemButton](system-button.md) と同じ種類の見た目を選べます。
+`placement="auto"` のとき、対応する iOS で文字列か数値を子にすると、ボタンが直接メニューを開きます。
+`native={false}` や向きを指定した場合、子に独自の要素を置いた場合は Ruvo がボタンを描きます。
+省略すると従来のボタンです。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `"plain" \| "bordered" \| "prominent"` | 指定なし | すべて |
 
 ### `onClose`
 

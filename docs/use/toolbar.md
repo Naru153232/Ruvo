@@ -25,6 +25,10 @@ export default function App() {
 
 `Toolbar` は親の高さを使い、上の帯と下の帯の間に子を置きます。切り欠きを避けるときは [SafeAreaView](safe-area-view.md) の中に置きます。`ControlGroup` をまとまりとして読み上げるには `aria-label` を付けます。[View の props](view.md) も使えます。
 
+操作を一つのボタンにまとめるときは、`leading`、`trailing`、`bottom` に
+[`MenuButton`](context-menu.md) を置けます。iOS でボタンから直接標準メニューを開くには、
+`<MenuButton variant="bordered" items={items}>操作</MenuButton>` のように指定します。
+
 ## Props
 
 ### `leading`
