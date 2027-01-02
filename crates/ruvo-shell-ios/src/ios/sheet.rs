@@ -21,7 +21,7 @@ use objc2_ui_kit::{
 use ruvo_platform::{Control, ControlEvent, NodeId, Point, PointerPhase, Rect};
 
 pub(super) use ruvo_shell_ios::presentation::take_all;
-use ruvo_shell_ios::presentation::{Kind, heights};
+use ruvo_shell_ios::presentation::{Kind, heights, sheet_motion};
 
 use super::controller::RootController;
 use cover::Cover;
@@ -295,16 +295,28 @@ impl RootController {
 
 		// SAFETY: 上で UIPanGestureRecognizer だと確かめた。ビューの座標の速さを返す。
 		let velocity: CGPoint = unsafe { msg_send![recognizer, velocityInView: &**canvas] };
+		// SAFETY: 同じ認識器の、描画面の座標の移動量を返す。
+		let moved: CGPoint = unsafe { msg_send![recognizer, translationInView: &**canvas] };
 		// SAFETY: 同じ認識器の、描画面の座標の位置を返す。
 		let at: CGPoint = unsafe { msg_send![recognizer, locationInView: &**canvas] };
 		let at = Point {
 			x: at.x as f32,
 			y: at.y as f32,
 		};
+		let motion = sheet_motion((velocity.x, velocity.y), (moved.x, moved.y));
+
+		#[cfg(feature = "development")]
+		eprintln!(
+			"[sheet] at ({}, {}), velocity ({}, {}), moved ({}, {}), at_min {}",
+			at.x, at.y, velocity.x, velocity.y, moved.x, moved.y, sheet.control.at_min
+		);
+
+		// 向きが分からないうちは断らない。断ると、その指ではシートを引けなくなる。
+		let (x, y) = motion?;
 		// スクロールの移動量は、指の動きと逆の向き。
 		let travel = Point {
-			x: -velocity.x as f32,
-			y: -velocity.y as f32,
+			x: -x as f32,
+			y: -y as f32,
 		};
 		// 回す一覧などの上の指は、シートではなく中身の操作にする。
 		let held = self
@@ -323,9 +335,9 @@ impl RootController {
 			.get(sheet.index)
 			.is_none_or(|height| *height >= tallest);
 
-		Some(if velocity.y.abs() <= velocity.x.abs() {
+		Some(if y.abs() <= x.abs() {
 			false
-		} else if velocity.y < 0.0 {
+		} else if y < 0.0 {
 			!at_top
 		} else {
 			// at_min は、中身が先頭から離れている印。

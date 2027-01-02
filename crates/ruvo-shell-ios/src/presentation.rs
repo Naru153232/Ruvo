@@ -86,6 +86,15 @@ pub fn opening(control: &Control, frame: Rect) -> Option<(Kind, usize)> {
 	ready.then_some((kind, 0))
 }
 
+/// シートを引くかを決める指の向き。速さが 0 なら移動量を使い、どちらも 0 なら `None`。
+///
+/// UIKit の認識器が、指が動いていても速さ 0 で尋ねる場合に備える。
+pub fn sheet_motion(velocity: (f64, f64), moved: (f64, f64)) -> Option<(f64, f64)> {
+	[velocity, moved]
+		.into_iter()
+		.find(|(x, y)| *x != 0.0 || *y != 0.0)
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -160,5 +169,13 @@ mod tests {
 		control.variant = "unknown".into();
 		control.text = "1".into();
 		assert_eq!(opening(&control, frame), None);
+	}
+
+	/// 速さ 0 で尋ねられても、移動量から向きを決める。
+	#[test]
+	fn sheet_motion_falls_back_to_movement() {
+		assert_eq!(sheet_motion((0.0, 500.0), (0.0, 10.0)), Some((0.0, 500.0)));
+		assert_eq!(sheet_motion((0.0, 0.0), (0.0, 10.0)), Some((0.0, 10.0)));
+		assert_eq!(sheet_motion((0.0, 0.0), (0.0, 0.0)), None);
 	}
 }
