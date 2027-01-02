@@ -36,6 +36,8 @@ const pressed: string[] = [];
 const stopActions = LiveActivities.onAction((event) => pressed.push(event.actionId));
 
 host.emit("liveActivities", "action", { eventId: "e1", actionId: "present" });
+// 送り直された同じ出来事は、二度渡さない。
+host.emit("liveActivities", "action", { eventId: "e1", actionId: "present" });
 stopActions();
 await LiveActivities.completeAction("e1");
 assert.deepEqual(pressed, ["present"]);

@@ -1,7 +1,7 @@
 // ウィジェットのボタン (iOS 17 以降)。押した出来事は、completeAction を呼ぶまで端末に残る。
 import { jsx } from "ruvo/jsx-runtime";
 import type { Child, Component, ElementProps } from "ruvo/jsx-runtime";
-import { callNative, onHeldEvent } from "ruvo/native";
+import { callNative, onStoredEvent } from "ruvo/native";
 import type { DeviceTask } from "ruvo/operation";
 
 /** ボタンを押した出来事。 */
@@ -24,7 +24,7 @@ export const WidgetButton: Component<WidgetButtonProps> = ({ action, ...props })
 export const WidgetActions = {
 	/** 押した順に受け取る。アプリが動いていない間の分も届く。 */
 	onAction: (listener: (event: WidgetPress) => void): (() => void) =>
-		onHeldEvent("widgetActions", "action", listener),
+		onStoredEvent("widgetActions", "action", listener),
 	completeAction: (eventId: string): DeviceTask<boolean> =>
 		callNative("widgetActions", "completeAction", { eventId }),
 };

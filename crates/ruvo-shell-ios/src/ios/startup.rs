@@ -81,6 +81,11 @@ impl RootController {
 			}
 		};
 
+		// アプリの最初の処理が受け取り口を登録すると、残っていた出来事がすぐに届くので、
+		// 送り先を先に決める。届く値はメインキューに積まれ、Engine ができた後に渡る。
+		#[cfg(feature = "native")]
+		self.watch_native();
+
 		launch_mark("engine-start");
 		match Host::new(
 			viewport,
@@ -111,8 +116,6 @@ impl RootController {
 				self.flush_links();
 				#[cfg(feature = "notifications")]
 				self.flush_notifications();
-				#[cfg(feature = "native")]
-				self.watch_native();
 			}
 			Err(error) => {
 				self.show_status(Some(&msg!("engine.start", error.message)));
