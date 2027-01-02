@@ -2,6 +2,7 @@
 
 ## 未公開
 
+- `ruvo dev` の[エラー表示](dev-update-flow.md#ログと例外)に、エラーの全文をクリップボードに写す「コピー」ボタンを足しました。ビルドと画面では確認していません。
 - iOS 26 以降の OS のタブバーでは、[下タブの `accessory`](use/bottom-tab.md#検索バーの上の欄横のバー) の場所とガラスを SwiftUI の `tabViewBottomAccessory` が作るようにしました。ビルドと実機の確認はしていません。縮小 (`minimizeBehavior`) は引き続き Ruvo が描きます。
 - [TreeView](use/tree-view.md#出るときの動き) の行が、表示されるときと枝を開いたときに動いて現れるようにしました。ビルドとテストはしていません。
 - [下タブの `accessory`](use/bottom-tab.md#検索バーの上の欄横のバー) を SwiftUI の `tabViewBottomAccessory` に合わせました。**互換性のない変更が 2 つあります。** `placement` の `"above"` は `"expanded"` になりました。`minimizeStyle` の既定は `"hide"` から `"compact"` になりました (以前の動きは `minimizeStyle: "hide"`)。欄と縮小した行は常にガラスになり、`minimizeBehavior` に `"onScrollUp"` と `"automatic"` を足しました。ビルドとテストはしていません。
