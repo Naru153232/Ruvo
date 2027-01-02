@@ -8,6 +8,7 @@ use std::process::Command;
 
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 use crate::branding::{Branding, Splash};
 
@@ -229,13 +230,38 @@ fn new_catalog(work: &Path) -> Result<PathBuf> {
 	Ok(catalog)
 }
 
+/// 起動画面に流用するアイコンの一辺。3 倍の解像度で 120 ポイント。
+const SPLASH_ICON_PIXELS: u32 = 360;
+
+/// 以前の起動画面と同じ名前で別の素材を参照しないよう、色と画像に共通の識別子を作る。
+/// 入力の場所や変換時のメタデータに左右されないよう、縮小前の PNG と変換条件を使う。
+fn splash_id(splash: &Splash) -> Result<String> {
+	let mut hash = Sha256::new();
+	hash.update(splash.color.to_ascii_uppercase());
+	if let Some(image) = &splash.image {
+		let resize_to = if splash.from_icon {
+			SPLASH_ICON_PIXELS
+		} else {
+			0
+		};
+		hash.update(resize_to.to_le_bytes());
+		std::io::copy(&mut fs::File::open(image)?, &mut hash)?;
+	}
+
+	let mut id = format!("{:x}", hash.finalize());
+	id.truncate(24);
+	Ok(id)
+}
+
 /// 背景色と画像を素材カタログに加え、起動画面の指定を返す。
 fn splash_assets(splash: &Splash, catalog: &Path) -> Result<Value> {
 	let info = json!({"author": "xcode", "version": 1});
+	let id = splash_id(splash)?;
+	let color_name = format!("RuvoSplash-{id}");
 	let part = |start: usize| format!("0x{}", &splash.color[start..start + 2]);
 
 	write_contents(
-		&catalog.join("RuvoSplash.colorset"),
+		&catalog.join(format!("{color_name}.colorset")),
 		&json!({
 			"colors": [{"idiom": "universal", "color": {
 				"color-space": "srgb",
@@ -245,10 +271,11 @@ fn splash_assets(splash: &Splash, catalog: &Path) -> Result<Value> {
 		}),
 	)?;
 
-	let mut screen = json!({"UIColorName": "RuvoSplash"});
+	let mut screen = json!({"UIColorName": color_name});
 
 	if let Some(image) = &splash.image {
-		let set = catalog.join("RuvoSplashImage.imageset");
+		let image_name = format!("RuvoSplashImage-{id}");
+		let set = catalog.join(format!("{image_name}.imageset"));
 
 		write_contents(
 			&set,
@@ -257,14 +284,13 @@ fn splash_assets(splash: &Splash, catalog: &Path) -> Result<Value> {
 				"info": info,
 			}),
 		)?;
-		// アイコンは 120 ポイント (3 倍で 360 画素) にして中央に置く。
 		if splash.from_icon {
-			resize(image, &set.join("image.png"), 360)?;
+			resize(image, &set.join("image.png"), SPLASH_ICON_PIXELS)?;
 		} else {
 			fs::copy(image, set.join("image.png"))?;
 		}
 
-		screen["UIImageName"] = json!("RuvoSplashImage");
+		screen["UIImageName"] = json!(image_name);
 	}
 
 	Ok(screen)
