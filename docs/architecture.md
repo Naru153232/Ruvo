@@ -42,7 +42,7 @@ Engine と JS 実行環境はホストの画面処理スレッドに置きます
 
 Rust の所有権だけでは JS の購読や OS オブジェクトの解放を保証できません。購読は解除関数で止め、外部リソースを作るコンポーネントには破棄時の後処理を指定します。反復更新時のメモリは [ベンチマーク](benchmarks.md) で追跡します。
 
-[Apple の描画処理](../crates/ruvo-render-apple/src/lib.rs) は、[CPU 描画](../crates/ruvo-render-cpu/src/lib.rs) に Core Foundation の領域を一時的に貸し出します。描画後はレイヤーが画像を保持する間、画素を書き換えません。選択の根拠は [メモリ管理の記録](decisions/memory.md) にあります。
+[Apple の描画処理](../crates/ruvo-render-apple/src/lib.rs) は、[CPU 描画](../crates/ruvo-render-cpu/src/lib.rs) に表示用の領域を一時的に貸し出します。描画後はレイヤーが画像を保持する間、画素を書き換えません。Core Graphics から解放の通知が届いた領域だけを、次の描画で使い回します。選択の根拠は [メモリ管理の記録](decisions/memory.md) にあります。
 
 ## 開発時と配布時
 

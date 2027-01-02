@@ -251,6 +251,7 @@ impl Host {
 	pub fn release_drawing_buffers(&mut self) {
 		self.forget_drawn();
 		self.renderer.trim();
+		surface::trim();
 	}
 }
 
