@@ -4,15 +4,17 @@
 //! - `LowMemoryResourceNotification` の監視と、知らせの間引き
 //! - 終了時のスレッドの停止
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 
 use ruvo_platform::MEMORY_WARNING_INTERVAL;
-use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, WAIT_OBJECT_0, WPARAM};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, WAIT_OBJECT_0, WAIT_TIMEOUT, WPARAM};
 use windows::Win32::System::Memory::{
 	CreateMemoryResourceNotification, LowMemoryResourceNotification,
 };
 use windows::Win32::System::Threading::{
-	CreateEventW, INFINITE, SetEvent, WaitForMultipleObjects, WaitForSingleObject,
+	CreateEventW, SetEvent, WaitForMultipleObjects, WaitForSingleObject,
 };
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
 use windows::core::PCWSTR;
@@ -20,30 +22,39 @@ use windows::core::PCWSTR;
 /// メモリが足りないことを、自分に知らせるメッセージ。
 pub const WM_MEMORY: u32 = WM_APP + 9;
 
-/// 動いている監視。手放すと、スレッドを止めて終わりを待つ。
-pub struct Monitor {
-	/// スレッドに終了を知らせる出来事の番号。
+/// 通知と終了のイベントは監視スレッドが終わるまで保持する。
+struct Events {
+	low: isize,
 	stop: isize,
+	stopping: AtomicBool,
+}
+
+impl Drop for Events {
+	fn drop(&mut self) {
+		// SAFETY: 最後の所有者が手放したため、これ以降どちらの番号も使われない。
+		unsafe {
+			let _ = CloseHandle(HANDLE(self.low as *mut _));
+			let _ = CloseHandle(HANDLE(self.stop as *mut _));
+		}
+	}
+}
+
+/// 動いている監視。手放すとスレッドを止める。
+pub struct Monitor {
+	events: Arc<Events>,
 	thread: Option<JoinHandle<()>>,
 }
 
 impl Drop for Monitor {
-	/// スレッドを起こして終わらせ、出来事を閉じる。
 	fn drop(&mut self) {
-		let stop = HANDLE(self.stop as *mut _);
+		self.events.stopping.store(true, Ordering::Release);
 
-		// SAFETY: stop は watch で作り、ここで閉じるまで有効である。
-		if unsafe { SetEvent(stop) }.is_err() {
-			// 止められないスレッドは待たない。出来事は、プロセスの終了まで開いておく。
-			return;
-		}
-
-		if let Some(thread) = self.thread.take() {
+		// SAFETY: イベントは自分と待機中のスレッドで共有し、両方が手放すまで有効。
+		if unsafe { SetEvent(HANDLE(self.events.stop as *mut _)) }.is_ok()
+			&& let Some(thread) = self.thread.take()
+		{
 			let _ = thread.join();
 		}
-
-		// SAFETY: 使っていたスレッドは終わったので、一度だけ閉じる。
-		let _ = unsafe { CloseHandle(stop) };
 	}
 }
 
@@ -58,28 +69,36 @@ pub fn watch(window: HWND) -> Option<Monitor> {
 
 		return None;
 	};
-	// 番号は、別のスレッドへ数値として渡す。
-	let (low, stop, window) = (low.0 as isize, stop.0 as isize, window.0 as isize);
-	let thread = thread::spawn(move || wait(low, stop, window));
+	let events = Arc::new(Events {
+		low: low.0 as isize,
+		stop: stop.0 as isize,
+		stopping: AtomicBool::new(false),
+	});
+	let worker = Arc::clone(&events);
+	let window = window.0 as isize;
+	let thread = thread::Builder::new().spawn(move || wait(&worker, window)).ok()?;
 
 	Some(Monitor {
-		stop,
+		events,
 		thread: Some(thread),
 	})
 }
 
-/// 不足を待ってウィンドウに知らせる。終了の出来事が来たら戻る。
-fn wait(low: isize, stop: isize, window: isize) {
-	let low = HANDLE(low as *mut _);
-	let stop = HANDLE(stop as *mut _);
+/// 通知待ちは最大で 1 分。終了の通知自体が失敗しても監視を残さない。
+fn wait(events: &Events, window: isize) {
+	let low = HANDLE(events.low as *mut _);
+	let stop = HANDLE(events.stop as *mut _);
 	let interval = MEMORY_WARNING_INTERVAL.as_millis() as u32;
 
-	loop {
+	while !events.stopping.load(Ordering::Acquire) {
 		// 終了を先に置き、両方が届いているときは終わる。
 		// SAFETY: low はこのスレッドだけが持つ。stop は、このスレッドの終了を待ってから閉じられる。
-		let woke = unsafe { WaitForMultipleObjects(&[stop, low], false, INFINITE) };
+		let woke = unsafe { WaitForMultipleObjects(&[stop, low], false, interval) };
 
-		if woke.0 != WAIT_OBJECT_0.0 + 1 {
+		if woke == WAIT_TIMEOUT {
+			continue;
+		}
+		if woke.0 != WAIT_OBJECT_0.0 + 1 || events.stopping.load(Ordering::Acquire) {
 			break;
 		}
 
@@ -95,11 +114,8 @@ fn wait(low: isize, stop: isize, window: isize) {
 
 		// 不足が続く間は知らせが立ったままなので、次まで間を空ける。
 		// SAFETY: 上と同じく、stop はまだ閉じられていない。
-		if unsafe { WaitForSingleObject(stop, interval) } == WAIT_OBJECT_0 {
+		if unsafe { WaitForSingleObject(stop, interval) } != WAIT_TIMEOUT {
 			break;
 		}
 	}
-
-	// SAFETY: このスレッドだけが持つ番号を、一度だけ閉じる。
-	let _ = unsafe { CloseHandle(low) };
 }

@@ -40,7 +40,7 @@ impl Drop for Monitor {
 /// 監視を始める。
 pub fn watch(proxy: EventLoopProxy<Signal>) -> Monitor {
 	let (stop, stopped) = mpsc::channel();
-	let thread = thread::spawn(move || {
+	let thread = thread::Builder::new().spawn(move || {
 		let mut throttle = MemoryThrottle::default();
 
 		while stopped.recv_timeout(INTERVAL) == Err(RecvTimeoutError::Timeout) {
@@ -57,7 +57,7 @@ pub fn watch(proxy: EventLoopProxy<Signal>) -> Monitor {
 
 	Monitor {
 		stop: Some(stop),
-		thread: Some(thread),
+		thread: thread.ok(),
 	}
 }
 
