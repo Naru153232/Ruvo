@@ -165,7 +165,9 @@ impl Host {
 	/// OS に任せる移り変わりがあれば、新しい画素を渡す前に `leaving` を呼ぶ。
 	pub fn draw(&mut self, layer: &CALayer, leaving: impl FnOnce(&str)) -> bool {
 		self.engine.enable_scroll_layer();
-		self.engine.frame();
+		if self.engine.frame_for_display().is_none() {
+			return false;
+		}
 
 		if let Some(kind) = self.engine.take_transition() {
 			leaving(&kind);

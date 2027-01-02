@@ -302,3 +302,31 @@ fn hidden_elements_are_not_accessible() {
 	assert!(app.engine.semantics().is_empty());
 	assert!(!app.engine.accessibility_activate(2));
 }
+
+/// JS の時計だけが動いても、画面を渡し直さない。途中の明示要求や最後の非同期の変更は描く。
+#[test]
+fn idle_frames_keep_callbacks_and_present_changes() {
+	let mut app = App::new();
+	let code = "const v = globalThis.__ruvo;
+		v.commit([['create',1,'text'],['text',2,'a'],['insert',1,2,null],['root',1]]);
+		let count = 0;
+		const step = () => {
+			if (++count < 5) requestAnimationFrame(step);
+			else Promise.resolve().then(() => v.commit([['setText',2,'完了']]));
+		};
+		requestAnimationFrame(step);";
+
+	app.update(vec![module("src/App.tsx", code)], "");
+	app.record.borrow_mut().frame_requested = false;
+	assert!(app.engine.frame_for_display().is_none());
+	assert!(app.record.borrow().frame_requested);
+	app.engine.invalidate();
+	assert!(app.engine.frame_for_display().is_some());
+	assert!(app.engine.frame_for_display().is_none());
+	app.record.borrow_mut().frame_requested = false;
+	assert!(app.engine.frame_for_display().is_some());
+	assert!(!app.record.borrow().frame_requested);
+	assert_eq!(app.texts(), ["完了"]);
+	// 描画面が張り替えられてホストが呼び直すときには、同じ画面を返す。
+	assert!(app.engine.frame_for_display().is_some());
+}

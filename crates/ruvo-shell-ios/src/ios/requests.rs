@@ -242,7 +242,10 @@ impl RootController {
 			return;
 		}
 
-		if let Some(link) = &*self.ivars().display_link.borrow() {
+		self.ivars().frame_requested.set(true);
+		if let Some(link) = &*self.ivars().display_link.borrow()
+			&& link.isPaused()
+		{
 			link.setPaused(false);
 		}
 	}

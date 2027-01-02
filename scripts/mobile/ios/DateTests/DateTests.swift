@@ -203,33 +203,28 @@ final class DateTests: AppTestCase {
 		try await press("暦とメニュー")
 		let calendar = try await shown(UICalendarView.self)
 
-		func scrolls(_ view: UIView) -> [UIScrollView] {
-			((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrolls)
-		}
-
+		// UIKit 内部のスクロール位置は、アニメーション途中で中央に戻る場合がある。
+		// 公開 API で月を送り、終了時に実際に表示された年月を確認する。指の操作は UI 試験で扱う。
 		try await pause(1)
-		let pager = try XCTUnwrap(
-			scrolls(calendar).first { $0.contentSize.width > $0.bounds.width * 1.5 },
-			"月を横に送る UIScrollView が見つかりません")
+		let system = calendar.calendar
 		let recorder = FrameRecorder()
 		var moved = 0
 
 		recorder.start()
 		defer { recorder.stop() }
 
-		for direction in [1.0, 1.0, 1.0, -1.0, -1.0, -1.0] {
-			let before = pager.contentOffset
-			let target = CGPoint(x: before.x + pager.bounds.width * direction, y: before.y)
+		for direction in [1, 1, 1, -1, -1, -1] {
+			let before = try XCTUnwrap(system.date(from: calendar.visibleDateComponents))
+			let next = try XCTUnwrap(system.date(byAdding: .month, value: direction, to: before))
+			let target = system.dateComponents([.year, .month], from: next)
 
-			pager.setContentOffset(target, animated: true)
-			try await pause(0.15)
+			calendar.setVisibleDateComponents(target, animated: true)
+			try await pause(0.6)
 
-			// UIKit が位置を中央に戻すことがあるので、動き始めた直後の位置で調べる。
-			if pager.contentOffset != before {
+			let shown = calendar.visibleDateComponents
+			if shown.year == target.year && shown.month == target.month {
 				moved += 1
 			}
-
-			try await pause(0.45)
 		}
 
 		recorder.stop()

@@ -652,19 +652,31 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.platform.send(EngineMessage::Error(error));
 	}
 
-	/// 描く必要があるかを返す。背面にいる間は描かない。
+	/// 次の描画か JS の呼び出しが要るかを返す。背面にいる間はどちらも休む。
 	pub(crate) fn needs_frame(&self) -> bool {
-		!self.background
-			&& (self.dirty
-				|| self.has_layer_move()
-				|| self.js_frame
-				|| self.tree.needs_layout
-				|| !self.tree.restyle.is_empty()
-				|| !self.tree.moving.is_empty()
-				|| self.input.scrolling.is_moving()
-				|| self.input.auto_scroll.is_some()
-				|| self.measures.is_pending()
-				|| !self.commands.is_empty())
+		!self.background && (self.js_frame || self.needs_paint())
+	}
+
+	/// JS の呼び出しとは別に、配置や描画の更新が残っているかを返す。
+	fn needs_paint(&self) -> bool {
+		self.dirty
+			|| self.has_layer_move()
+			|| self.tree.needs_layout
+			|| !self.tree.restyle.is_empty()
+			|| !self.tree.moving.is_empty()
+			|| self.input.scrolling.is_moving()
+			|| self.input.auto_scroll.is_some()
+			|| self.measures.is_pending()
+			|| !self.commands.is_empty()
+	}
+
+	/// 文字入力やスクロールの後処理、画面切り替えがあるときは表示を省かない。
+	fn can_reuse_frame(&self) -> bool {
+		!self.needs_paint()
+			&& !self.scrolled
+			&& self.image_results.is_empty()
+			&& self.focused_input().is_none()
+			&& self.tree.transition.is_none()
 	}
 
 	/// 処理の終わりに、記録を出し、次に必要な描画と時刻をホストに頼む。
@@ -710,12 +722,20 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 	/// 最新の画面を返す。変わったものがなければ前と同じ結果を返す。
 	pub fn frame(&mut self) -> &Scene {
+		self.frame_for_display();
+		&self.scene
+	}
+
+	/// ホストに渡す画面を更新する。JS の時計だけを進め、見た目に変更がなければ
+	/// `None` を返す。ホストは直前の画素を保ち、次の描画依頼や通信の処理は続ける。
+	pub fn frame_for_display(&mut self) -> Option<&Scene> {
 		if !self.needs_frame() {
+			// ウィンドウが再び現れたときなど、ホストからの描き直しには応じる。
 			self.tree.visual_only = false;
-			return &self.scene;
+			return Some(&self.scene);
 		}
 
-		self.snapshot_frame()
+		self.advance_frame(true).then_some(&self.scene)
 	}
 
 	/// OS に任せる画面の移り変わりを受け取る。`push`、`pop`、`present`、`dismiss` で始まる。
@@ -793,6 +813,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// 支援技術や開発時の明示的な変更を1枚に反映する。
 	/// 背面では JS のフレーム処理や慣性スクロールを進めず、次の描画も予約しない。
 	pub fn snapshot_frame(&mut self) -> &Scene {
+		self.advance_frame(false);
+		&self.scene
+	}
+
+	/// 時刻を進め、表示を更新する。明示的な撮影では必ず命令を作り直す。
+	fn advance_frame(&mut self, reuse: bool) -> bool {
 		let now = self.platform.now();
 
 		// アニメーションだけで始まった描画でも、途中でアプリの更新や配置があれば取り消す。
@@ -805,8 +831,17 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 		if !self.background {
 			if self.js_frame {
+				let idle = reuse && self.can_reuse_frame();
+
 				self.run_script("frame", now);
 				self.collect_and_report(false);
+
+				// 状態を変更しなかった requestAnimationFrame のたびに、画面全体を
+				// 描き直さない。次のコールバックとタイマーは通常どおり予約する。
+				if idle && self.can_reuse_frame() {
+					self.settle();
+					return false;
+				}
 			}
 
 			self.advance_scroll(now);
@@ -816,7 +851,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		// スクロール位置だけが変わったなら、命令は前のままにして、描いた中身をずらす。
 		if self.move_layer() {
 			self.settle();
-			return &self.scene;
+			return true;
 		}
 
 		self.update_layout(now);
@@ -879,7 +914,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.update_overlays(overlays);
 		self.dirty = false;
 		self.settle();
-		&self.scene
+		true
 	}
 
 	/// 今の要素から描画命令を作る。`commands` は使い回す領域。

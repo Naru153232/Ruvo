@@ -334,7 +334,11 @@ impl Host {
 
 	/// 描画面を受け取る。`None` は、OS に返すことを表す。
 	pub fn set_surface(&mut self, surface: Option<Box<dyn Surface>>) {
-		self.dirty |= surface.is_some();
+		if surface.is_some() {
+			// 新しい描画面には、JS の時計だけが動いていても最初の絵が要る。
+			self.engine.invalidate();
+			self.dirty = true;
+		}
 		self.surface = surface;
 	}
 
@@ -347,7 +351,10 @@ impl Host {
 		// 描いている間に出た次の描画の依頼を残せるよう、先に下ろす。
 		self.dirty = false;
 		self.engine.enable_scroll_layer();
-		self.engine.frame();
+		if self.engine.frame_for_display().is_none() {
+			return;
+		}
+
 		self.renderer.set_scroll_layer(self.engine.scroll_layer());
 
 		let frame = self.renderer.draw(self.engine.last_frame());

@@ -125,11 +125,14 @@ final class RuvoTests: XCTestCase {
 		let app = openSample("dates")
 		let anchor = app.staticTexts["暦の上端"]
 		visible(anchor)
+		// 月送りの途中に補助機能で暦の各要素を探し直さないよう、開始点を先に取得する。
+		let frame = anchor.frame
+		let origin = app.coordinate(withNormalizedOffset: .zero)
+		let right = origin.withOffset(CGVector(dx: frame.minX + 280, dy: frame.minY + 200))
+		let left = origin.withOffset(CGVector(dx: frame.minX + 40, dy: frame.minY + 200))
+
 		app.buttons["計測開始"].tap()
 		visible(app.staticTexts["計測中"])
-		let origin = anchor.coordinate(withNormalizedOffset: .zero)
-		let right = origin.withOffset(CGVector(dx: 280, dy: 200))
-		let left = origin.withOffset(CGVector(dx: 40, dy: 200))
 
 		for (start, end) in [(right, left), (right, left), (left, right)] {
 			start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast,

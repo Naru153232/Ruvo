@@ -167,7 +167,9 @@ impl App {
 			return;
 		}
 
-		let scene = self.engine.frame();
+		let Some(scene) = self.engine.frame_for_display() else {
+			return;
+		};
 
 		if let Err(error) = self.renderer.render(scene) {
 			ffi::log(3, &error.to_string());

@@ -44,6 +44,8 @@ pub struct Ivars {
 	#[cfg(feature = "development")]
 	pub link: RefCell<Option<Rc<DevLink>>>,
 	pub display_link: RefCell<Option<Retained<CADisplayLink>>>,
+	/// 次の画面更新を予約したか。連続する描画の間は時計を止めない。
+	pub(super) frame_requested: Cell<bool>,
 	pub wake: RefCell<Option<Retained<NSTimer>>>,
 	pub lifecycle: Cell<Lifecycle>,
 	/// Engine を作る前に届いたリンク。
@@ -220,7 +222,7 @@ define_class!(
 		/// 画面更新に合わせて1回描く。続きが必要なら、Engine の依頼で再び動き出す。
 		#[unsafe(method(tick:))]
 		fn tick(&self, link: &CADisplayLink) {
-			link.setPaused(true);
+			self.ivars().frame_requested.set(false);
 			// 描いた画素と重ねた OS の部品の位置を、同じ画面の更新で反映する。
 			let _together = super::surface::together();
 			let layer = self.text_view().layer();
@@ -246,6 +248,9 @@ define_class!(
 			self.start_transition();
 			if let Some(nodes) = nodes {
 				self.text_view().sync_accessibility(nodes);
+			}
+			if !self.ivars().frame_requested.get() {
+				link.setPaused(true);
 			}
 		}
 
@@ -423,6 +428,7 @@ impl RootController {
 			#[cfg(feature = "development")]
 			link: RefCell::new(None),
 			display_link: RefCell::new(None),
+			frame_requested: Cell::new(false),
 			wake: RefCell::new(None),
 			lifecycle: Cell::new(Lifecycle::Inactive),
 			links: RefCell::default(),
