@@ -305,10 +305,20 @@ impl RootController {
 		};
 		let motion = sheet_motion((velocity.x, velocity.y), (moved.x, moved.y));
 
+		// 下へ引く指は、触れ始めた位置の中身を調べる。固定した見出しに、本文のスクロールを当てはめない。
+		let start = Point {
+			x: at.x - moved.x as f32,
+			y: at.y - moved.y as f32,
+		};
+		let scrolled = self
+			.ivars()
+			.events
+			.with_host(self, |host| host.engine.scrolled_at(start))
+			.unwrap_or(sheet.control.at_min);
 		#[cfg(feature = "development")]
 		eprintln!(
-			"[sheet] at ({}, {}), velocity ({}, {}), moved ({}, {}), at_min {}",
-			at.x, at.y, velocity.x, velocity.y, moved.x, moved.y, sheet.control.at_min
+			"[sheet] at ({}, {}), velocity ({}, {}), moved ({}, {}), scrolled {}",
+			at.x, at.y, velocity.x, velocity.y, moved.x, moved.y, scrolled
 		);
 
 		// 向きが分からないうちは断らない。断ると、その指ではシートを引けなくなる。
@@ -340,8 +350,8 @@ impl RootController {
 		} else if y < 0.0 {
 			!at_top
 		} else {
-			// at_min は、中身が先頭から離れている印。
-			!sheet.control.at_min
+			// 指の下の中身が先頭から離れていれば、中身を戻す操作にする。
+			!scrolled
 		})
 	}
 }
