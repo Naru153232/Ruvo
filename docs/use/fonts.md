@@ -26,6 +26,10 @@ my-app/
 - `.woff` と `.woff2` は使えない。複数の書体をまとめた `.ttc` は Web では使えない。
 - 開発中にファイルを消しても、アプリを起動し直すまでは使えるままになる。
 
+## iOS の既定の書体
+
+iOS では `system-ui, sans-serif` を既定にする。`system-ui` を先頭にした場合は、文字サイズに応じて可変フォントの `opsz` 軸も指定する。アプリで `font-family` を指定すればそちらが優先される。以前の既定の書体に戻すには `font-family: sans-serif` を指定する。
+
 ## 数字の幅を揃える
 
 時刻や金額の桁を揃えるときは `font-variant-numeric: tabular-nums` を使う。子にも継承される。`normal` で書体の標準に戻る。

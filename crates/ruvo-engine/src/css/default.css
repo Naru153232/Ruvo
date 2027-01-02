@@ -8,6 +8,13 @@
 	overflow: auto;
 }
 
+/* iOS では本文にもシステムの UI 書体を使う。明示した font-family はそのまま優先する。 */
+@media (platform: ios) {
+	:root {
+		font-family: system-ui, sans-serif;
+	}
+}
+
 view {
 	display: flex;
 	flex-direction: column;
