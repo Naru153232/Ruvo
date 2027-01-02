@@ -25,4 +25,19 @@ stop();
 host.emit("liveActivities", "pushToken", { id, token: "ef01" });
 assert.deepEqual(tokens, ["abcd"]);
 
+await LiveActivities.start("lesson", { title: "数学", actions: [{ id: "present", label: "出席" }] }, {
+	startsAt: endsAt, alert: { title: "授業が始まります" },
+});
+const scheduled = host.calls.filter((call) => call.method === "start")[1];
+
+assert.equal(scheduled.args.startsAt, endsAt.getTime());
+assert.equal(scheduled.args.content.actions[0].id, "present");
+const pressed: string[] = [];
+const stopActions = LiveActivities.onAction((event) => pressed.push(event.actionId));
+
+host.emit("liveActivities", "action", { eventId: "e1", actionId: "present" });
+stopActions();
+await LiveActivities.completeAction("e1");
+assert.deepEqual(pressed, ["present"]);
+
 console.log("ライブアクティビティの SDK を検証しました");

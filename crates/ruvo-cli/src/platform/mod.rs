@@ -7,6 +7,7 @@
 mod android;
 mod apple;
 mod apple_assets;
+mod apple_intents;
 mod apple_native;
 mod apple_widgets;
 pub mod deploy;
