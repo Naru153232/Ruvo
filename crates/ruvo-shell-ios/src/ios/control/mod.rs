@@ -26,6 +26,7 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_ui_kit::{UIControl, UIControlEvents, UITextField, UIView};
 use ruvo_platform::{Control, ControlEvent, ControlKind, ControlSupport};
+use ruvo_shell_ios::viewport::control_changed;
 
 pub use color::{hex, parse as parse_color};
 pub use drag::ControlDrag;
@@ -201,6 +202,13 @@ impl SystemControl {
 	/// 値と見た目を合わせる。前と同じでも、利用者が動かした後は値がずれているので確かめる。
 	pub fn update(&mut self, control: &Control) {
 		let last = self.last.as_ref();
+
+		// 位置だけが変わった輪は、候補の複製や値の再設定をせず追従させる。
+		// 利用者が動かした直後は同じ値でもアプリの選択へ戻す必要がある。
+		if self.kind == ControlKind::Wheel && !self.moved.get() && last == Some(control) {
+			return;
+		}
+
 		let recolor = last.is_none_or(|last| {
 			(last.tint, last.track, last.thumb) != (control.tint, control.track, control.thumb)
 		});
@@ -226,12 +234,25 @@ impl SystemControl {
 	pub fn place(&self, frame: CGRect) {
 		let view = self.view();
 		let size = self.part.size(frame.size, self.last.as_ref());
+		let bounds = view.bounds();
 
-		view.setBounds(CGRect::new(CGPoint::ZERO, size));
-		view.setCenter(CGPoint::new(
+		// 親がスクロールするときは切り抜きが動くだけで、輪の内部配置は変わらない。
+		if control_changed(
+			(bounds.size.width, bounds.size.height),
+			(size.width, size.height),
+		) {
+			view.setBounds(CGRect::new(CGPoint::ZERO, size));
+		}
+
+		let previous = view.center();
+		let center = CGPoint::new(
 			frame.origin.x + frame.size.width / 2.0,
 			frame.origin.y + frame.size.height / 2.0,
-		));
+		);
+
+		if control_changed((previous.x, previous.y), (center.x, center.y)) {
+			view.setCenter(center);
+		}
 	}
 
 	/// 操作を受ける部品か。

@@ -412,3 +412,70 @@ fn edge_drags_over_a_control_go_back() {
 		assert!(!app.engine.control_yields(point(20.0), point(5.0)));
 	}
 }
+
+/// 3 倍画面で、スクロールバーを表示する親の中に輪や暦を置く。
+fn scrolling_picker(kind: &str, cover: bool) -> App {
+	let mut ops = "['create',1,'view'],['root',1],['prop',1,'class','page'],\
+		['create',2,'view'],['insert',1,2,null],['prop',2,'class','before'],\
+		['create',3,'view'],['insert',1,3,null],['prop',3,'class','picker'],\
+		['prop',3,'data-control','{\"kind\":\"wheel\",\"value\":1,\"items\":[\"A\",\"B\"]}'],\
+		['create',4,'view'],['insert',3,4,null],['prop',4,'class','inside'],\
+		['create',5,'view'],['insert',1,5,null],['prop',5,'class','after']"
+		.replace("wheel", kind);
+	let css = ".page{overflow:auto}.page>view{flex-shrink:0}.before{height:175px}
+		.picker{height:216px}.inside{height:216px;background:red}.after{height:800px}
+		.cover{position:absolute;top:190px;right:2px;width:4px;height:70px;background:blue}";
+
+	if cover {
+		ops.push_str(",['create',6,'view'],['prop',6,'class','cover'],['insert',1,6,null]");
+	}
+
+	let mut app = App::with_ops(&ops, css);
+
+	app.record.borrow_mut().bars = true;
+	app.engine
+		.handle(Event::Viewport(Viewport::new(400.0, 300.0, 3.0)));
+	app.engine.enable_scroll_layer();
+	app.engine.frame();
+	app
+}
+
+/// 幅いっぱいの輪や暦を含むページで、つまみと行き違う間も OS の表示とスクロールバーを保つ。
+#[test]
+fn picker_stays_native_while_page_scrolls() {
+	for kind in ["wheel", "date", "time", "datetime", "days"] {
+		let mut app = scrolling_picker(kind, false);
+		let initial = first(&app);
+
+		assert!(initial.visible);
+
+		for delta_y in [5.3, -5.3] {
+			for _ in 0..63 {
+				assert!(app.engine.handle(Event::Wheel(ruvo_platform::WheelEvent {
+					x: 10.0,
+					y: 10.0,
+					delta_x: 0.0,
+					delta_y,
+				})));
+				app.advance(16.0);
+
+				// つまみだけを塗る。代替表示の赤い枠は描かない。
+				assert_eq!(fills(&mut app), 1, "{kind}");
+				let next = first(&app);
+
+				assert!(next.visible, "{kind}: {:?}", next.frame);
+				assert_eq!(next.content, initial.content);
+			}
+		}
+
+		assert_eq!(first(&app).frame, initial.frame);
+	}
+}
+
+/// アプリ自身の幅 4px の表示はスクロールバーと同じ形でも手前に描く。
+#[test]
+fn app_content_still_covers_a_picker() {
+	let app = scrolling_picker("wheel", true);
+
+	assert!(!first(&app).visible);
+}

@@ -48,6 +48,8 @@ pub struct Record {
 	pub svg_reads: Option<usize>,
 	/// 端より先へ引けるホストとして動くか。
 	pub bounces: bool,
+	/// スクロール中にホストと同じバーを重ねる。
+	pub bars: bool,
 	/// OS のガラスを表示できるホストとして動くか。
 	pub glass: bool,
 	/// 移動する画面を手前の面に分けるか。
@@ -80,7 +82,7 @@ impl Platform for TestPlatform {
 				true => OverscrollStyle::Bounce,
 				false => OverscrollStyle::None,
 			},
-			..ScrollStyle::default()
+			bars: self.0.borrow().bars,
 		}
 	}
 	/// テストが決めた時刻を返す。
