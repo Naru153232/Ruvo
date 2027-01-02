@@ -2,6 +2,7 @@
 
 ## 未公開
 
+- [VirtualList](use/virtual-list.md#高さと行の大きさを-css-で決める)、`SectionList`、[ReorderableList](use/reorderable-list.md) は、CSS の class や親で決まった高さを実測して仮想化します。`ReorderableList` は `height` を省いても、高さが決まれば一覧の中でスクロールします。`DataTable` と `TreeView` の件数が多いときの高さは CSS で変えられます。画面と実機では確認していません。
 - [公開設定](use/public-env.md#以前のアプリの移行)は既存アプリでも名前の登録が必要です。`publicEnv` または互換用の `secretEnv` に登録した名前を `ruvo/env` と `import.meta.env` から読めます。どちらも参照した値は配布物から取り出せます。
 - [`ruvo update`](cli.md#自動更新とオフライン) で、SDK と同じ版を使う別の依存やアプリ自身の版を書き換える問題を直しました。ヘルプを開いても本体は更新しません。依存の更新に失敗したときは、再試行する前に確認するファイルを表示します。
 - スクロール中に行が消えたり、端数のある行の間に隙間ができたりする問題を直しました。描画面のメモリを抑え、長くスクロールしても読み上げ用の位置を定期的に更新します。

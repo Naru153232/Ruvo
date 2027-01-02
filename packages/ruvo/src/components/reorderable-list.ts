@@ -11,7 +11,7 @@ import type {
 import { ScrollerContext, shareRef } from "ruvo/layout";
 import type { Scroller } from "ruvo/layout";
 import { VirtualList } from "ruvo/list";
-import type { VirtualListProps } from "ruvo/list";
+import type { ScrollRange, VirtualListProps } from "ruvo/list";
 import { builtinLabel } from "ruvo/locale";
 import { PanResponder } from "ruvo/pan-responder";
 import type { PanResponderGestureState, PanResponderInstance } from "ruvo/pan-responder";
@@ -34,7 +34,8 @@ export type ReorderableListProps<T = any> = Omit<ElementProps["view"], "children
 	ListEmptyComponent?: Child;
 	/**
 	 * 一覧の高さ(px)。指定すると一覧の中でスクロールし、見えている行だけを作る。
-	 * 省略するとすべての行を作り、外側の `ScrollView` でスクロールする。
+	 * 省略しても、CSS の class や親で高さが決まれば同じように働く。高さが決まらなければ
+	 * すべての行を作り、外側の `ScrollView` でスクロールする。
 	 */
 	height?: number;
 };
@@ -48,6 +49,8 @@ type Move = { from: number; to: number };
 /** つまみの押下または本文の長押し。古いホストでは長押しの通知に指の番号がない。 */
 type LiftEvent = ClickEvent & { pointerId?: number };
 
+/** 高さの指定がなくても、これより件数が多ければ仮想一覧で表示する。 */
+const VIRTUAL_ROWS = 100;
 /** 端の近くとみなす幅(px)。 */
 const EDGE = 56;
 /** 1回に進む量の最大(px)と、その間隔(ミリ秒)。 */
@@ -281,7 +284,10 @@ function matchesMove(before: Key[], after: Key[], { from, to }: Move): boolean {
 	});
 }
 
-/** 行を並べ替えられる一覧。件数が多いときは `height` を指定して、見える行だけを作る。 */
+/** 全行を作る一覧が、CSS で決まった高さに収まらないことを調べる通知。 */
+type FitEvent = { height: number; contentHeight?: number; stopPropagation(): void };
+
+/** 行を並べ替えられる一覧。件数が多いか高さが決まっていれば、見える行だけを作る。 */
 export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	const {
 		data, renderItem, keyExtractor, onMove, onDelete, itemLabel, ListEmptyComponent, disabled,
@@ -300,7 +306,10 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 	const viewport = useViewport();
 	const outer = useContext(ScrollerContext);
 	/** 描き直しても同じ受け持ちを使い、最新の値はここから読む。 */
-	const latest = useRef({ keys, onMove, disabled, height, outer, screen: viewport.height });
+	// 一度仮想一覧にしたら戻さない。件数が境目を行き来しても、行とスクロール位置を保つ。
+	const [overflowed, setOverflowed] = useState(false);
+	const virtual = height !== undefined || overflowed || data.length > VIRTUAL_ROWS;
+	const latest = useRef({ keys, onMove, disabled, height, virtual, outer, screen: viewport.height });
 
 	// 通知と同じ描画で反映する親も、後から反映する親もある。次に順番が変わるまでは待つ。
 	const before = latest.current.keys;
@@ -313,9 +322,15 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		? request : null;
 
 	publish(() => {
-		latest.current = { keys, onMove, disabled, height, outer, screen: viewport.height };
+		latest.current = { keys, onMove, disabled, height, virtual, outer, screen: viewport.height };
 		pending.current = waiting;
 	});
+
+	useEffect(() => {
+		if (virtual && !overflowed) {
+			setOverflowed(true);
+		}
+	}, [virtual, overflowed]);
 
 	useEffect(() => {
 		if (!waiting) {
@@ -338,7 +353,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		}
 	}
 
-	const own = useRef<Scroller & { total?: number; extent?: number }>({ element: null, top: 0 });
+	const own = useRef<Scroller & ScrollRange>({ element: null, top: 0 });
 	const attach = useMemo(() => shareRef(own.current, ref), [ref]);
 	const auto = useRef<Auto | null>(null);
 	const stop = useStopScrolling(auto);
@@ -353,10 +368,15 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		}
 	};
 
+	/** 一覧の中でスクロールするかを返す。高さの指定がなければ、CSS で決まった高さを実測で知る。 */
+	const scrollsInside = (): boolean =>
+		latest.current.height !== undefined || (latest.current.virtual && own.current.grown === false);
+
 	/** 持ち上げたときに、入れ物の見える範囲と一覧の位置を調べる。 */
 	const watch = (press: LiftEvent): void => {
-		const { height: ownHeight, outer: around, screen } = latest.current;
-		const scroller = ownHeight === undefined ? around?.current ?? null : own.current;
+		const { outer: around, screen } = latest.current;
+		const inside = scrollsInside();
+		const scroller = inside ? own.current : around?.current ?? null;
 		const state: Auto = {
 			scroller, start: scroller?.top ?? 0, dy: 0, speed: 0, area: null, list: null,
 			responding: press.type === "pointerdown", originY: press.y, pointerId: press.pointerId,
@@ -369,7 +389,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		});
 
 		// 外でスクロールする一覧は、入れ物の中での位置も必要。
-		if (ownHeight === undefined) {
+		if (!inside) {
 			own.current.element?.measureInWindow((_, y, __, size) => {
 				state.list = { top: y, bottom: y + size };
 			});
@@ -555,7 +575,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 
 	/** 一覧の中でスクロールするときに、移り先の行が見えるようにする。 */
 	const reveal = (from: number, to: number): void => {
-		if (height === undefined) {
+		if (!scrollsInside()) {
 			return;
 		}
 
@@ -568,7 +588,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 			top += heights.current.get(keys[old]!) ?? 44;
 		}
 
-		const { element, top: at, extent = height } = own.current;
+		const { element, top: at, extent = height ?? 0 } = own.current;
 
 		if (top < at) {
 			element?.scrollTo({ y: top });
@@ -687,7 +707,7 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		class: ["ruvo-reorder", className ?? given].filter(Boolean).join(" "),
 	};
 
-	if (height !== undefined) {
+	if (virtual) {
 		return jsx(VirtualList<T>, {
 			...list,
 			ref: attach,
@@ -711,6 +731,15 @@ export function ReorderableList<T>(props: ReorderableListProps<T>): VNode {
 		...list,
 		onScroll,
 		ref: attach,
+		// CSS の class や親で高さが決まり、行が収まらないときは、仮想一覧に替える。
+		"data-ruvo-measure": "content",
+		onMeasure: (event: FitEvent) => {
+			event.stopPropagation();
+
+			if (event.contentHeight !== undefined && event.contentHeight > event.height + 0.5) {
+				setOverflowed(true);
+			}
+		},
 		children: data.length === 0 ? ListEmptyComponent : data.map(row),
 	});
 }

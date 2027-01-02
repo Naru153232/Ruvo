@@ -217,7 +217,8 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 			? jsx(VirtualList<TreeRow>, {
 				ref: list,
 				data: rows,
-				height: height ?? 400,
+				// 省略時の高さは Engine の default.css にあり、アプリの CSS で変えられる。
+				height,
 				estimatedItemSize: 36,
 				keyExtractor: (row: TreeRow) => row.node.id,
 				renderItem: item,

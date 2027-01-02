@@ -14,6 +14,23 @@ export default function App() {
 
 `itemSize` を省くと、行は中身の大きさになります。表示した行から順に大きさが確定し、それより前の行の大きさが分かっても、見えている位置は動きません。
 
+## 高さと行の大きさを CSS で決める
+
+`height` と `itemSize` を省いても仮想化します。一覧の高さは CSS の class や親の並びで、行の大きさは行の中身の CSS で決められます。どちらも配置した結果を実測して使います。
+
+```tsx
+<VirtualList class="feed" data={items} renderItem={(item) => <Text class="feed-row">{item}</Text>} />
+```
+
+```css
+.feed { height: 60vh; }
+.feed-row { min-height: 56px; padding: 8px 16px; }
+```
+
+- `flex: 1` や `max-height` でも同じです。画面の回転などで高さが変わると、作る行も変わります。
+- 高さを決める指定がなく中身に合わせて伸びる一覧(`ScrollView` の中など)は、実測を使わず、画面の大きさの分の行だけを作ります。外側のスクロールに合わせた行の入れ替えはしないので、この一覧には高さを指定します。
+- `horizontal` では幅について同じように働きます。
+
 `ListPart` は要素か、要素を作るコンポーネントです。
 
 ## Props
@@ -44,7 +61,7 @@ export default function App() {
 
 ### `estimatedItemSize`
 
-大きさが違う行の、表示する前の見積もり(px)です。
+大きさが違う行の、表示する前の見積もり(px)です。行がこれより大幅に大きいか小さいときは、近い値を指定すると、まだ表示していない位置への移動が正確になります。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
@@ -52,7 +69,7 @@ export default function App() {
 
 ### `height / width`
 
-一覧の大きさ(px)です。省くと CSS か親で決めます。
+一覧の大きさ(px)です。省くと CSS の class や親の並びで決まった大きさを実測して使います。CSS で別の大きさが決まったときも、実際の大きさに合わせて行を作ります。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|

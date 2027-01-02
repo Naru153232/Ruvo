@@ -115,6 +115,12 @@ textarea:focus {
 	flex-direction: row;
 }
 
+/* 件数の多い表と階層の一覧の高さ。`height` を渡すか、アプリの CSS で変える。 */
+.ruvo-tree > .ruvo-virtual-list,
+.ruvo-table-content > .ruvo-virtual-list {
+	height: 400px;
+}
+
 .ruvo-horizontal > .ruvo-virtual-list-row {
 	flex-direction: row;
 }
