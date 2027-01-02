@@ -37,12 +37,15 @@ private struct Trailing: View {
 private struct ActionButtons: View {
 	let state: RuvoActivityAttributes.ContentState
 	let activityId: String
+	let name: String
 
 	var body: some View {
 		if #available(iOS 17.0, *), let actions = state.actions, !actions.isEmpty {
 			HStack(spacing: 8) {
 				ForEach(actions, id: \.id) { action in
-					let button = Button(intent: RuvoActivityActionIntent(activityId: activityId, actionId: action.id)) {
+					let button = Button(intent: RuvoActivityActionIntent(
+						activityId: activityId, actionId: action.id, name: name,
+						select: !(action.selected ?? false))) {
 						VStack(spacing: 2) {
 							if let symbol = action.symbol {
 								Image(systemName: symbol)
@@ -85,6 +88,7 @@ private func shown(
 private struct LockView: View {
 	let state: RuvoActivityAttributes.ContentState
 	let activityId: String
+	let name: String
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: 8) {
@@ -109,7 +113,7 @@ private struct LockView: View {
 				ProgressView(value: progress).tint(ruvoTint(state.tint))
 			}
 
-			ActionButtons(state: state, activityId: activityId)
+			ActionButtons(state: state, activityId: activityId, name: name)
 		}
 		.padding(16)
 	}
@@ -119,7 +123,7 @@ private struct LockView: View {
 struct RuvoLiveActivity: Widget {
 	var body: some WidgetConfiguration {
 		ActivityConfiguration(for: RuvoActivityAttributes.self) { context in
-			LockView(state: shown(context), activityId: context.activityID)
+			LockView(state: shown(context), activityId: context.activityID, name: context.attributes.name)
 		} dynamicIsland: { context in
 			let state = shown(context)
 
@@ -145,7 +149,7 @@ struct RuvoLiveActivity: Widget {
 							ProgressView(value: progress).tint(ruvoTint(state.tint))
 						}
 
-						ActionButtons(state: state, activityId: context.activityID)
+						ActionButtons(state: state, activityId: context.activityID, name: context.attributes.name)
 					}
 				}
 			} compactLeading: {

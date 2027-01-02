@@ -85,31 +85,41 @@ struct RuvoActivityActionIntent: LiveActivityIntent {
 
 	@Parameter(title: "Activity") var activityId: String
 	@Parameter(title: "Action") var actionId: String
+	/// 押したボタンを描いたときの種類の名前と、押した後の選択。活動が見つからないときに使う。
+	@Parameter(title: "Name") var name: String?
+	@Parameter(title: "Selected") var select: Bool?
 
 	init() {}
 
-	init(activityId: String, actionId: String) {
+	init(activityId: String, actionId: String, name: String, select: Bool) {
 		self.activityId = activityId
 		self.actionId = actionId
+		self.name = name
+		self.select = select
 	}
 
 	func perform() async throws -> some IntentResult {
 		let activityId = self.activityId
 		let actionId = self.actionId
+		let drawnName = self.name ?? ""
+		let drawnSelect = self.select ?? true
 
 		await PressQueue.run {
 			let activity = Activity<RuvoActivityAttributes>.activities.first { $0.id == activityId }
 			var state = activity?.content.state
 			var actions = state?.actions ?? []
-			let selected = !(actions.first { $0.id == actionId }?.selected ?? false)
+			let current = actions.first { $0.id == actionId }
+			// 今の内容にボタンがなければ、押した表示の値を使う。推測はしない。
+			let selected = current.map { !($0.selected ?? false) } ?? drawnSelect
 
 			// 表示の更新より先に保存し、途中で止められても押下を失わない。
 			RuvoActionStore.shared.add("liveActivities", [
-				"activityId": activityId, "name": activity?.attributes.name ?? "",
+				"activityId": activityId, "name": activity?.attributes.name ?? drawnName,
 				"actionId": actionId, "selected": selected,
 			])
 
-			guard let activity = activity else {
+			// 古い表示のボタンで、今ある他の選択を消さない。
+			guard let activity = activity, current != nil else {
 				return
 			}
 
