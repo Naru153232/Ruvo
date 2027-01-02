@@ -254,13 +254,40 @@ test("Pager は止まったページを知らせ、番号が変わるとそこ�
 	render(pager(0));
 	host.emit(find("ruvo-pager-pages").id, "layout", { x: 0, y: 0, width: 300, height: 100 });
 	await drawn();
-	assert.equal(find("ruvo-page").props.style, "width: 300px");
+	assert.equal(find("ruvo-page").props.style, "width: 100%");
 	calls = [];
 	render(pager(1));
 	await drawn();
 	assert.deepEqual(calls.splice(0).map((call) => call.slice(2)), [["scrollTo", 300, null, true]]);
 	flip(300, 0);
 	assert.deepEqual(pages, [0]);
+});
+
+test("Pager は初回の計測と回転でページを再評価せず、指定のページを表示する", async () => {
+	let renders = 0;
+	/** ページの内容を作った回数を記録する。 */
+	const Page = () => {
+		renders++;
+		return jsx("text", { children: "予定" });
+	};
+
+	render(jsx(Pager, {
+		index: 1,
+		children: [jsx(Page, {}), jsx(Page, {}), jsx(Page, {})],
+	}, "calendar"));
+	await drawn();
+	calls = [];
+
+	const id = find("ruvo-pager-pages").id;
+
+	for (const width of [362, 700]) {
+		host.emit(id, "layout", { x: 0, y: 0, width, height: 100 });
+		await drawn();
+		assert.deepEqual(calls.splice(0).map((call) => call.slice(2)), [
+			["scrollTo", width, null, false],
+		]);
+		assert.equal(renders, 3);
+	}
 });
 
 /** 指で横へ引き、`from` で離して `to` で止まった通知を送る。 */
