@@ -108,7 +108,7 @@ export default function App(): JSXElement {
 | `Label` `Link` | `icon` `title` / `href` `title` `onError`（押すと URL を開く文字） |
 | `ShareLink`（`ruvo/share-link`） | `url` `text` `title` `onShared` `onError`（共有画面を開くボタン） |
 | `FormSection` `LabeledContent` `GroupBox` | `title` `footer`（設定画面の面） / `label` `value` / 見出しと枠 |
-| `Toolbar` `ControlGroup` `EmptyState` | `leading` `title` `trailing` `bottom` / ボタンをまとめる枠 / `icon` `title` `description` `actions` |
+| `Toolbar` `ControlGroup` `EmptyState` | `leading` `title` `trailing` `bottom`（iOS はボタンだけの帯を OS の標準の部品にする。`native={false}` で Ruvo が描く） / ボタンをまとめる枠 / `icon` `title` `description` `actions` |
 | `TreeView` | `data`（`{ id, label, icon, children }`） `expanded` `onExpandedChange` `selected` `onSelect` |
 | `DataTable` | `columns`（`{ key, title, width, align, sortable, render }`） `data` `keyExtractor` `sort` `onSortChange` `selected` `onSelectionChange` |
 | `SplitView` | `sidebar` `content` `detail` `inspector` `column` `onColumnChange` `resizable`（広い画面は並べ、狭い画面は1欄） |
