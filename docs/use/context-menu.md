@@ -170,6 +170,8 @@ SVG は 1 件 16 KiB、合計 256 KiB までです。URL や端末上のファ�
 </ContextMenu>
 ```
 
+iOS で元の要素をそのまま見せるときは `preview` を省き、`ContextMenu` に要素と同じ `borderRadius` を指定します。`onPreviewPress` だけを付けても、元の要素の輪郭を使います。
+
 ### `preview`
 
 `ContextMenu` だけ。iOS と Android の長押しで浮かせて見せる中身です。大きさや見た目は自由に作れます。省略すると、長押しした要素と同じものを同じ大きさで見せます。`false` を指定すると、プレビューを出さずに OS のメニューを開きます。
