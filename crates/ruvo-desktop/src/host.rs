@@ -204,4 +204,10 @@ impl Host {
 	pub fn release_drawing_buffers(&mut self) {
 		self.renderer.trim();
 	}
+
+	/// OS がメモリ不足を知らせた。アプリに伝え、作り直せるものを手放す。
+	pub fn release_memory(&mut self) {
+		self.engine.handle(Event::MemoryWarning);
+		self.release_drawing_buffers();
+	}
 }
