@@ -408,3 +408,34 @@ fn glass_with_ancestor_effect_stays_on_top() {
 
 	assert_eq!(texts, ["半透明"]);
 }
+
+/// 吹き出しの透明な背景では、面に重ならないタブバーを表示したまま操作だけを止める。
+#[test]
+fn popover_blocks_native_views_but_only_hides_intersections() {
+	let ops = "['create',1,'view'],['create',2,'native'],['prop',2,'view','tabBar'],
+		['prop',2,'data','{}'],['insert',1,2,null],
+		['create',3,'native'],['prop',3,'view','app_ad'],['prop',3,'data','{}'],['insert',1,3,null],
+		['create',4,'view'],['prop',4,'class','popup'],['prop',4,'data-popover-overlay','true'],
+		['create',5,'view'],['prop',5,'class','panel'],['prop',5,'data-glass','regular'],
+		['insert',4,5,null],['insert',1,4,null],['root',1]";
+	let css = "native { height:50px; width:200px }
+		.popup { position:fixed; inset:0; z-index:10 }
+		.panel { position:absolute; left:0; top:60px; width:100px; height:30px }";
+	let mut app = App::with_ops(ops, css);
+
+	app.record.borrow_mut().glass = true;
+	app.engine.snapshot_frame();
+
+	let record = app.record.borrow();
+	let find = |id| {
+		record
+			.overlays
+			.iter()
+			.find(|overlay| overlay.node == id)
+			.unwrap()
+	};
+
+	assert!(find(2).visible && find(2).blocked);
+	assert!(!find(3).visible && find(3).blocked);
+	assert!(find(5).visible && !find(5).blocked);
+}

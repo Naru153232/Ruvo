@@ -200,8 +200,24 @@ impl Painter<'_> {
 		let size = node.layout.rect;
 
 		self.leave(0, steps);
-		self.overlays
-			.begin_fixed(Rect::new(at.x, at.y, size.width, size.height));
+		let popover = node
+			.element()
+			.and_then(|element| element.text("data-popover-overlay"));
+
+		if popover == Some("true") {
+			// 全画面の透明な背景は操作だけを遮る。面と矢印に重なる部品は従来どおり隠す。
+			self.overlays.block_behind();
+
+			for child in &node.children {
+				let rect = self.tree.nodes[child].layout.rect;
+
+				self.overlays.begin_fixed(rect.offset(at.x, at.y));
+			}
+		} else {
+			self.overlays
+				.begin_fixed(Rect::new(at.x, at.y, size.width, size.height));
+		}
+
 		self.node(layer.id, at, None);
 	}
 }

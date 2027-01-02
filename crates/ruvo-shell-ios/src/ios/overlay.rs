@@ -577,7 +577,9 @@ fn update(shown: &mut Shown, overlay: &Overlay, layer: &OverlayLayer) {
 			};
 			let latest = Some((clear, tint, radius, interactive));
 
-			shown.clip.setUserInteractionEnabled(interactive);
+			shown
+				.clip
+				.setUserInteractionEnabled(interactive && !overlay.blocked);
 
 			if *look != latest {
 				style_glass(view, clear, tint, radius, interactive);
@@ -597,9 +599,19 @@ fn update(shown: &mut Shown, overlay: &Overlay, layer: &OverlayLayer) {
 		#[cfg(feature = "native")]
 		Content::Native { handle, data, view } => {
 			let _ = layer;
-			let OverlayContent::Native { data: latest, .. } = &overlay.content else {
+			let OverlayContent::Native {
+				module,
+				data: latest,
+				..
+			} = &overlay.content
+			else {
 				return;
 			};
+
+			// モーダルを閉じたときは、部品のデータが同じでも操作を戻す。
+			shown
+				.clip
+				.setUserInteractionEnabled(module != "symbol" && !overlay.blocked);
 
 			if data == latest {
 				return;
@@ -631,9 +643,9 @@ fn update(shown: &mut Shown, overlay: &Overlay, layer: &OverlayLayer) {
 
 			view.update(control);
 			// 使えない間と、値を見せるだけの部品は、触れても下の描画面に渡す。
-			shown
-				.clip
-				.setUserInteractionEnabled(view.is_interactive() && !control.disabled);
+			shown.clip.setUserInteractionEnabled(
+				view.is_interactive() && !control.disabled && !overlay.blocked,
+			);
 		}
 	}
 }
@@ -665,6 +677,8 @@ fn place(shown: &Shown, overlay: &Overlay) {
 	}
 
 	shown.clip.setHidden(!overlay.visible);
+	// SAFETY: メインスレッドで Shown が保持する UIView に真偽値だけを渡す。
+	let _: () = unsafe { msg_send![&*shown.clip, setAccessibilityElementsHidden: overlay.blocked] };
 	// 動いている画面の中の表示は手前の面の上に、ほかの表示はその下に置く。
 	shown.clip.layer().setZPosition(match overlay.lifted {
 		true => super::moving::FRONT_Z + 1.0,

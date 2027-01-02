@@ -192,6 +192,8 @@ export const Popover: Component<PopoverProps> = (props) => {
 		class: closing
 			? "ruvo-overlay ruvo-menu-overlay ruvo-popover-overlay ruvo-leaving"
 			: "ruvo-overlay ruvo-menu-overlay ruvo-popover-overlay",
+		// iOS では面と矢印の外側で OS の部品を表示したまま、背景の操作だけを止める。
+		"data-popover-overlay": Platform.os === "ios" ? "true" : undefined,
 		...modalEvents(closing, () => onClose?.()),
 		...exit,
 		children: [

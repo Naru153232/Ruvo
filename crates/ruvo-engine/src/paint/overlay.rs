@@ -103,6 +103,13 @@ impl Stack {
 		!glass
 	}
 
+	/// 透明な背景を描く直前までに置いた部品は、背景越しの操作を受け取らない。
+	pub fn block_behind(&mut self) {
+		for (overlay, _) in &mut self.found {
+			overlay.blocked = true;
+		}
+	}
+
 	/// 固定の要素を描き始める。`rect` は画面上の範囲。
 	pub fn begin_fixed(&mut self, rect: Rect) {
 		self.fixed.push(rect);
@@ -134,6 +141,7 @@ impl Stack {
 		let clip = clip.intersect(&frame);
 		let opaque = self.opacity.last().copied().unwrap_or(1.0) > 0.01;
 		let overlay = Overlay {
+			blocked: false,
 			lifted: false,
 			node,
 			content,
