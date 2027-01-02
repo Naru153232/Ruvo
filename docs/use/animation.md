@@ -41,3 +41,12 @@ export default function App() {
 - `effect` を指定している間は、出る動きの代わりになります。両方を続けて見せるときは、`Animated` を重ねます。
 - OS の「視差効果を減らす」が有効なときは動きを省き、`visible={false}` で子をすぐに取り除きます。退場中に設定を有効にした場合も、残り時間を待たずに `onDismiss` を呼びます。
 - 軽くするため、動かすのは位置、大きさ、回転、透明度だけです。
+
+## React Native 互換の `Animated`
+
+`ruvo/rn-animated` の `Animated.timing` や `Animated.spring` は、`animate` と同じフレーム予約を使います。
+
+- 値を見せていた部品がすべて消えると、その値の動きは止まり、`start` の callback に `finished: false` が届きます。`addListener` だけで受け取る値や、部品を作る前に動かし始めた値は止めません。
+- OS の「視差効果を減らす」が有効なときは、`timing` と `spring` はすぐに終点になります。`loop` は 1 回で終わります。
+- 画面が背面にある間は進みません。
+- `spring` の `stiffness`、`damping`、`mass` が 0 以下なら例外になります。計算が数値でなくなった場合は終点で終わります。
