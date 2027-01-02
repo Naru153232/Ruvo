@@ -342,24 +342,33 @@ impl Host {
 		self.surface = surface;
 	}
 
-	/// 今の画面を描いて表示する。描画面がなければ、得られるまで待つ。
+	/// OS が求めた描き直しでは、回転の前後で大きさが同じでも画素を渡し直す。
 	pub fn draw(&mut self) {
+		self.engine.invalidate();
+		self.draw_frame();
+	}
+
+	/// 予約された画面を進め、部品と読み上げ情報も更新する必要があるかを返す。
+	pub(crate) fn draw_frame(&mut self) -> bool {
 		if !self.can_draw() {
-			return;
+			return false;
 		}
 
 		// 描いている間に出た次の描画の依頼を残せるよう、先に下ろす。
 		self.dirty = false;
 		self.engine.enable_scroll_layer();
+
 		if self.engine.frame_for_display().is_none() {
-			return;
+			return false;
 		}
 
+		// 読み上げは Java 側で更新する。移動の記録を残すと、その後も毎回描き直す。
+		self.engine.take_scrolled();
 		self.renderer.set_scroll_layer(self.engine.scroll_layer());
 
 		let frame = self.renderer.draw(self.engine.last_frame());
 		let Some(surface) = &mut self.surface else {
-			return;
+			return false;
 		};
 		let Err(error) = surface.present(frame) else {
 			self.surface_failures = 0;
@@ -369,7 +378,7 @@ impl Host {
 				link.presented();
 			}
 
-			return;
+			return true;
 		};
 
 		self.surface = None;
@@ -379,6 +388,7 @@ impl Host {
 		let message = msg!("screen.show", error);
 
 		self.services.log(LogLevel::Error, &message);
+		false
 	}
 
 	/// 描画面があり、見えているかを返す。

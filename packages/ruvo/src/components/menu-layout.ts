@@ -1,13 +1,14 @@
-// ドロップダウンを、ボタンと重ならず画面に収まる側に置く。
+// 起点に重ならない領域を求め、ドロップダウンを画面に収まる側に置く。
 import type { Viewport } from "ruvo/runtime";
 
 export type MenuPlacement = "auto" | "top" | "bottom" | "left" | "right";
 type Side = Exclude<MenuPlacement, "auto">;
 type Box = { x: number; y: number; width: number; height: number };
 type Space = Record<Side, number>;
+type Window = Pick<Viewport, "width" | "height" | "safeArea" | "keyboardHeight">;
 
 /** ボタンとの間隔と画面の端の余白。 */
-const GAP = 8;
+export const GAP = 8;
 /** default.css の .ruvo-menu-panel に合わせる。 */
 const MIN_WIDTH = 160;
 const MAX_WIDTH = 280;
@@ -47,11 +48,8 @@ function span(start: number, end: number, near: number, far: number, size: numbe
 	return Math.min(far - near, Math.max(size, preferred));
 }
 
-/** 配置後に行が折り返しても、指定した側の空きまででスクロールする。 */
-export function dropdown(
-	box: Box, viewport: Pick<Viewport, "width" | "height" | "safeArea" | "keyboardHeight">,
-	rows: number, title: boolean, placement: MenuPlacement = "auto",
-): Record<string, string> {
+/** 起点と画面の間で使える領域。キーボードと下の安全領域は重ねて引かない。 */
+export function anchorBounds(box: Box, viewport: Window) {
 	const { width, height, safeArea, keyboardHeight } = viewport;
 	const left = safeArea.left + GAP;
 	const right = Math.max(left, width - safeArea.right - GAP);
@@ -65,6 +63,17 @@ export function dropdown(
 		left: Math.max(0, Math.min(box.x - GAP, right) - left),
 		right: Math.max(0, right - Math.max(x + GAP, left)),
 	};
+
+	return { left, right, top, bottom, x, y, room };
+}
+
+/** 配置後に行が折り返しても、指定した側の空きまででスクロールする。 */
+export function dropdown(
+	box: Box, viewport: Window,
+	rows: number, title: boolean, placement: MenuPlacement = "auto", maxWidth = MAX_WIDTH,
+): Record<string, string> {
+	const { width, height } = viewport;
+	const { left, right, top, bottom, x, y, room } = anchorBounds(box, viewport);
 	const side = choose(room, placement, rows, title);
 	const vertical = side === "bottom" || side === "top";
 	const across = vertical
@@ -73,7 +82,7 @@ export function dropdown(
 	const down = vertical
 		? room[side]
 		: span(box.y, y, top, bottom, rows * 44 + (title ? 32 : 0) + 10);
-	const panel = Math.min(MAX_WIDTH, across);
+	const panel = Math.min(maxWidth, across);
 	const fromRight = vertical ? box.x + x > left + right : side === "left";
 	const fromBottom = vertical ? side === "top" : box.y + y > top + bottom;
 

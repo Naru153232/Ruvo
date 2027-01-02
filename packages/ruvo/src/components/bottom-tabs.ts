@@ -212,8 +212,9 @@ function tab(
 				: badge ? jsx("text", { class: "ruvo-bottom-badge", children: badge }) : null,
 		],
 	});
-	// OS 専用の絵柄しかないタブでも、縮小中は見出しから区別できるようにする。
-	const shown = compact ? !source : labels === "selected" ? selected : labels;
+	// OS 専用の絵柄だけを指定したタブは、代替表示でも空のボタンにせず見出しで区別する。
+	const missing = !source && !!(item.systemIcon || (selected && item.selectedSystemIcon));
+	const shown = missing || (compact ? !source : labels === "selected" ? selected : labels);
 	const label = shown ? jsx("text", {
 		class: "ruvo-bottom-label", numberOfLines: compact ? 1 : undefined, children: item.label,
 	}) : null;
@@ -229,7 +230,9 @@ function tab(
 		disabled: item.disabled,
 		style: color ? { color } : undefined,
 		onPress: press,
-		children: renderTab ? renderTab(item, state) : [compact && !source && !badge ? null : indicator, label],
+		children: renderTab ? renderTab(item, state) : [
+			(compact || missing) && !source && !badge ? null : indicator, label,
+		],
 	}, "tab:" + item.value);
 }
 

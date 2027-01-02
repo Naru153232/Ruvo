@@ -9,6 +9,9 @@ const LOCKS = [
 	["yarn.lock", "yarn"], ["package-lock.json", "npm"], ["npm-shrinkwrap.json", "npm"],
 ];
 
+// Windows ではドライブ名の大小文字やジャンクションを OS が返す実体の表記にそろえる。
+export const physicalPath = process.platform === "win32" ? realpathSync.native : realpathSync;
+
 /** --root dir と --root=dir の両方を読む。重複や値のない指定では更新しない。 */
 function option(args, name) {
 	let value;
@@ -80,7 +83,7 @@ function manager(args, root, manifest) {
 export function localLauncher(root, version) {
 	try {
 		const modules = join(root, "node_modules");
-		const script = realpathSync(join(modules, CLI, "bin/ruvo.mjs"));
+		const script = physicalPath(join(modules, CLI, "bin/ruvo.mjs"));
 
 		if (!script.startsWith(modules + sep) || !script.endsWith(sep + join(CLI, "bin/ruvo.mjs"))) {
 			return undefined;
@@ -141,9 +144,9 @@ export function localInstaller(args, self, current, latest) {
 	}
 
 	try {
-		cwd = realpathSync(resolve(folder ?? "."));
+		cwd = physicalPath(resolve(folder ?? "."));
 
-		if (realpathSync(join(cwd, "node_modules", CLI, "bin/ruvo.mjs")) !== self) {
+		if (physicalPath(join(cwd, "node_modules", CLI, "bin/ruvo.mjs")) !== self) {
 			return undefined;
 		}
 	} catch {
@@ -154,7 +157,7 @@ export function localInstaller(args, self, current, latest) {
 	try {
 		const file = join(cwd, "package.json");
 
-		if (localLauncher(cwd, current) !== self || realpathSync(file) !== file) {
+		if (localLauncher(cwd, current) !== self || physicalPath(file) !== file) {
 			return null;
 		}
 

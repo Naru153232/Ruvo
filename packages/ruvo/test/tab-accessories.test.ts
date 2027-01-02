@@ -6,7 +6,9 @@ import { installMockHost } from "./mock-host.ts";
 import type { MockNode } from "./mock-host.ts";
 
 const host = installMockHost();
-const { BottomTab, BottomTabs, render, ScrollView, VirtualList } = await import("ruvo");
+const {
+	BottomSheet, BottomTab, BottomTabs, Dialog, Drawer, Modal, render, ScrollView, Sheet, VirtualList,
+} = await import("ruvo");
 const { jsx } = await import("ruvo/jsx-runtime");
 const { Router, Screen, router } = await import("ruvo/router");
 const engine = (globalThis as any).__ruvo;
@@ -207,6 +209,42 @@ test("幅が変わると縦のバーと上下の欄を出し、下に戻した�
 	host.emit(0, "viewport", { width: 375 });
 	assert.equal(all("rail").length, 0);
 	assert.equal(labels().length, 4);
+});
+
+test("標準の面がない環境では手前の面のスクロールで背後のタブを動かさない", () => {
+	engine.hostInfo = { name: "windows" };
+
+	for (const overlay of [Modal, Dialog, Drawer, Sheet, BottomSheet]) {
+		show({
+			...compact,
+			children: [
+				jsx(ScrollView, { class: "feed" }),
+				jsx(overlay, { visible: true, children: jsx(ScrollView, { class: "inner" }) }),
+			],
+		});
+		scroll(30, "inner");
+		assert.equal(labels().length, 4);
+		scroll(24);
+		assert.equal(labels().length, 2);
+		scroll(0, "inner");
+		assert.equal(labels().length, 2);
+		scroll(0);
+	}
+});
+
+test("OS の絵柄しかないタブは代替表示でも区別でき、共通の絵柄なら見出しを隠せる", () => {
+	engine.hostInfo = { name: "windows" };
+	show({
+		labels: false,
+		items: [
+			{ value: "home", label: "家", systemIcon: "house" },
+			{ value: "book", label: "本", systemIcon: "book", icon: jsx("text", { children: "B" }) },
+			items[4],
+		],
+	});
+	assert.equal(all("ruvo-bottom-label").length, 1);
+	assert.match(host.dump(all("ruvo-bottom-label")[0]), /家/);
+	assert.equal(all("ruvo-bottom-icon").length, 2);
 });
 
 test("iOS の標準バーを展開時に使い、縮小時は文字だけのタブも操作できる", () => {
