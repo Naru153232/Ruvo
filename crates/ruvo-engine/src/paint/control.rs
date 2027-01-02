@@ -220,6 +220,14 @@ impl Painter<'_> {
 			control.tint = Some(accent);
 		}
 		let screen = Rect::new(0.0, 0.0, self.viewport.width, self.viewport.height);
+		// OS が面を移動し、内容は Ruvo が描く。面自体の矩形を渡すと、中身を
+		// スクロールしても位置がずれず、子やスクロールバーで印が隠れない。
+		if control.kind == ControlKind::Sheet {
+			self.overlays
+				.add(id, OverlayContent::Control(control), rect, screen);
+			return false;
+		}
+
 		let picker = matches!(
 			control.kind,
 			ControlKind::Wheel
