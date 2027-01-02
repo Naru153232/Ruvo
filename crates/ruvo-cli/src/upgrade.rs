@@ -59,9 +59,35 @@ fn dev_version(source: &Path) -> String {
 	}
 }
 
+/// 更新後のクローンで rustup が選んだ版を、導入時にも明示する。
+fn cargo_toolchain(source: &Path) -> Option<String> {
+	let active = Command::new("rustup")
+		.args(["show", "active-toolchain"])
+		.current_dir(source)
+		.output()
+		.ok()?;
+	if !active.status.success() {
+		return None;
+	}
+
+	let output = std::str::from_utf8(&active.stdout).ok()?;
+	let name = output.split_whitespace().next()?;
+	let selector = format!("+{name}");
+
+	// rustup と別に導入した cargo が PATH の先にある場合は従来の呼び方を保つ。
+	let probe = Command::new("cargo")
+		.arg(&selector)
+		.arg("--version")
+		.current_dir(source)
+		.output()
+		.ok()?;
+	probe.status.success().then_some(selector)
+}
+
 /// クローンのソースから本体を入れる。`extra` は cargo への追加の指定。
 fn install(source: &Path, dev: &str, extra: &[&str]) -> Result<()> {
 	let status = Command::new("cargo")
+		.args(cargo_toolchain(source))
 		.args(["install", "--locked", "--path", "crates/ruvo-cli"])
 		.args(extra)
 		.env("RUVO_DEV_VERSION", dev)

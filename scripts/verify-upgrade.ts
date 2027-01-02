@@ -51,7 +51,10 @@ if (process.platform !== "win32") {
   "rev-parse --short") [ -n "$MOCK_HEAD" ] || exit 1; echo a1b2c3d ;;
   *) exit 2 ;;
 esac`
-				: 'echo "$RUVO_DEV_VERSION" > "$HOME/version"';
+				: `case "$1 $2" in
+  "+nightly-test --version") exit 0 ;;
+esac
+echo "$RUVO_DEV_VERSION" > "$HOME/version"`;
 
 			writeFileSync(stub, `#!/bin/sh\necho "$(pwd -P)|${name} $*" >> "$HOME/calls.log"\n${reply}\n`);
 			chmodSync(stub, 0o755);
@@ -93,6 +96,22 @@ esac`
 		assert.deepEqual(unknown.calls, changed.calls);
 		assert.equal(readFileSync(join(scratch, "version"), "utf8").trim(), "dev.3");
 		assert.equal(recordBuild(home), 4);
+
+		// rustup が版を返したときだけ、選択子を install より前に渡す。
+		const rustup = join(scratch, "rustup");
+		writeFileSync(rustup, `#!/bin/sh
+[ "$1 $2" = "show active-toolchain" ] || exit 1
+echo "nightly-test (overridden by rust-toolchain.toml)"
+`);
+		chmodSync(rustup, 0o755);
+		const pinned = upgrade("b".repeat(commit.length));
+
+		assert.equal(pinned.status, 0, pinned.stderr);
+		assert.deepEqual(pinned.calls, [
+			pull, identify, "git rev-parse --short HEAD",
+			"cargo +nightly-test --version",
+			"cargo +nightly-test install --locked --path crates/ruvo-cli",
+		]);
 	} finally {
 		rmSync(scratch, { recursive: true, force: true });
 	}

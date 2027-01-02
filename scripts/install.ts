@@ -14,17 +14,29 @@ import { devVersion } from "./lib/dev-version.ts";
 /** CLI がホストのビルドに使うので、クローンしたフォルダーは残しておく。 */
 const root = fileURLToPath(new URL("..", import.meta.url));
 
-/** リポジトリのルートで実行し、失敗したらそこで終了する。 */
-function run(command: string, missing: string): void {
-	console.log(`\n> ${command}`);
+/** 引数を別に渡す場合はシェルを通さず、失敗したらそこで終了する。 */
+function run(command: string, missing: string, args?: string[]): void {
+	const display = [command, ...(args ?? [])].join(" ");
+	console.log(`\n> ${display}`);
 
 	// Windows の npm は .cmd なのでシェルを通す。コマンドは固定の文字列だけを渡す。
-	const result = spawnSync(command, { cwd: root, stdio: "inherit", shell: true });
+	const result = spawnSync(command, args ?? [], { cwd: root, stdio: "inherit", shell: !args });
 
 	if (result.status !== 0) {
-		console.error(`\n失敗しました: ${command}\n${missing}`);
+		console.error(`\n失敗しました: ${display}\n${missing}`);
 		process.exit(1);
 	}
+}
+
+/** クローンで選ばれた版を明示する。rustup を経由しない cargo には指定しない。 */
+function cargoToolchain(): string[] {
+	const active = spawnSync("rustup", ["show", "active-toolchain"], { cwd: root, encoding: "utf8" });
+	const name = active.status === 0 && active.stdout.trim().split(/\s+/)[0];
+	if (!name) return [];
+
+	const selector = `+${name}`;
+	const probe = spawnSync("cargo", [selector, "--version"], { cwd: root, stdio: "ignore" });
+	return probe.status === 0 ? [selector] : [];
 }
 
 /** コマンドが使えるかを調べる。 */
@@ -82,8 +94,9 @@ await ensureRust();
 run("npm ci --prefix packages/ruvo", "Node.js と npm を確認してください。");
 process.env.RUVO_DEV_VERSION = devVersion(root, process.env.RUVO_HOME || join(homedir(), ".ruvo"));
 run(
-	"cargo install --locked --path crates/ruvo-cli",
+	"cargo",
 	"Rust がない場合は https://rustup.rs から導入し、端末を開き直してください。",
+	[...cargoToolchain(), "install", "--locked", "--path", "crates/ruvo-cli"],
 );
 
 const bin = join(process.env.CARGO_INSTALL_ROOT ?? process.env.CARGO_HOME ?? join(homedir(), ".cargo"), "bin");
