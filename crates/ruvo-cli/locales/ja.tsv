@@ -660,3 +660,4 @@ Set both signing.ios.identity and signing.ios.provisioningProfile, or neither fo
 No answer was entered	何も入力されませんでした
 Checking packages	パッケージを確認しています
 ruvo {} is up to date	ruvo {} は最新です
+Using ruvo {}	ruvo {} を使用しています
