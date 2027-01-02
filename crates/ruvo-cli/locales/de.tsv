@@ -663,3 +663,17 @@ No answer was entered	Es wurde nichts eingegeben
 Checking packages	Pakete werden geprüft
 ruvo {} is up to date	ruvo {} ist auf dem neuesten Stand
 Using ruvo {}	ruvo {} wird verwendet
+Install the build on a connected device and open it, without a development server	Den Build ohne Entwicklungsserver auf einem angeschlossenen Gerät installieren und öffnen
+Device name or ID for --install (without a value: choose from a list)	Gerätename oder ID für --install (ohne Wert: aus einer Liste wählen)
+--install supports only ios and android	--install unterstützt nur ios und android
+"{wanted}" is not a connected device	"{wanted}" ist kein angeschlossenes Gerät
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	Kein Gerät angeschlossen. Per Kabel verbinden, entsperren und den Entwicklermodus (iOS) oder USB-Debugging (Android) einschalten
+Several devices are connected. Choose one with --device	Mehrere Geräte sind angeschlossen. Wählen Sie eines mit --device
+The device CPU {other} is not supported	Die Geräte-CPU {other} wird nicht unterstützt
+Installing on {}	Installation auf {}
+The app was installed but could not be opened. Open it on the device	Die App wurde installiert, konnte aber nicht geöffnet werden. Öffnen Sie sie auf dem Gerät
+--install requires an appId specific to the app	--install benötigt eine eigene appId für die App
+Preparing development signing with Xcode	Entwicklungssignatur wird mit Xcode vorbereitet
+Xcode did not create a provisioning profile	Xcode hat kein Provisioning-Profil erstellt
+Cannot read the code signature	Die Codesignatur kann nicht gelesen werden
+Installed on the device	Auf dem Gerät installiert

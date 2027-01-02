@@ -137,6 +137,18 @@ pub enum Command {
 		/// Upload the release build to App Store Connect or Google Play
 		#[arg(long, requires = "release")]
 		submit: bool,
+		/// Install the build on a connected device and open it, without a development server
+		#[arg(long, conflicts_with = "release")]
+		install: bool,
+		/// Device name or ID for --install (without a value: choose from a list)
+		#[arg(
+			long,
+			short = 'd',
+			requires = "install",
+			num_args = 0..=1,
+			default_missing_value = ""
+		)]
+		device: Option<String>,
 		/// Google Play track to upload to
 		#[arg(long, default_value = "internal", requires = "submit")]
 		track: String,

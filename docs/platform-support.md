@@ -48,7 +48,7 @@
 | Windows | `ruvo build windows` | 指定があれば `signtool`、なければ署名なし。インストーラーは作らない | ビルドと署名の実行 |
 | Linux | `ruvo build linux` (フォルダー) | なし | 配布先のディストリビューションでの起動、パッケージ形式 |
 
-コマンドと必要な値は [リリースの手順](use/release.md) と [アプリの ID と署名](use/app-signing.md) にあります。実機へ直接インストールするコマンドはありません。
+コマンドと必要な値は [リリースの手順](use/release.md) と [アプリの ID と署名](use/app-signing.md) にあります。つないだ実機へ直接入れる場合は `ruvo build ios --install` か `ruvo build android --install` を使います（[手順](use/device-install.md)、実機では未確認）。
 
 ## 同一ソースと更新
 

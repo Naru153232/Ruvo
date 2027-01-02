@@ -663,3 +663,17 @@ No answer was entered	لم يتم إدخال أي إجابة
 Checking packages	جارٍ التحقق من الحزم
 ruvo {} is up to date	إصدار ruvo {} محدّث بالفعل
 Using ruvo {}	يتم استخدام ruvo {}
+Install the build on a connected device and open it, without a development server	تثبيت البناء على جهاز متصل وفتحه دون خادم تطوير
+Device name or ID for --install (without a value: choose from a list)	اسم الجهاز أو معرّفه لـ --install (بلا قيمة: اختر من قائمة)
+--install supports only ios and android	يدعم --install نظامي ios و android فقط
+"{wanted}" is not a connected device	"{wanted}" ليس جهازًا متصلًا
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	لا يوجد جهاز متصل. صِله بكابل وافتح قفله وفعّل وضع المطوّر (iOS) أو تصحيح USB (Android)
+Several devices are connected. Choose one with --device	عدة أجهزة متصلة. اختر واحدًا باستخدام --device
+The device CPU {other} is not supported	معالج الجهاز {other} غير مدعوم
+Installing on {}	جارٍ التثبيت على {}
+The app was installed but could not be opened. Open it on the device	ثُبّت التطبيق لكن تعذّر فتحه. افتحه على الجهاز
+--install requires an appId specific to the app	يتطلب --install معرّف appId خاصًا بالتطبيق
+Preparing development signing with Xcode	جارٍ تجهيز توقيع التطوير عبر Xcode
+Xcode did not create a provisioning profile	لم ينشئ Xcode ملف تزويد
+Cannot read the code signature	تعذّرت قراءة توقيع الكود
+Installed on the device	ثُبّت على الجهاز

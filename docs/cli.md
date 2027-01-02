@@ -120,6 +120,8 @@ ruvo benchmark --iterations 100 --json
 
 ## 開発サーバーなしで動くビルド
 
+つないだ実機に直接入れる場合は `ruvo build ios --install` か `ruvo build android --install` を使います ([手順](use/device-install.md))。
+
 ```sh
 ruvo build macos --format app
 ruvo build ios --optimize size

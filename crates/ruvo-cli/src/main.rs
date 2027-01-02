@@ -248,6 +248,8 @@ fn run(cli: Cli) -> Result<()> {
 			release,
 			submit,
 			track,
+			install: to_device,
+			device,
 			json,
 		} => {
 			let mut config = config::Config::load_for(&root, Some(platform))?;
@@ -264,7 +266,11 @@ fn run(cli: Cli) -> Result<()> {
 				config.build.optimize = optimize;
 			}
 
-			let release = release
+			// 端末がなければ、時間のかかる処理の前に知らせる。
+			let device = to_device
+				.then(|| platform::deploy::find(platform, device.as_deref()))
+				.transpose()?;
+			let mut release = release
 				.then(|| {
 					let options = signing::ReleaseOptions {
 						submit,
@@ -274,6 +280,16 @@ fn run(cli: Cli) -> Result<()> {
 					signing::Release::resolve(&root, platform, &config, options)
 				})
 				.transpose()?;
+
+			if let Some(device) = device.as_ref().filter(|_| platform == Platform::Ios) {
+				release = Some(signing::Release::install_ios(
+					&root,
+					&config,
+					&device.id,
+					!json && install::interactive(),
+				)?);
+			}
+
 			let platforms = [platform];
 			let needs: (&Path, &[Platform]) = (&root, &platforms);
 			let (source, home, toolchain, _lease) = build_env((!json).then_some(needs))?;
@@ -282,6 +298,7 @@ fn run(cli: Cli) -> Result<()> {
 				.unwrap_or_else(|| config::DEFAULT_ENTRY.to_owned());
 			let request = package::Request {
 				release,
+				device_abi: device.as_ref().and_then(|device| device.abi),
 				platform,
 				root,
 				entry,
@@ -297,6 +314,14 @@ fn run(cli: Cli) -> Result<()> {
 
 				if !json {
 					println!("Submitted to the store");
+				}
+			}
+
+			if let Some(device) = &device {
+				device.install(&path, request.config.identifier(platform))?;
+
+				if !json {
+					println!("Installed on the device");
 				}
 			}
 

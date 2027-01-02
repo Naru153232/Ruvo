@@ -67,15 +67,37 @@ fn valid_team(team: &str) -> bool {
 			.all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
 }
 
-/// 指定、前回の値、Xcode のログインの順にチームを決める。
+/// ストアに出すチーム。無料のアカウントは使えない。
 pub fn account(root: &Path, config: &Config, interactive: bool) -> Result<Account> {
+	choose_account(root, config, interactive, false)
+}
+
+/// 実機に直接入れるチーム。無料のアカウント (Personal Team) も選べる。
+pub fn development_account(root: &Path, config: &Config, interactive: bool) -> Result<Account> {
+	choose_account(root, config, interactive, true)
+}
+
+/// 指定、前回の値、Xcode のログインの順にチームを決める。
+fn choose_account(
+	root: &Path,
+	config: &Config,
+	interactive: bool,
+	free: bool,
+) -> Result<Account> {
 	let key = api_key(root, config)?;
 	let app = config.app_id.as_deref().unwrap_or_default();
-	let remembered = format!("appleTeam:{app}");
+	// 無料のチームをストア向けに使わないように、分けて覚える。
+	let remembered = if free {
+		format!("installTeam:{app}")
+	} else {
+		format!("appleTeam:{app}")
+	};
 	let email = value("RUVO_APPLE_ID", &config.signing.ios.apple_id);
 
 	if let Some(team) =
-		value("RUVO_APPLE_TEAM_ID", &config.signing.ios.team_id).or_else(|| recall(&remembered))
+		value("RUVO_APPLE_TEAM_ID", &config.signing.ios.team_id)
+		.or_else(|| recall(&remembered))
+		.or_else(|| recall(&format!("appleTeam:{app}")))
 	{
 		ensure!(
 			valid_team(&team),
@@ -85,7 +107,7 @@ pub fn account(root: &Path, config: &Config, interactive: bool) -> Result<Accoun
 	}
 
 	let email = email.or_else(|| recall("appleId"));
-	let mut teams = xcode_teams(email.as_deref());
+	let mut teams = xcode_teams(email.as_deref(), free);
 
 	if teams.is_empty() && key.is_none() {
 		ensure!(
@@ -104,7 +126,7 @@ pub fn account(root: &Path, config: &Config, interactive: bool) -> Result<Accoun
 		eprintln!("{email}");
 		let _ = ask("Type ok after signing in:")?;
 
-		teams = xcode_teams(Some(&email));
+		teams = xcode_teams(Some(&email), free);
 	}
 
 	let team = match teams.len() {
@@ -140,8 +162,8 @@ pub fn account(root: &Path, config: &Config, interactive: bool) -> Result<Accoun
 	Ok(Account { team, key })
 }
 
-/// Xcode の設定から、有料のチームの ID と名前を読む。読めなければ空にする。
-fn xcode_teams(email: Option<&str>) -> Vec<(String, String)> {
+/// Xcode の設定から、チームの ID と名前を読む。`include_free` でなければ有料だけ。読めなければ空にする。
+fn xcode_teams(email: Option<&str>, include_free: bool) -> Vec<(String, String)> {
 	let Ok(work) = tempfile::tempdir() else {
 		return Vec::new();
 	};
@@ -185,7 +207,7 @@ fn xcode_teams(email: Option<&str>) -> Vec<(String, String)> {
 				.is_some_and(|value| value.as_bool() == Some(true) || value.as_i64() == Some(1));
 			let id = text("teamID");
 
-			if !free && valid_team(id) && !teams.iter().any(|(known, _)| known == id) {
+			if (include_free || !free) && valid_team(id) && !teams.iter().any(|(known, _)| known == id) {
 				teams.push((id.to_owned(), text("teamName").to_owned()));
 			}
 		}
@@ -216,6 +238,17 @@ pub fn export_options(team: &str, upload: bool) -> String {
 }
 
 impl Account {
+	/// API キーがあれば、Xcode のログインの代わりに使う。
+	pub fn authenticate(&self, command: &mut Command) {
+		if let Some(key) = &self.key {
+			command
+				.arg("-authenticationKeyPath")
+				.arg(&key.path)
+				.args(["-authenticationKeyID", &key.id])
+				.args(["-authenticationKeyIssuerID", &key.issuer]);
+		}
+	}
+
 	/// アーカイブを署名し直して、書き出すか送る。
 	pub fn export(&self, archive: &Path, options: &Path, output: &Path) -> Result<()> {
 		let mut command = Command::new("xcodebuild");
@@ -229,14 +262,7 @@ impl Account {
 			.arg("-exportPath")
 			.arg(output)
 			.arg("-allowProvisioningUpdates");
-
-		if let Some(key) = &self.key {
-			command
-				.arg("-authenticationKeyPath")
-				.arg(&key.path)
-				.args(["-authenticationKeyID", &key.id])
-				.args(["-authenticationKeyIssuerID", &key.issuer]);
-		}
+		self.authenticate(&mut command);
 
 		let result = command
 			.output()

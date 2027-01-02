@@ -663,3 +663,17 @@ No answer was entered	Hiçbir yanıt girilmedi
 Checking packages	Paketler denetleniyor
 ruvo {} is up to date	ruvo {} güncel
 Using ruvo {}	ruvo {} kullanılıyor
+Install the build on a connected device and open it, without a development server	Derlemeyi geliştirme sunucusu olmadan bağlı cihaza yükle ve aç
+Device name or ID for --install (without a value: choose from a list)	--install için cihaz adı veya kimliği (değer yoksa: listeden seçin)
+--install supports only ios and android	--install yalnızca ios ve android destekler
+"{wanted}" is not a connected device	"{wanted}" bağlı bir cihaz değil
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	Bağlı cihaz yok. Kabloyla bağlayın, kilidini açın ve Geliştirici Modu'nu (iOS) veya USB hata ayıklamayı (Android) açın
+Several devices are connected. Choose one with --device	Birden fazla cihaz bağlı. --device ile birini seçin
+The device CPU {other} is not supported	Cihaz işlemcisi {other} desteklenmiyor
+Installing on {}	{} cihazına yükleniyor
+The app was installed but could not be opened. Open it on the device	Uygulama yüklendi ancak açılamadı. Cihazda açın
+--install requires an appId specific to the app	--install için uygulamaya özel bir appId gerekir
+Preparing development signing with Xcode	Xcode ile geliştirme imzası hazırlanıyor
+Xcode did not create a provisioning profile	Xcode bir provisioning profili oluşturmadı
+Cannot read the code signature	Kod imzası okunamıyor
+Installed on the device	Cihaza yüklendi

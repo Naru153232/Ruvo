@@ -663,3 +663,17 @@ No answer was entered	कोई जवाब दर्ज नहीं किय
 Checking packages	पैकेज जाँचे जा रहे हैं
 ruvo {} is up to date	ruvo {} पहले से नवीनतम संस्करण है
 Using ruvo {}	ruvo {} का उपयोग हो रहा है
+Install the build on a connected device and open it, without a development server	डेवलपमेंट सर्वर के बिना, जुड़े डिवाइस पर बिल्ड इंस्टॉल करके खोलें
+Device name or ID for --install (without a value: choose from a list)	--install के लिए डिवाइस का नाम या ID (मान न हो तो सूची से चुनें)
+--install supports only ios and android	--install केवल ios और android के लिए है
+"{wanted}" is not a connected device	"{wanted}" जुड़ा हुआ डिवाइस नहीं है
+No device is connected. Connect it with a cable, unlock it, and turn on Developer Mode (iOS) or USB debugging (Android)	कोई डिवाइस जुड़ा नहीं है। केबल से जोड़ें, अनलॉक करें और डेवलपर मोड (iOS) या USB डिबगिंग (Android) चालू करें
+Several devices are connected. Choose one with --device	कई डिवाइस जुड़े हैं। --device से एक चुनें
+The device CPU {other} is not supported	डिवाइस का CPU {other} समर्थित नहीं है
+Installing on {}	{} पर इंस्टॉल हो रहा है
+The app was installed but could not be opened. Open it on the device	ऐप इंस्टॉल हो गया, पर खुल नहीं सका। इसे डिवाइस पर खोलें
+--install requires an appId specific to the app	--install के लिए ऐप का अपना appId चाहिए
+Preparing development signing with Xcode	Xcode से डेवलपमेंट साइनिंग तैयार हो रही है
+Xcode did not create a provisioning profile	Xcode ने प्रोविज़निंग प्रोफ़ाइल नहीं बनाई
+Cannot read the code signature	कोड सिग्नेचर पढ़ा नहीं जा सका
+Installed on the device	डिवाइस पर इंस्टॉल हो गया
