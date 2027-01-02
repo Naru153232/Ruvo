@@ -54,6 +54,7 @@ mod text_view;
 #[cfg_attr(not(feature = "development"), path = "timing_off.rs")]
 mod timing;
 mod touch;
+mod trace;
 mod transition;
 mod undo;
 mod viewport;

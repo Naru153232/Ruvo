@@ -58,6 +58,15 @@ impl RootController {
 				.borrow_mut()
 				.track(key, kind, point.x as f32, point.y as f32);
 
+			if super::trace::enabled() {
+				super::trace::log(format_args!(
+					"touch {phase:?} id={id} x={:.1} y={:.1} at={:.6}",
+					point.x,
+					point.y,
+					touch.timestamp()
+				));
+			}
+
 			events.push(PointerEvent {
 				id: id.into(),
 				kind,
@@ -80,7 +89,19 @@ impl RootController {
 		self.in_order(move |screen| {
 			screen.drive_now(|host| {
 				for event in events {
+					let started = super::trace::enabled().then(super::trace::now);
+					let phase = event.phase;
+
 					host.engine.handle(Event::Pointer(event));
+
+					// PanResponder の取得と JS の更新は、この中で行う。
+					if let Some(started) = started {
+						super::trace::log(format_args!(
+							"handled {phase:?} {:.2}ms needs_frame={}",
+							super::trace::millis(started),
+							host.engine.needs_frame()
+						));
+					}
 				}
 			});
 

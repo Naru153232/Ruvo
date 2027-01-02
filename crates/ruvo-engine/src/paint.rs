@@ -86,7 +86,12 @@ pub struct Painter<'a> {
 	pub separates: bool,
 	/// 手前の面に分ける候補。最初に見つけた1つだけ。
 	pub moving: Option<front::Candidate>,
+	/// 手前の面の採否の理由と、対象の幅と高さ。計測に使う。
+	pub front_note: Option<FrontNote>,
 }
+
+/// 手前の面の採否の理由と、対象の要素の幅と高さ。
+pub type FrontNote = (&'static str, f32, f32);
 
 /// 描いた結果。
 pub struct Painted {
@@ -101,6 +106,8 @@ pub struct Painted {
 	pub covered: BTreeSet<NodeId>,
 	/// 動いている画面。`scene` と `top` には含めない。
 	pub front: Option<Front>,
+	/// 手前の面の採否の理由。
+	pub front_note: Option<FrontNote>,
 }
 
 /// 中身を描いている要素。範囲を作る要素から、内側へ順に積む。
@@ -179,6 +186,7 @@ pub fn paint(mut painter: Painter<'_>) -> Painted {
 		glass_children: painter.glass_children,
 		covered,
 		front,
+		front_note: painter.front_note,
 	}
 }
 
