@@ -151,3 +151,23 @@ test("暦の読み上げは月と地域ごとに書式を共有し、日だけ�
 		Intl.DateTimeFormat = original;
 	}
 });
+
+test("日時の field に対応する部品がなくても日付と時刻の欄を表示する", () => {
+	const props = { display: "field", value: "2026-04-01T09:00", id: "start" };
+
+	engine.hostInfo = { name: "ios", dialogs };
+	render(jsx(DateTimePicker, props));
+	assert.equal(all("ruvo-select-trigger").length, 2);
+	assert.equal(host.dump().match(/id=start\b/g)?.length, 1);
+
+	engine.hostInfo = { name: "macos", controls: { "datetime:field": support } };
+	render(jsx(DateTimePicker, props));
+	const spec = JSON.parse(String(all("ruvo-date-field")[0]!.props["data-control"]));
+
+	assert.equal(spec.variant, "field");
+	assert.equal(spec.text, props.value);
+
+	render(jsx(DateTimePicker, { ...props, native: false }));
+	assert.equal(all("ruvo-select-trigger").length, 5);
+	assert.equal(all("ruvo-date-field").length, 0);
+});

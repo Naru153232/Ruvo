@@ -65,6 +65,11 @@ export const DateTimePicker: Component<DateTimePickerProps> = (props) => {
 		return jsx(DateDisplay, {
 			...rest, ruvoInherit: true, class: className ?? given, mode: "datetime", display, value, min, max,
 			step: minuteStep, disabled, native, change,
+			// 対応する入力欄がない場合は表示指定を外した二つの欄を使う。id や ref は外側だけに付ける。
+			plain: display === "field" ? jsx(DateTimePicker, {
+				value, minimumDate: min, maximumDate: max, minuteStep, disabled, native,
+				onChange, ruvoInherit: true,
+			}) : undefined,
 		});
 	}
 

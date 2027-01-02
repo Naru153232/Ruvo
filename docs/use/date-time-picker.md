@@ -32,7 +32,7 @@ export default function App() {
 
 ### `display`
 
-`DateTimePicker` だけ。`compact` は押すと開く欄、`graphical` は暦、`wheel` は回す一覧、`field` は OS の入力欄。省略すると、日付の欄と時刻の欄を並べます。
+`DateTimePicker` だけ。`compact` は押すと開く欄、`graphical` は暦、`wheel` は回す一覧、`field` は OS の入力欄。省略した場合と、`field` で対応する入力欄がない場合は、日付の欄と時刻の欄を並べます。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
