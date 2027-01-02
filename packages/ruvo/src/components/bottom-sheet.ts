@@ -14,7 +14,7 @@ import { PanResponder } from "ruvo/pan-responder";
 import type { PanResponderGestureState } from "ruvo/pan-responder";
 import { styleText } from "ruvo/props";
 import { useEffect, useRef, useState } from "ruvo/state";
-import { useExitContent, useLingering } from "ruvo/timer";
+import { SYSTEM_CLOSING, useExitContent, useLingering } from "ruvo/timer";
 
 /** 止まる高さ。`auto` は中身の高さ、1 以下の数は画面の高さに対する割合、大きい数は px。 */
 export type SheetDetent = "auto" | "half" | "full" | number;
@@ -43,8 +43,6 @@ export type BottomSheetProps = Omit<ElementProps["view"], "onPress" | "onClick">
 
 /** 閉じる動きの長さ(ミリ秒)。default.css の `ruvo-bottom-sheet` と合わせる。 */
 const CLOSING = 200;
-/** OS のシートが閉じ終えるまで、中身を残す時間(ミリ秒)。 */
-const SYSTEM_CLOSING = 500;
 /** 離したときの速さで、この時間(ミリ秒)だけ先の位置を目標にする。 */
 const FLING = 180;
 /** この距離(px)を超えるまでは押す操作とみなす。Engine がスクロールを始める距離と合わせる。 */
@@ -207,6 +205,10 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 
 	if (isSystem) {
 		const onControl = (event: ControlEvent): void => {
+			if (closing) {
+				return;
+			}
+
 			if (event.value === 1) {
 				setRound((count) => count + 1);
 				onClose?.();

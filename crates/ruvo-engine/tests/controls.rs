@@ -544,3 +544,28 @@ fn app_content_still_covers_a_picker() {
 
 	assert!(!first(&app).visible);
 }
+
+/// OS に載せる面では、操作部品と違って面の中も描く。子で面の印は隠れない。
+#[test]
+fn presentation_reports_panel_and_keeps_painting_children() {
+	let mut app = App::with_ops(
+		r#"['create',1,'view'],['root',1],
+		['create',2,'view'],['prop',2,'style','width:280px;height:220px;overflow:auto'],
+		['prop',2,'data-control','{"kind":"sheet","variant":"dialog","text":"0"}'],
+		['insert',1,2,null],
+		['create',3,'view'],['prop',3,'style','width:60px;height:180px;background-color:red'],
+		['insert',2,3,null]"#,
+		"",
+	);
+
+	assert_eq!(fills(&mut app), 1);
+	let overlay = first(&app);
+	assert!(overlay.visible);
+	assert_eq!(overlay.frame.width, 280.0);
+	assert_eq!(overlay.frame.height, 220.0);
+	let OverlayContent::Control(control) = overlay.content else {
+		panic!("画面の印ではない");
+	};
+	assert_eq!(control.kind, ControlKind::Sheet);
+	assert_eq!(control.variant, "dialog");
+}

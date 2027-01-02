@@ -91,7 +91,7 @@ export default function App() {
 ## 検索、バーの上の欄、横のバー
 
 ```tsx
-import { BottomTab, Text, useState } from "ruvo";
+import { BottomTab, Button, ScrollView, Text, useState } from "ruvo";
 
 export default function App() {
 	const [query, setQuery] = useState("");
@@ -102,14 +102,28 @@ export default function App() {
 				appearance: "glass",
 				layout: "adaptive",
 				minimizeBehavior: "onScrollDown",
-				accessory: <Text>再生中の曲</Text>,
+				minimizeStyle: "compact",
+				accessory: ({ placement, select }) => (
+					<Button onPress={() => select("player")}>
+						{placement === "inline" ? "再生中" : "プレーヤーを開く"}
+					</Button>
+				),
+				sidebarHeader: <Text>ライブラリ</Text>,
+				sidebarFooter: ({ select }) => (
+					<Button onPress={() => select("search")}>曲を探す</Button>
+				),
 				search: { value: query, placeholder: "検索", onChange: setQuery },
 			}}
 		>
-			<BottomTab.Item title="ホーム">
-				<Text>ホーム</Text>
+			<BottomTab.Item title="ホーム" name="home">
+				<ScrollView>
+					{Array.from({ length: 100 }, (_, i) => <Text key={i}>{i + 1} 曲目</Text>)}
+				</ScrollView>
 			</BottomTab.Item>
-			<BottomTab.Item title="検索" role="search">
+			<BottomTab.Item title="再生" name="player">
+				<Text>再生中の曲</Text>
+			</BottomTab.Item>
+			<BottomTab.Item title="検索" name="search" role="search">
 				<Text>{query}</Text>
 			</BottomTab.Item>
 		</BottomTab.View>
@@ -122,10 +136,21 @@ export default function App() {
 | `accessory` | タブバーの上に置く小さなバー。中身は自由に書ける。`appearance="glass"` と iOS の OS のバーではガラスになる。キーボードの表示中は隠す |
 | `search` | `value`、`placeholder`、`onChange`、`onSubmit`。`role="search"` のタブを選んでいる間、OS の検索欄をバーの上に出す。結果はタブの内容に描く |
 | `layout` | `"bottom"` (省略時)、左の縦のバー `"side"`、幅が 600 以上のときだけ横にする `"adaptive"` |
-| `minimizeBehavior` | `"onScrollDown"` は、下へスクロールする間はバーを隠し、戻すと出す。下のバーだけ |
+| `minimizeBehavior` | `"onScrollDown"` で下方向へのスクロールに合わせて縮小し、上へ戻すと展開する。下のバーで有効 |
+| `minimizeStyle` | `"hide"` (省略時) はバーを隠す。`"compact"` は選択中のタブと検索タブを残し、その間に `accessory` を置く |
+| `sidebarHeader`、`sidebarFooter` | 左のバーの一覧の上と下に置く内容。タブと別に固定する |
+| `renderSearch` | `(search, state) => 子` で検索欄全体を置き換える。`search` は指定した検索欄の設定 |
 | `labels` | `"selected"` は選んだタブだけに見出しを出す |
 
-iOS 18 以降は、`role="search"` のタブが OS の検索タブになります。検索欄はバーの上に置く OS の欄で、SwiftUI の `.searchable` のようにタブバーが欄に変わる動きはしません。`accessory` は SwiftUI の `tabViewBottomAccessory` ではなく Ruvo が置くため、ほかの OS でも同じように使えます。`minimizeBehavior` はバー全体を隠し、OS の縮小表示にはなりません。`layout="side"` と `labels="selected"` は、iOS でも Ruvo が描きます。
+`accessory`、`sidebarHeader`、`sidebarFooter` はそのまま表示する子か、`BottomAccessoryState` を受け取る関数を指定できます。`renderSearch` の第 2 引数でも同じ値を受け取れます。
+
+| 値 | 用途 |
+|---|---|
+| `selected`、`select(name)` | 選択中の項目の名前と、別の項目を選ぶ関数。非表示や無効な項目は選べない |
+| `placement`、`minimized` | バーの上では `"above"`、縮小して同じ行に並ぶときは `"inline"`。`minimized` は縮小中かどうか |
+| `searching`、`layout` | 検索タブを開いているかと、実際の配置 (`"bottom"` または `"side"`) |
+
+iOS 18 以降の標準バーでは、`role="search"` のタブを OS の検索タブとして表示します。入力欄はバーの上に置きます。アクセサリ、縮小した行、横のバーは Ruvo が組み立てるので、他の OS でも同じ指定を使えます。縮小した状態で今のタブを押すと、画面の履歴を変えずにバーを展開します。
 
 ## Router と使う
 

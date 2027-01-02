@@ -2,6 +2,9 @@
 import type { Child } from "ruvo/jsx-runtime";
 import { useEffect, useLayoutEffect, useRef, useState } from "ruvo/state";
 
+/** OS が面を閉じ終えるまで、中身を残す時間(ミリ秒)。 */
+export const SYSTEM_CLOSING = 500;
+
 // DOM の型がないアプリの型検査でも使えるように、必要な関数だけを宣言する。
 export const clock = globalThis as unknown as {
 	setTimeout(callback: () => void, delay: number): number;

@@ -15,15 +15,49 @@ const open = state(false);
 
 [View の props](view.md) も使えます。
 
+## 標準の表示とカスタム表示
+
+iOS 16 以降の対応ホストでは、表示を UIKit に任せます。子にはボタン、一覧、入力欄などを自由に配置できます。
+
+| 部品 | OS に任せる表示 |
+|---|---|
+| `Modal` | 画面全体に下から表示 |
+| `Dialog` | 中央にフェードで表示。任意の子を持つ画面を使うため、定型の警告には [Alert](feedback.md) も選べる |
+| `Sheet` | 中身の高さで止まる標準のシート。複数の高さを設定する場合は [BottomSheet](bottom-sheet.md) |
+| `Drawer` | 指定した側から出る画面。左右の位置と動きは Ruvo の UIKit ホストが指定 |
+
+OS が対応していない場合や `native={false}` では、Ruvo が面と開閉の動きを描きます。背景を変えるとき、`styles`・`classNames` で内部を装飾するとき、標準と違う動きを選ぶときも同じです。
+
+```tsx
+import { Button, Drawer, Text, state } from "ruvo";
+
+const open = state(false);
+
+<Drawer visible={open.value} native={false} side="right"
+	styles={{ panel: { width: 300, padding: 24 } }}
+	onClose={() => (open.value = false)}>
+	<Text>絞り込み</Text>
+	<Button onPress={() => (open.value = false)}>適用</Button>
+</Drawer>;
+```
+
 ## Props
 
-### `animationType`
+### `native`
 
-開閉の動き。`slide` は `Drawer` では横から、ほかは下から出て、閉じるときは同じ側へ戻ります。`"none"` で動きをなくします。
+対応する OS の画面を優先します。`false` にすると全環境で Ruvo が描きます。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
-| `"none" \| "fade" \| "slide"` | `Drawer` と `Sheet` は `"slide"`、ほかは `"fade"` | すべて |
+| `boolean` | `true` | iOS 16 以降。ほかの環境は Ruvo が描く |
+
+### `animationType`
+
+省略時は OS の動きに従います。Ruvo が描くときの動きは次のとおりです。`slide` は `Drawer` では横から、ほかは下から出て、閉じるときは同じ側へ戻ります。`"none"` で動きをなくします。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `"none" \| "fade" \| "slide"` | Ruvo では `Drawer` と `Sheet` は `"slide"`、ほかは `"fade"` | すべて |
 
 ### `backdropColor`
 
@@ -99,6 +133,7 @@ const open = state(false);
 
 ## 動き
 
+- 閉じるときは直前の子を退場が終わるまで残します。親で選択を解除するときは、面をツリーからすぐに外さず `visible={false}` を渡します。
 - 渡した View の props と子は、重ねる面に付きます。
 - 開いている間は、Tab の移動と読み上げを一番手前の面の中に限り、後ろのフォーカスを外します。閉じると元に戻します。自動で読み上げる知らせ(toast など)は、後ろにあっても読みます。
 - 開いている間は、面や背景を指やホイールで動かしても後ろの画面はスクロールせず、この部品を中に持つ `SwipeActions` などの指の操作も始まりません。背景を押した通知も、外側の要素には伝えません。`Popover`、`ContextMenu`、背景のある `BottomSheet` も同じです。

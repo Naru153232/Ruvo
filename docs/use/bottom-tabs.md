@@ -2,6 +2,8 @@
 
 項目を子に並べて書く [BottomTab](bottom-tab.md) もあります。通常はそちらが簡単です。
 
+[検索、アクセサリ、スクロール時の縮小、サイドバー](bottom-tab.md#検索バーの上の欄横のバー)も使えます。`BottomTabs` では `options` で包まず、`accessory`、`search`、`renderSearch`、`minimizeBehavior`、`minimizeStyle`、`layout`、`sidebarHeader`、`sidebarFooter` を直接渡します。`select` に渡すのは `items` の `value` です。
+
 画面の下にタブバーを置きます。iOS では OS のタブバー (SwiftUI の `TabView`) を使い、ほかの環境では Ruvo がそれぞれの標準に似せて描きます。`native={false}` で iOS も Ruvo が描きます。
 
 ```tsx
