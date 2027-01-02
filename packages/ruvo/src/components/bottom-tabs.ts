@@ -470,7 +470,7 @@ function strip(
 
 /** 中身に重ねる場合も、キーボードや安全領域と重ならないようにする。 */
 function dock(
-	props: BottomTabsProps, visible: BottomTabItem[], state: BottomAccessoryState,
+	props: BottomTabsProps, state: BottomAccessoryState,
 	system: boolean, inset: boolean, typing: boolean, showBar: boolean,
 	row: VNode | null, frame: AccessoryFrame | null,
 ): VNode | null {
@@ -570,7 +570,7 @@ export const BottomTabs: Component<BottomTabsProps> = (props) => {
 		class: "ruvo-bottom-tabs-content", onScroll,
 		children: jsx(TabScrollContext.Provider, { value: move, children: children as Child }),
 	});
-	const above = dock(props, visible, state, system, inset, typing, showBar, row, hosted ? frame : null);
+	const above = dock(props, state, system, inset, typing, showBar, row, hosted ? frame : null);
 	const bar = showBar
 		? expandedBar(props, visible, state, system, inset, hostable && row ? setFrame : undefined)
 		: null;
