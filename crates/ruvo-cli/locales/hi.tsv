@@ -657,3 +657,4 @@ Set both signing.ios.identity and signing.ios.provisioningProfile, or neither fo
 No answer was entered	कोई जवाब दर्ज नहीं किया गया
 Checking packages	पैकेज जाँचे जा रहे हैं
 ruvo {} is up to date	ruvo {} पहले से नवीनतम संस्करण है
+Using ruvo {}	ruvo {} का उपयोग हो रहा है
