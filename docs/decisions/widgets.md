@@ -35,9 +35,11 @@
 
 ### 種類の定義
 
-OS は種類の一覧を、アプリを入れるときにマニフェストや拡張機能から読みます。実行中に増やす手段がないため、[コンパイラ](../../crates/ruvo-compiler/src/widgets.rs)がソースの `<WidgetElement>` から `name`、`title`、`size` を集め、CLI が登録します。値を固定の文字列に限るのはこのためです。
+OS は種類の一覧を、アプリを入れるときにマニフェストや拡張機能から読みます。実行中に増やす手段がないため、[コンパイラ](../../crates/ruvo-compiler/src/widgets.rs)がソースの `<WidgetElement>` から `name`、`kind`、`title`、`size` を集め、CLI が登録します。値を固定の文字列に限るのはこのためです。
 
 登録は `render()` の隣で行います。最初は画面の中に書く `<Widget>` にしていましたが、ウィジェットは画面の一部ではなく、置いた画面を閉じると更新が止まるため、登録の関数に替えました。渡す部品は 1 つで、そこから `<WidgetElement>` を並べて返します。種類ごとに登録する形と違い、複数のウィジェットが同じ state と effect を共有できます。
+
+WidgetKit では `kind` ごとに 1 つの `StaticConfiguration` を作り、`context.family` でデータ名を選びます。本体は保存後にデータ名を `kind` に変換して更新を依頼します。省略時はデータ名をそのまま使います。
 
 設定ファイルの `widgets` は、`Widgets.update()` だけを使う場合のために残します。
 

@@ -138,12 +138,21 @@ pub struct Build {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Widget {
+	/// WidgetKit でサイズをまとめる識別子。
+	pub kind: Option<String>,
 	/// アプリのコードで指定する名前。
 	pub name: String,
 	/// OS の追加画面で利用者に見せる名前。
 	pub title: String,
 	#[serde(default)]
 	pub size: WidgetSize,
+}
+
+impl Widget {
+	/// 指定のない場合は従来の登録名を保つ。
+	pub fn kind(&self) -> &str {
+		self.kind.as_deref().unwrap_or(&self.name)
+	}
 }
 
 /// 置いたときの最初の大きさ。
@@ -721,6 +730,7 @@ impl Config {
 
 		widgets.extend(defined.iter().map(|widget| Widget {
 			name: widget.name.clone(),
+			kind: widget.kind.clone(),
 			title: widget.title.clone(),
 			// 値は compiler が確かめている。
 			size: match widget.size.as_deref() {
@@ -843,6 +853,21 @@ fn check_widgets(widgets: &[Widget]) -> Result<()> {
 			!widgets[..index].iter().any(|other| other.name == *name),
 			"Duplicate widgets name: {name}"
 		);
+		let kind = widget.kind();
+		ensure!(
+			valid_text(kind, 255) && !kind.contains(['\u{fffe}', '\u{ffff}']),
+			"Widget kind must be 1 to 255 characters without surrounding spaces or control characters"
+		);
+		for other in widgets[..index].iter().filter(|other| other.kind() == kind) {
+			ensure!(
+				other.title == widget.title,
+				"Widgets of kind {kind} must use the same title"
+			);
+			ensure!(
+				other.size != widget.size,
+				"Duplicate size for widget kind {kind}"
+			);
+		}
 		ensure!(
 			valid_title(&widget.title),
 			"widgets title must be 1 to 60 characters, without surrounding spaces or control characters"
@@ -1028,6 +1053,7 @@ mod tests {
 	fn widgets_from_config_and_source() {
 		let define = |name: &str, size: Option<&str>| ruvo_compiler::WidgetDefinition {
 			name: name.into(),
+			kind: None,
 			title: "今日".into(),
 			size: size.map(str::to_string),
 		};

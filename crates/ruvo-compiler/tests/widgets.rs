@@ -16,6 +16,7 @@ fn compile(source: &str) -> Result<UpdateSet, Diagnostics> {
 fn widget(name: &str, title: &str, size: Option<&str>) -> WidgetDefinition {
 	WidgetDefinition {
 		name: name.into(),
+		kind: None,
 		title: title.into(),
 		size: size.map(str::to_string),
 	}

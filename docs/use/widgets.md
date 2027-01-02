@@ -80,15 +80,33 @@ render(App);
 | 属性 | 内容 |
 |---|---|
 | `name` | ウィジェットを区別する名前。英小文字で始まる 40 文字以内の英小文字、数字、`-`。ほかと重ねない |
+| `kind` | iOS・macOS の WidgetKit に登録する識別子。省略すると `name` と同じ |
 | `title` | ウィジェットを選ぶ画面に出る名前。60 文字まで |
 | `size` | 最初の大きさ。`small`（2 × 2 マス、既定）、`medium`（4 × 2）、`large`（4 × 4） |
 | 中身 | 一番外側の要素は 1 つ |
 
 - `registerWidget()` は、`render()` を呼ぶ `src/index.ts` に書きます。`src/index.ts` がなければ `src/App.tsx` の直下に書きます。
 - 個数の上限はありません。`<WidgetElement>` をまとめた自作の部品や `Provider` で囲んでもかまいません。
-- `name`、`title`、`size` は固定の文字列で書きます。ビルドのときに OS へ登録するため、変数や `{...props}` は使えません。同じ理由で、配列の `map()` から名前の違うウィジェットを作ることもできません。
+- `name`、`kind`、`title`、`size` は固定の文字列で書きます。ビルドのときに OS へ登録するため、変数や `{...props}` は使えません。同じ理由で、配列の `map()` から名前の違うウィジェットを作ることもできません。
 - `View` などの要素の中や、別の `<WidgetElement>` の中には書けません。`<WidgetElement>` の外に文字や要素も置けません。
 - 条件で返さないようにしても、選ぶ画面からは消えません。置かれているものは、最後の表示のまま残ります。
+
+### Apple のウィジェットを複数の大きさで登録する
+
+同じ `kind` と `title` で、サイズごとに異なる `name` を付けます。同じ種類に同じサイズを二度登録することはできません。既存のウィジェットを引き継ぐときは、以前の拡張機能の Bundle ID と WidgetKit の `kind`、対応サイズを保ってください。
+
+```tsx
+<>
+	<WidgetElement name="cups-small" kind="Cups" title="今日のお茶" size="small">
+		<Text>{cups.value} 杯</Text>
+	</WidgetElement>
+	<WidgetElement name="cups-medium" kind="Cups" title="今日のお茶" size="medium">
+		<Text>今日のお茶は {cups.value} 杯です</Text>
+	</WidgetElement>
+</>
+```
+
+表示データの保存と `Widgets.update` には各サイズの `name` を使います。WidgetKit は表示中のサイズに合うデータを読み、更新依頼は `kind` ごとに届きます。Android は従来どおり `name` ごとに登録します。
 
 ## 部品の中で使えるもの
 

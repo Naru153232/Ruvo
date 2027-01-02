@@ -11,41 +11,42 @@ struct Entry: TimelineEntry {
 
 /// 保存された中身を 1 件だけ渡す。次の更新は、アプリが頼んだときだけ行う。
 struct Provider: TimelineProvider {
-	let name: String
+	let variants: [(WidgetFamily, String)]
 	let application: String
 
 	/// 読み込みの間に見せる形を返す。
 	func placeholder(in context: Context) -> Entry {
-		entry()
+		entry(context.family)
 	}
 
 	/// 追加する画面の見本を返す。
 	func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-		completion(entry())
+		completion(entry(context.family))
 	}
 
 	/// 最後に保存された中身を、次の依頼まで表示し続ける。
 	func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-		completion(Timeline(entries: [entry()], policy: .never))
+		completion(Timeline(entries: [entry(context.family)], policy: .never))
 	}
 
-	/// 保存された中身を読む。
-	private func entry() -> Entry {
-		Entry(date: Date(), root: Element.load(name) ?? .placeholder(application))
+	/// 実際の表示サイズに対応するデータだけを読む。
+	private func entry(_ family: WidgetFamily) -> Entry {
+		let name = variants.first { $0.0 == family }?.1 ?? variants.first?.1
+		return Entry(date: Date(), root: name.flatMap(Element.load) ?? .placeholder(application))
 	}
 }
 
-/// 設定ファイルの 1 件に対応するウィジェットを作る。
+/// 同じ種類のサイズをまとめたウィジェットを作る。
 func makeWidget(
-	_ name: String, title: String, family: WidgetFamily, application: String
+	_ kind: String, title: String, variants: [(WidgetFamily, String)], application: String
 ) -> some WidgetConfiguration {
 	StaticConfiguration(
-		kind: name, provider: Provider(name: name, application: application)
+		kind: kind, provider: Provider(variants: variants, application: application)
 	) { entry in
 		RootView(root: entry.root)
 	}
 	.configurationDisplayName(title)
-	.supportedFamilies([family])
+	.supportedFamilies(variants.map { $0.0 })
 	.contentMarginsDisabled()
 }
 

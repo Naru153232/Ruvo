@@ -213,10 +213,12 @@ export const Widgets = {
 	},
 };
 
-/** ビルドのときに OS へ登録するので、`name`、`title`、`size` は固定の文字列で書く。 */
+/** ビルドのときに OS へ登録するので、`name`、`kind`、`title`、`size` は固定の文字列で書く。 */
 export type WidgetElementProps = {
 	/** 英小文字で始まる 40 文字以内の英小文字、数字、ハイフン。公開後は変えない。 */
 	name: string;
+	/** WidgetKit の種類。同じ種類を複数の大きさで登録できる。省略時は name。 */
+	kind?: string;
 	/** ウィジェットを選ぶ画面に出る名前。60 文字まで。 */
 	title: string;
 	/** 最初の大きさ。既定は `small`。 */

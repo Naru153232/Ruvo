@@ -197,6 +197,8 @@ export interface Config {
 	widgets?: readonly {
 		/** 英小文字で始まる英小文字、数字、ハイフン。`Widgets.update` に渡す。 */
 		name: string;
+		/** WidgetKit の種類。省略時は name。 */
+		kind?: string;
 		/** 追加する画面で利用者に見せる名前。 */
 		title: string;
 		/** 最初の大きさ。省略すると small。 */

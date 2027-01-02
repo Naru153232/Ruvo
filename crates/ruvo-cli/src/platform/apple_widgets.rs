@@ -138,6 +138,22 @@ pub(super) fn install(
 	}
 
 	sign(&appex, entitlements.as_deref())?;
+	// 本体の更新 API はデータ名を受け取る。WidgetKit への更新依頼だけ登録名に直す。
+	let kinds: std::collections::BTreeMap<_, _> = data
+		.widgets
+		.iter()
+		.filter_map(|w| w.kind.as_ref().map(|kind| (&w.name, kind)))
+		.collect();
+	if !kinds.is_empty() {
+		run(Command::new("plutil")
+			.args([
+				"-replace",
+				"RuvoWidgetKinds",
+				"-json",
+				&serde_json::to_string(&kinds)?,
+			])
+			.arg(plist))?;
+	}
 	let names: Vec<_> = data.widgets.iter().map(|widget| &widget.name).collect();
 	let names = serde_json::to_string(&names)?;
 
@@ -299,20 +315,32 @@ fn entry_source(widgets: &[Widget], application: &str, live: bool) -> String {
 	let mut items = Vec::new();
 	let mut types = String::new();
 
-	for (index, widget) in widgets.iter().enumerate() {
+	// 最初に現れた順で種類を並べ、各種類にサイズとデータ名の組を渡す。
+	let mut groups: Vec<(&str, &str, Vec<String>)> = Vec::new();
+	let mut indices = std::collections::BTreeMap::new();
+	for widget in widgets {
 		let family = match widget.size {
 			WidgetSize::Small => "systemSmall",
 			WidgetSize::Medium => "systemMedium",
 			WidgetSize::Large => "systemLarge",
 		};
-		let (name, title) = (literal(&widget.name), literal(&widget.title));
+		let index = *indices.entry(widget.kind()).or_insert_with(|| {
+			groups.push((widget.kind(), &widget.title, Vec::new()));
+			groups.len() - 1
+		});
+		groups[index]
+			.2
+			.push(format!("(.{family}, {})", literal(&widget.name)));
+	}
 
+	for (index, (kind, title, variants)) in groups.into_iter().enumerate() {
+		let (kind, title, variants) = (literal(kind), literal(title), variants.join(", "));
 		items.push(format!("Widget{index}()"));
 		types.push_str(&format!(
 			"\nstruct Widget{index}: Widget {{\n\
 			 \tvar body: some WidgetConfiguration {{\n\
 			 \t\tmakeWidget(\n\
-			 \t\t\t{name}, title: {title}, family: .{family}, application: {application})\n\
+			 \t\t\t{kind}, title: {title}, variants: [{variants}], application: {application})\n\
 			 \t}}\n}}\n"
 		));
 	}
@@ -472,6 +500,7 @@ mod tests {
 			let widgets: Vec<_> = (0..count)
 				.map(|index| Widget {
 					name: format!("w-{index}"),
+					kind: None,
 					title: "今日".into(),
 					size: WidgetSize::Small,
 				})
