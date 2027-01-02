@@ -191,3 +191,63 @@ test("代役の許可と記録はインスタンスごとに分離される", as
 	assert.deepEqual(a.posted, [sample]);
 	assert.deepEqual(b.posted, []);
 });
+
+test("予約は全件を先に検査し、許可済みなら識別子ごとに更新する", async () => {
+	const { permissions, notifications } = createNotificationMock("granted");
+	const at = Date.now() + 90000;
+	const first = { ...sample, at, id: "class.1", sound: true };
+	const second = { ...sample, at, id: "class.2" };
+
+	await assert.rejects(notifications.updateScheduled({ schedule: [first] }), { code: "denied" });
+	await permissions.request("notifications", { sound: true });
+	await notifications.updateScheduled({ schedule: [first, second] });
+	await assert.rejects(notifications.updateScheduled({
+		cancel: [second.id], schedule: [{ ...first, at: 0 }],
+	}), { code: "invalid" });
+	await assert.rejects(notifications.updateScheduled({ schedule: [first, first] }), { code: "invalid" });
+	assert.deepEqual(await notifications.getScheduled(), [
+		{ id: first.id, at, sound: true }, { id: second.id, at, sound: false },
+	]);
+	await notifications.updateScheduled({ cancel: [second.id], schedule: [{ ...first, at: at + 5000 }] });
+	assert.deepEqual(await notifications.getScheduled(), [{ id: first.id, at: at + 5000, sound: true }]);
+});
+
+test("予約から許可画面を開かず、応答を待ってから次を送り、中止後は送らない", async (t) => {
+	const original = engine.commit;
+	const ops: unknown[][] = [];
+	const at = Date.now() + 90000;
+	const plan = { cancel: ["old"], schedule: [{ ...sample, id: "one", at }, { ...sample, id: "two", at }] };
+	const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+	engine.hostInfo = { name: "ios", storage: false, notifications: true };
+	engine.commit = (batch) => { ops.push(...batch); };
+	t.after(() => { engine.commit = original; });
+
+	const refused = Notifications.updateScheduled(plan);
+
+	await tick();
+	engine.deviceResult!({ id: engine.deviceId!, value: "prompt" });
+	await assert.rejects(refused, { code: "denied" });
+	assert.deepEqual(ops.map((op) => op[2]), ["query"]);
+
+	const job = Notifications.updateScheduled(plan);
+
+	await tick();
+	engine.deviceResult!({ id: engine.deviceId!, value: "granted" });
+	await tick();
+	assert.deepEqual(ops.at(-1)?.slice(2), ["unschedule", "old"]);
+	engine.deviceResult!({ id: engine.deviceId!, value: null });
+	assert.equal(ops.at(-1)?.[2], "schedule");
+	const late = engine.deviceId!;
+
+	job.cancel();
+	await assert.rejects(job, { code: "cancelled" });
+	engine.deviceResult!({ id: late, value: null });
+	assert.equal(ops.filter((op) => op[2] === "schedule").length, 1);
+
+	const list = Notifications.getScheduled();
+
+	await tick();
+	engine.deviceResult!({ id: engine.deviceId!, value: JSON.stringify([["one", at, false]]) });
+	assert.deepEqual(await list, [{ id: "one", at, sound: false }]);
+});

@@ -230,3 +230,30 @@ fn rejects_invalid_commands() {
 	);
 	assert!(app.errors().is_empty());
 }
+
+/// SDK を経由しなくても、起動時に即時投稿や権限の要求はできない。未来の予約は許可を調べるホストに渡す。
+#[test]
+fn only_identified_future_notices_can_be_scheduled_without_a_gesture() {
+	let mut app = App::new();
+	let raw = r#"
+		const { commit } = globalThis.__ruvo;
+		globalThis.__ruvo.deviceResult = m => console.log(m.error ?? m.value);
+		const item = { id:"lecture", title:"講義", at:Date.now()+60000 };
+		commit([["create",1,"view"],["root",1],
+			["notification",1,"requestSound"],
+			["notification",2,"schedule",{...item, at:0},true],
+			["notification",3,"schedule",{...item, id:null},true],
+			["notification",4,"schedule",item,true]]);
+	"#;
+
+	app.update(vec![module("src/App.tsx", raw)], "");
+	let job = app.record.borrow_mut().notifications.pop().unwrap();
+
+	assert!(matches!(job.action, NotificationAction::Schedule(_, true)));
+	app.engine
+		.complete_notification(job.token, Ok(NotificationOutcome::Denied));
+	assert_eq!(
+		app.record.borrow().logs,
+		["denied", "invalid", "invalid", "denied"]
+	);
+}
