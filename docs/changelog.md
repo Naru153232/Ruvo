@@ -3,6 +3,7 @@
 ## 未公開
 
 - iOS の [Toolbar](use/toolbar.md#ios-の標準の帯) の上下の帯を、中身がボタンだけのときは OS の標準の `UINavigationBar` と `UIToolbar` にしました。`native={false}` で以前の表示になります。ビルドとテストはしていません。
+- 年と月を回して選ぶ [MonthPicker](use/select.md#monthpicker) を足しました。値は `YYYY-MM` です。iOS 17.4 以降は OS の年月の輪を下から出し、ほかは Ruvo の回す一覧を開きます。ビルドとテストはしていません。
 - `ComboBox` の候補を閉じる時、`Tab` と `BottomTab` の内容を切り替える時、`TreeView` の枝を閉じる時の退場を、アプリの CSS (`.ruvo-combo-list.ruvo-leaving`、`.ruvo-tab-pane.ruvo-tab-leaving`、`.ruvo-tree-row.ruvo-leaving`) で指定できるようにしました。指定しなければ、これまでどおりすぐに消えます。ビルドとテストはしていません。
 - iOS のガラスより手前の面を作れなかったときは、同じ内容でも次の描画で作り直すようにしました。ビルドと実機の確認はしていません。
 - ネイティブの[画像](use/image.md)を、表示する大きさに合わせて縮めて持つようにしました。拡大したときは元のファイルから展開し直し、画面外の画像は合計の上限を超えたら手放します。ビルドとテストはしていません。

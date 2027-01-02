@@ -179,6 +179,23 @@ OS の選択画面では、欄は一つになり、決めるボタンを押す�
 - Ruvo が描く `Select` は、[ContextMenu](context-menu.md) の `mode="dropdown"` と同じ位置の決め方で、欄の下か上に一覧を重ねて開きます。OS のメニューがある環境では、欄を基準に OS のメニューを開きます。候補を選ぶか、外側を押すか、Escape や戻る操作で閉じ、フォーカスを開くボタンに戻します。候補の間は Tab で移ります(矢印キーは未対応)。
 - `DatePicker` は、月の日数を超える日を末日にし、`minimumDate` と `maximumDate` の外は期間の端にします。
 
+## MonthPicker
+
+年と月を回して選びます。値は `YYYY-MM` です。
+
+```tsx
+import { MonthPicker, state } from "ruvo";
+
+const month = state("2027-01");
+
+<MonthPicker value={month.value} onChange={(next) => (month.value = next)} />;
+<MonthPicker display="wheel" value={month.value} onChange={(next) => (month.value = next)} />;
+```
+
+`value`、`onChange`、`onValueChange`、`minYear`、`maxYear`、`disabled`、`native` は `DatePicker` と同じです。`minimumDate` と `maximumDate` は `YYYY-MM`、`YYYY-MM-DD`、`Date` を指定できます。`display` は `"compact"` (押すと回す一覧を開く欄) か `"wheel"` (その場の回す一覧) です。
+
+`display` を省略すると、iOS 17.4 以降は OS の年月の輪を下から出します。ほかの OS は Ruvo の欄を押して回す一覧を開きます。実機では未確認です。
+
 ## React Native との違い
 
 `Picker` や `DateTimePicker` の `mode`、`display`、`is24Hour`、`locale`、`prompt`、`dropdownIconColor` はありません。12 時間か 24 時間かと、日付の書き方は端末の設定に合わせます。

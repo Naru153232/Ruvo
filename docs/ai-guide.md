@@ -96,6 +96,7 @@ export default function App(): JSXElement {
 | `SystemButton` `PasteButton` | `title` `variant` `destructive` `onPress` / `onPaste(text)` |
 | `Tabs` | 非推奨 (次の版で削除)。`Tab.View` と `Tab.Item` を使う |
 | `DatePicker` `TimePicker` | `value`（`YYYY-MM-DD` / `HH:MM`） `onChange(next)` `minimumDate` `maximumDate` `minuteStep` |
+| `MonthPicker` | 年月を回して選ぶ。`value`（`YYYY-MM`） `onChange(next)` `minimumDate` `maximumDate` `minYear` `maxYear` `display="compact" \| "wheel"` |
 | `Modal` `Dialog` `Sheet` `Drawer` | `visible` `onClose` `animationType` `transparent` `backdropColor`（`Drawer` は `side`） |
 | `BottomSheet` | `visible` `onClose` `detents={["auto", "half", "full"]}` `dismissible` `backdrop`（指で引ける面） |
 | `ContextMenu` `MenuButton` | `items={[{ label, onPress, disabled, destructive, checked }]}` `title`、`ContextMenu` は `mode="dropdown"` で押すと下に開く。iOS と Android の長押しは要素のプレビューを浮かせる (iOS は OS のメニュー。`preview` で中身を変更、`false` でプレビューなし)。dropdown と `MenuButton` の位置は `placement` (既定 `auto`) |
