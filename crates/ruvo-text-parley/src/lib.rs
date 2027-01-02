@@ -14,10 +14,11 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use parley::setting::Tag;
 use parley::{
-	Alignment, AlignmentOptions, BaseDirection, FontContext, FontFamily, FontStyle, FontWeight,
-	Language, LayoutContext, LineHeight, StyleRunBuilder, TextStyle as ParleyStyle, TextWrapMode,
-	WhiteSpaceCollapse,
+	Alignment, AlignmentOptions, BaseDirection, FontContext, FontFamily, FontFeature, FontFeatures,
+	FontStyle, FontWeight, Language, LayoutContext, LineHeight, StyleRunBuilder,
+	TextStyle as ParleyStyle, TextWrapMode, WhiteSpaceCollapse,
 };
 use ruvo_platform::{
 	Color, Exclusion, FontFace, FontFaceSource, Paragraph, Span, TextAlign, TextLayout, TextStyle,
@@ -443,6 +444,9 @@ impl ParleyText {
 	}
 }
 
+/// 数字の幅だけを書体側で揃える。計測と描画のどちらにも同じ指定を渡す。
+const TABULAR_NUMS: [FontFeature; 1] = [FontFeature::new(Tag::new(b"tnum"), 1)];
+
 /// 書式を Parley の値にする。飾り線は、配置の後に別に描く。
 fn parley_style(
 	style: &TextStyle,
@@ -457,6 +461,11 @@ fn parley_style(
 			false => FontStyle::Normal,
 		},
 		font_weight: FontWeight::new(style.weight.into()),
+		font_features: if style.tabular_nums {
+			FontFeatures::from(&TABULAR_NUMS)
+		} else {
+			FontFeatures::empty()
+		},
 		locale: language,
 		brush: style.color,
 		line_height: match style.line_height {

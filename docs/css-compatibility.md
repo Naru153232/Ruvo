@@ -58,6 +58,7 @@ Web でも同じエンジンがスタイルを計算します。利用可能な�
 | 対応 | `border*`(`border-style` は `solid` `dashed` `dotted` `double` `groove` `ridge` `inset` `outset`。`outline-style` も同じで、角の丸みに従う。`border-style` を書かない枠線は描かない)、`outline` `outline-width` `outline-style` `outline-color` `outline-offset`(輪郭は中身の後、位置を指定した子の前に描く) `opacity` `object-fit` `box-shadow` |
 | 対応 | 重なり順。`z-index` は位置を指定した要素と flex / grid の子に効く。`opacity` `transform` `filter` `backdrop-filter` `z-index` などが作る範囲の中で比べ、`order` も反映する |
 | 対応 | `border-radius`。`%` は縦横別に決まり、`40px / 10px` のように縦横を分けて書ける。影も角ごとの丸みに従う |
+| 一部 | `font-variant-numeric` は `normal` と `tabular-nums`。Parley で配置する文字で、書体の `tnum` を使う。[数字の幅を揃える](use/fonts.md#数字の幅を揃える) |
 | 対応 | `color` `font-family` `font-size` `font-weight` `font-style` `letter-spacing` `line-height` `text-align` `white-space` `text-overflow` |
 | 対応 | `white-space: pre` と `pre-wrap` のタブと、`tab-size`（空白の数か長さ）。間隔は、段落の最初の文字の書式で決まる。末尾の改行は行を増やさない(`textarea` を除く)。`text-overflow: ellipsis` は行ごとに省略する |
 | 対応 | `cursor` `visibility` `pointer-events` `transform-origin` |

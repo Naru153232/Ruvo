@@ -26,6 +26,17 @@ my-app/
 - `.woff` と `.woff2` は使えない。複数の書体をまとめた `.ttc` は Web では使えない。
 - 開発中にファイルを消しても、アプリを起動し直すまでは使えるままになる。
 
+## 数字の幅を揃える
+
+時刻や金額の桁を揃えるときは `font-variant-numeric: tabular-nums` を使う。子にも継承される。`normal` で書体の標準に戻る。
+
+```css
+.time { font-variant-numeric: tabular-nums; }
+.time .label { font-variant-numeric: normal; }
+```
+
+Ruvo が Parley で配置する文字に、選択中の書体の OpenType 機能 `tnum` を使う。日本語の書体や太さは変えない。機能を持たない書体、Web の Canvas、OS が独自に描く部品には適用されない。
+
 ## `@font-face`
 
 CSS で書体に別名や太さを指定するときは `@font-face` を使う。`url()` は CSS ファイルからの相対パスで、
