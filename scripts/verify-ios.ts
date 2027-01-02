@@ -45,7 +45,7 @@ const cases: Record<string, string> = {
 	counter: "testCounter", input: "testTyping", touch: "testTouches",
 	navigation: "testNavigation", device: "testPalette", preferences: "testStorage",
 	notifications: "testNotifications", denied: "testDenial", camera: "testCamera",
-	secrets: "testSecrets",
+	secrets: "testSecrets", glass: "testGlass",
 };
 const selected = process.argv.length > 3 ? process.argv.slice(3) : Object.keys(cases);
 
@@ -128,7 +128,11 @@ async function verify(root: string, id: string, apps: string[]): Promise<void> {
 		await development(root, id, "testSecretsDevelopmentRemain");
 	}
 
-	for (const [sample, target] of [["input", "InputTests"], ["navigation", "NavigationTests"]]) {
+	const checks = [
+		["input", "InputTests"], ["navigation", "NavigationTests"], ["glass", "GlassTests"],
+	];
+
+	for (const [sample, target] of checks) {
 		if (names.includes(sample)) {
 			// 画面の検査で保存された画面履歴やメモが残ると、最初の画面から始められない。
 			simulator("uninstall", id, "dev.ruvo.verify." + sample);

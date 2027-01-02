@@ -44,7 +44,7 @@ targets:
   RuvoAPI:
     type: bundle.unit-test
     platform: iOS
-    sources: [InputTests, NavigationTests]
+    sources: [InputTests, NavigationTests, GlassTests]
     dependencies:
       - target: Ruvo
     settings:

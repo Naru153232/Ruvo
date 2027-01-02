@@ -118,6 +118,33 @@ final class RuvoTests: XCTestCase {
 		visible(app.staticTexts["0"])
 	}
 
+	/// 吹き出しの内外と、通知の文字が重なるボタンを、実際の位置で押す。
+	func testGlass() {
+		let app = openSample("glass")
+		let center = CGVector(dx: 0.5, dy: 0.5)
+		let open = app.buttons["面を開く"]
+		let close = app.buttons["面を閉じる"]
+
+		visible(open)
+		open.tap()
+		visible(close)
+		close.coordinate(withNormalizedOffset: center).tap()
+		visible(app.staticTexts["内側を押した"])
+
+		open.tap()
+		visible(close)
+		app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
+		visible(app.staticTexts["外側を押した"])
+
+		app.buttons["通知する"].tap()
+		let message = app.staticTexts["保存しました"]
+		visible(message)
+		message.coordinate(withNormalizedOffset: center).tap()
+		visible(app.staticTexts["背面を押した"])
+		XCTAssertTrue(message.exists)
+		app.buttons["通知を消す"].tap()
+	}
+
 	/// 同時に二本の指を押した記録が残り、離すと触れている数だけがゼロに戻る。
 	func testTouches() {
 		let app = openSample("touch")

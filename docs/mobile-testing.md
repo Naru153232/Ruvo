@@ -18,6 +18,8 @@ xcodegen version
 node --experimental-strip-types scripts/verify-ios.ts
 ```
 
+`node --experimental-strip-types scripts/verify-ios.ts "" glass` で[ガラスの検査](../scripts/mobile/glass/App.tsx)だけを実行できます。吹き出しの内外と通知の背面をタップし、[同梱版のテスト](../scripts/mobile/ios/GlassTests/GlassTests.swift)で UIKit の表示を調べます。iOS 26 以降は既定の `Popover` と `showToast` に `UIGlassEffect` が重なり、`glass: false` の指定時や閉じた後には残らないことを確認します。iOS 26 より前はどちらの表示でも OS のガラスを使いません。
+
 iPad のトラックパッドの慣性は、[別のスクリプト](../scripts/verify-ios-trackpad.ts)が新しい iPad シミュレーターで調べます。まだ実行していません。入力欄の長押しのメニューは[こちら](../scripts/verify-ios-input-selection.ts)で調べます。これも未実行です。
 
 `xcresulttool get test-results summary` を使える Xcode、iOS 17 以降の iPhone シミュレーター、XcodeGen が必要です。[実行スクリプト](../scripts/verify-ios.ts) は、利用できる機種と OS を選び、データを引き継がずに新しい検査専用端末を作ります。指定がなければ、番号の付いた iPhone を折りたたみの機種より先に選びます。参照する機種と OS を指定するときは、引数に既存の端末の UDID を一つ渡します。元の端末上で操作しません。XCTest の一件の実行時間は既定 180 秒、上限 240 秒です。検査が終了処理で止まっても `xcodebuild` 一回につき 15 分で中断を要求します。選択した件数と実行結果の成功数を照合し、検査終了時に作成した端末だけを削除します。
