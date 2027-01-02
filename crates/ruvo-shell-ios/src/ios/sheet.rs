@@ -20,7 +20,7 @@ use objc2_ui_kit::{
 };
 use ruvo_platform::{Control, ControlEvent, NodeId, Point, PointerPhase, Rect};
 
-pub(super) use ruvo_shell_ios::presentation::take;
+pub(super) use ruvo_shell_ios::presentation::take_all;
 use ruvo_shell_ios::presentation::{Kind, heights};
 
 use super::controller::RootController;
@@ -203,8 +203,8 @@ impl RootController {
 	/// 背景を押したときは、現在の表示で閉じる操作を受け付けている場合にだけ知らせる。
 	fn request_close(&self, sender: &SheetScreen) {
 		let node = {
-			let slot = self.ivars().sheet.borrow();
-			let Some(sheet) = slot.as_ref() else {
+			let slot = self.ivars().sheets.borrow();
+			let Some(sheet) = slot.last() else {
 				return;
 			};
 
@@ -227,9 +227,9 @@ impl RootController {
 	/// 利用者が閉じた。描画面を戻してから、アプリに知らせる。
 	fn sheet_dismissed(&self, sender: &SheetScreen) {
 		let node = {
-			let mut slot = self.ivars().sheet.borrow_mut();
+			let mut slot = self.ivars().sheets.borrow_mut();
 			let Some(sheet) = slot
-				.as_mut()
+				.last_mut()
 				.filter(|sheet| sheet.phase == Phase::Open && std::ptr::eq(&*sheet.screen, sender))
 			else {
 				return;
@@ -249,9 +249,9 @@ impl RootController {
 	/// 利用者が選んだ高さをアプリに知らせる。値は番号に 2 を足して、閉じる通知と分ける。
 	fn detent_selected(&self, sender: &SheetScreen, index: usize) {
 		let node = {
-			let mut slot = self.ivars().sheet.borrow_mut();
+			let mut slot = self.ivars().sheets.borrow_mut();
 			let Some(sheet) = slot
-				.as_mut()
+				.last_mut()
 				.filter(|sheet| sheet.phase == Phase::Open && std::ptr::eq(&*sheet.screen, sender))
 			else {
 				return;
@@ -269,8 +269,8 @@ impl RootController {
 
 	/// シートが開いている間の、移す前の安全な範囲。
 	pub(super) fn sheet_insets(&self) -> Option<UIEdgeInsets> {
-		(self.ivars().sheet.try_borrow().ok())?
-			.as_ref()
+		(self.ivars().sheets.try_borrow().ok())?
+			.first()
 			.map(|sheet| sheet.insets)
 	}
 
@@ -278,8 +278,8 @@ impl RootController {
 	///
 	/// いちばん高い位置の上向き、中身をスクロールした後の下向き、横向きは、中身の操作にする。
 	pub(super) fn sheet_allows(&self, recognizer: &UIGestureRecognizer) -> Option<bool> {
-		let slot = self.ivars().sheet.try_borrow().ok()?;
-		let sheet = slot.as_ref().filter(|sheet| sheet.phase == Phase::Open)?;
+		let slot = self.ivars().sheets.try_borrow().ok()?;
+		let sheet = slot.last().filter(|sheet| sheet.phase == Phase::Open)?;
 
 		if sheet.screen.ivars().kind != Kind::Sheet
 			|| !recognizer.isKindOfClass(UIPanGestureRecognizer::class())

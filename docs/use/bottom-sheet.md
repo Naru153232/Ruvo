@@ -25,6 +25,35 @@ export default function App() {
 
 [View の props](view.md) も使えます。
 
+## iOS で親の上にもう一枚開く
+
+iOS 16 以降では、親の `visible` を `true` に保ち、親を開いた後の操作で子を開きます。親の後に子を置き、両方とも標準のシートと背景を使います。子の `onClose` では子だけを閉じます。
+
+```tsx
+import { BottomSheet, Button, Input, View, state } from "ruvo";
+
+const editing = state(false);
+const choosing = state(false);
+
+/** 名前を編集している途中で別の設定を開く。 */
+export default function Editor() {
+	return (
+		<View>
+			<Button onPress={() => (editing.value = true)}>編集</Button>
+			<BottomSheet visible={editing.value} onClose={() => (editing.value = false)}>
+				<Input placeholder="名前" />
+				<Button onPress={() => (choosing.value = true)}>設定を開く</Button>
+			</BottomSheet>
+			<BottomSheet visible={choosing.value} onClose={() => (choosing.value = false)}>
+				<Button onPress={() => (choosing.value = false)}>戻る</Button>
+			</BottomSheet>
+		</View>
+	);
+}
+```
+
+子を開いている間、親は開く直前の静止表示になり、操作と読み上げは子に限られます。親の要素を取り除いたり `key` を変えたりしなければ、入力値やスクロール位置を保持できます。子を開く直前のフォーカス先が親に残っていて操作可能な場合は、そこへ戻します。
+
 ## Props
 
 ### `onShow` `onDismiss`

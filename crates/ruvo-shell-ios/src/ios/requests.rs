@@ -61,7 +61,7 @@ impl RootController {
 	pub(super) fn drive_now<R>(&self, action: impl FnOnce(&mut Host) -> R) -> Option<R> {
 		let (result, work) = self.collect(action)?;
 
-		self.apply(work);
+		self.apply(work, None);
 		Some(result)
 	}
 
@@ -104,9 +104,7 @@ impl RootController {
 		}) else {
 			return self.pause_idle_clock();
 		};
-		let after = frame.map(|frame| self.present(frame));
-
-		self.apply(work);
+		let after = self.apply(work, frame);
 
 		if let Some((top, children, nodes)) = after {
 			self.show_glass_children(children);
@@ -185,20 +183,28 @@ impl RootController {
 	}
 
 	/// 依頼を UIKit に反映する。ここからは UIKit が Engine を読み返してもよい。
-	fn apply(&self, work: Work) {
-		let Work { requests, back } = work;
+	fn apply(&self, work: Work, frame: Option<Frame>) -> Option<After> {
+		let Work { mut requests, back } = work;
+		let sheets = requests.overlays.as_mut().map(super::sheet::take_all);
+		// 背面のガラスや入力欄を差し替える前に、新しい面が必要とする写しだけを取る。
+		let snapshot = sheets
+			.as_deref()
+			.and_then(|panels| self.sheet_snapshot(panels));
+		let after = frame.map(|frame| self.present(frame));
 
 		self.sync_back(back);
-
 		let changed = requests.overlays.is_some();
-		let mut sheet = None;
-		let leaving = requests.overlays.map(|mut list| {
-			sheet = super::sheet::take(&mut list);
-			self.apply_overlays(list)
-		});
-
-		if changed {
-			self.sync_sheet(sheet);
+		let leaving = requests.overlays.map(|list| self.apply_overlays(list));
+		if let Some(sheets) = sheets {
+			let depth = self.ivars().sheets.borrow().len();
+			self.sync_sheet(sheets, snapshot);
+			// 入力先の変更が届く場合は、閉じた子のキーボードを出し直さない。
+			if self.ivars().sheets.borrow().len() < depth
+				&& requests.text_input.is_none()
+				&& !self.ivars().typing.get()
+			{
+				self.restore_input();
+			}
 		}
 
 		if let Some(time) = requests.wake {
@@ -280,6 +286,7 @@ impl RootController {
 
 		#[cfg(feature = "services")]
 		ruvo_services_apple::apply_services!(self, requests);
+		after
 	}
 
 	/// OS 固有の機能を Swift のライブラリに渡す。画面は弱参照で借り、閉じた画面を生かさない。

@@ -15,18 +15,33 @@ pub enum Kind {
 	Right,
 }
 
-/// 開いている面のうち最前面のものを優先する。退場中の印も含め、印自体は部品にしない。
-/// 動画のレイヤーを含む他の部品は、順番を変えずに一覧に残す。
-pub fn take<T>(list: &mut Vec<(Overlay, T)>) -> Option<Overlay> {
+/// 奥から手前の順で表示指示を取り出す。背面に隠れた親の印も残す。
+pub fn take_all<T>(list: &mut Vec<(Overlay, T)>) -> Vec<Overlay> {
 	list.extract_if(.., |(overlay, _)| {
 		matches!(&overlay.content, OverlayContent::Control(c) if c.kind == ControlKind::Sheet)
 	})
-	.max_by_key(|(overlay, _)| {
-		let open = matches!(&overlay.content, OverlayContent::Control(c) if c.text != "closing");
-
-		(open, overlay.visible)
-	})
 	.map(|(overlay, _)| overlay)
+	.collect()
+}
+
+/// 開いている面のうち最前面のものを優先する。退場中の印も含め、印自体は部品にしない。
+/// 動画のレイヤーを含む他の部品は、順番を変えずに一覧に残す。
+pub fn take<T>(list: &mut Vec<(Overlay, T)>) -> Option<Overlay> {
+	let mut panels = take_all(list);
+	let index = foremost(&panels)?;
+	Some(panels.swap_remove(index))
+}
+
+/// 退場中の面より開いている面、背後の面より見える面を優先する。
+pub fn foremost(panels: &[Overlay]) -> Option<usize> {
+	panels
+		.iter()
+		.enumerate()
+		.max_by_key(|(_, panel)| {
+			let open = matches!(&panel.content, OverlayContent::Control(c) if c.text != "closing");
+			(open, panel.visible)
+		})
+		.map(|(index, _)| index)
 }
 
 /// 止まる高さを読む。中身の高さが分かる前の 0 があるときは空にする。

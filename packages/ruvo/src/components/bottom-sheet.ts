@@ -243,7 +243,9 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 			// 自動の高さが未確定の間は配置だけを行い、開く前の写しに中身を混ぜない。
 			"data-sheet-measuring": lowest === 0 ? "true" : undefined,
 			ruvoBack: closing ? undefined : true,
-			"data-ruvo-modal": closing ? undefined : true,
+			// UIKit の退場中に親へ入力が移らないよう、取り外すまで最前面の範囲を保つ。
+			"data-ruvo-modal": true,
+			"data-native-sheet": "true",
 			onPress: (event: ClickEvent) => event.stopPropagation(),
 			onKeyDown: (event: KeyEvent) => {
 				if (event.key === "Escape" || event.key === "GoBack") {
