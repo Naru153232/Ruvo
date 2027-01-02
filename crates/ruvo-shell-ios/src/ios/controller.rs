@@ -43,7 +43,10 @@ pub struct Ivars {
 	pub events: ruvo_host_apple::Events<RootController, Host>,
 	/// OS の起動画面から最初の描画まで表示する、入力を受けない子画面。
 	#[cfg(not(feature = "development"))]
-	pub(super) launch: Cell<Option<Retained<UIViewController>>>,
+	pub(super) launch: RefCell<Option<Retained<UIViewController>>>,
+	/// 起動画面を Core Animation に渡したことを一度だけ受け取る。
+	#[cfg(not(feature = "development"))]
+	pub(super) launch_update: RefCell<Option<Retained<objc2_ui_kit::UIUpdateLink>>>,
 	/// 描画面の上で動かすレイヤー。Engine を借りていないときだけ取り付ける。
 	pub(super) moving: RefCell<Option<super::moving::Moving>>,
 	#[cfg(feature = "development")]
@@ -410,7 +413,9 @@ impl RootController {
 		let this = Self::alloc(mtm).set_ivars(Ivars {
 			events: Default::default(),
 			#[cfg(not(feature = "development"))]
-			launch: Cell::new(None),
+			launch: RefCell::default(),
+			#[cfg(not(feature = "development"))]
+			launch_update: RefCell::default(),
 			moving: RefCell::default(),
 			#[cfg(feature = "development")]
 			link: RefCell::new(None),
@@ -564,6 +569,9 @@ impl RootController {
 		let link = self.ivars().link.borrow().clone();
 
 		if state == Lifecycle::Background {
+			// 背面に移ると画面更新が止まる。起動途中ならその通知を待たずに続ける。
+			#[cfg(not(feature = "development"))]
+			self.start_after_launch();
 			#[cfg(feature = "development")]
 			if let Some(link) = link {
 				link.pause();
@@ -598,6 +606,10 @@ impl RootController {
 	/// 先に届いた入力と表示の反映を終えてから、タイマーと画面を解放する。
 	fn stop(&self) {
 		self.ivars().closed.set(true);
+		#[cfg(not(feature = "development"))]
+		if let Some(update) = self.ivars().launch_update.take() {
+			update.setEnabled(false);
+		}
 
 		#[cfg(feature = "camera")]
 		self.abandon_camera();

@@ -60,6 +60,7 @@ use ruvo_render_apple as surface;
 
 /// UIKit のアプリを起動する。
 pub fn run() {
+	startup::launch_mark("main");
 	let Some(mtm) = MainThreadMarker::new() else {
 		eprintln!("{}", msg!("thread.main_only"));
 		return;

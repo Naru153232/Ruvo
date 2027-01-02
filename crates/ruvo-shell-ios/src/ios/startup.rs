@@ -12,12 +12,9 @@ use std::rc::Rc;
 #[cfg(feature = "development")]
 use std::sync::Arc;
 
-#[cfg(feature = "development")]
 use dispatch2::{DispatchQueue, MainThreadBound};
 use objc2::rc::Weak;
-use objc2::{DefinedClass, Message, sel};
-#[cfg(feature = "development")]
-use objc2::{MainThreadMarker, MainThreadOnly};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, sel};
 use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes};
 use objc2_quartz_core::CADisplayLink;
 #[cfg(feature = "development")]
@@ -29,10 +26,33 @@ use ruvo_protocol::ServerMessage;
 use super::controller::RootController;
 use super::host::Host;
 
+/// シミュレーターで明示された場合だけ起動の区間を記録する。アプリのデータは出力しない。
+pub(super) fn launch_mark(phase: &'static str) {
+	use std::sync::OnceLock;
+	use std::time::Instant;
+
+	if !cfg!(target_abi = "sim") {
+		return;
+	}
+	static START: OnceLock<Option<Instant>> = OnceLock::new();
+	if let Some(start) = START.get_or_init(|| {
+		(std::env::var("RUVO_LAUNCH_TIMING").as_deref() == Ok("1")).then(Instant::now)
+	}) {
+		eprintln!(
+			"[ruvo launch] {:.1}ms {phase}",
+			start.elapsed().as_secs_f64() * 1000.0
+		);
+	}
+}
+
 impl RootController {
 	/// Engine を作り、開発時だけサーバーにつなぐ。失敗しても、画面の大きさが変わるたびに
 	/// やり直すことはしない。
 	pub fn start(&self, viewport: Viewport) {
+		#[cfg(not(feature = "development"))]
+		if self.wait_for_launch() {
+			return;
+		}
 		self.in_order(move |screen| screen.start_now(viewport));
 	}
 
@@ -61,6 +81,7 @@ impl RootController {
 			}
 		};
 
+		launch_mark("engine-start");
 		match Host::new(
 			viewport,
 			#[cfg(feature = "media")]
@@ -69,6 +90,7 @@ impl RootController {
 			link.clone(),
 		) {
 			Ok(host) => {
+				launch_mark("engine-ready");
 				self.ivars().events.install(host);
 
 				#[cfg(feature = "development")]
@@ -80,6 +102,11 @@ impl RootController {
 
 				self.drive_now(|host| {
 					host.engine.handle(Event::Lifecycle(state));
+					// 起動画面を待つ間に前面へ移った場合、先に届いた通知を補う。
+					#[cfg(not(feature = "development"))]
+					if state == ruvo_platform::Lifecycle::Active {
+						host.engine.handle(Event::WindowFocus(true));
+					}
 				});
 				self.flush_links();
 				#[cfg(feature = "notifications")]
@@ -199,7 +226,6 @@ impl RootController {
 	/// OS が起動画面を外しても、最初の画素が届くまでは同じ Storyboard を表示する。
 	#[allow(deprecated)] // UIStoryboard の非推奨指定は visionOS 向け。このホストは iOS 専用。
 	pub(super) fn show_launch(&self, container: &objc2_ui_kit::UIView) {
-		use objc2::MainThreadOnly;
 		use objc2_foundation::{NSBundle, NSString};
 		use objc2_ui_kit::{NSObjectUIAccessibility, UIStoryboard, UIViewAutoresizing};
 
@@ -235,12 +261,80 @@ impl RootController {
 		);
 		container.addSubview(&view);
 		screen.didMoveToParentViewController(Some(self));
-		self.ivars().launch.set(Some(screen));
+		self.ivars().launch.replace(Some(screen));
+		launch_mark("storyboard-attached");
+	}
+
+	/// 初回のレイアウト内で JS を評価すると、起動画面もその完了まで表示されない。
+	/// iOS 18 以降では最初の画面更新を送った後に一度だけ初期化を予約する。
+	fn wait_for_launch(&self) -> bool {
+		use block2::RcBlock;
+		use objc2_ui_kit::{UIUpdateActionPhase, UIUpdateInfo, UIUpdateLink};
+		use std::ptr::NonNull;
+
+		let state = self.ivars();
+		if state.launch_update.borrow().is_some() {
+			return true;
+		}
+		if state.launch.borrow().is_none()
+			|| state.display_link.borrow().is_some()
+			|| state.lifecycle.get() == ruvo_platform::Lifecycle::Background
+			|| state.closed.get()
+			|| !objc2::available!(ios = 18.0, ..)
+		{
+			return false;
+		}
+
+		let link = UIUpdateLink::updateLinkForView(self.text_view());
+		let controller = Weak::from_retained(&self.retain());
+		let committed = RcBlock::new(move |_: NonNull<UIUpdateLink>, _: NonNull<UIUpdateInfo>| {
+			ruvo_host_apple::callback(|| {
+				let Some(owner) = controller.load() else {
+					return;
+				};
+				let Some(link) = owner.ivars().launch_update.borrow().clone() else {
+					return;
+				};
+				link.setEnabled(false);
+				launch_mark("storyboard-committed");
+				// UIKit の更新処理を抜けてからメインスレッドで起動する。
+				let screen = MainThreadBound::new(controller.clone(), owner.mtm());
+				DispatchQueue::main().exec_async(move || {
+					ruvo_host_apple::callback(|| {
+						if let Some(mtm) = MainThreadMarker::new()
+							&& let Some(owner) = screen.get(mtm).load()
+						{
+							owner.start_after_launch();
+						}
+					});
+				});
+			});
+		});
+		link.addActionToPhase_handler(
+			&UIUpdateActionPhase::afterCATransactionCommit(self.mtm()),
+			&committed,
+		);
+		state.launch_update.replace(Some(link.clone()));
+		link.setRequiresContinuousUpdates(true);
+		link.setEnabled(true);
+		true
+	}
+
+	/// 閉じた画面では起動しない。待機中の回転やセーフエリアの変化は最新値だけを使う。
+	pub(super) fn start_after_launch(&self) {
+		let Some(link) = self.ivars().launch_update.take() else {
+			return;
+		};
+		link.setEnabled(false);
+		if let Some(viewport) = self.ivars().viewport.get() {
+			self.in_order(move |screen| screen.start_now(viewport));
+		}
 	}
 
 	/// 最初の描画と同じ更新で外す。起動できなかったときはエラー表示を隠さない。
 	pub(super) fn finish_launch(&self) {
 		if let Some(screen) = self.ivars().launch.take() {
+			launch_mark("storyboard-removed");
 			screen.willMoveToParentViewController(None);
 			if let Some(view) = screen.viewIfLoaded() {
 				view.removeFromSuperview();
