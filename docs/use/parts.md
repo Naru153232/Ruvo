@@ -26,13 +26,13 @@ import styles from "./App.module.css";
 }
 ```
 
-- `classNames` と `styles` を指定した部品は、OS の部品ではなく Ruvo が描きます。OS の部品の中には指定が届かないためです。CSS のクラス名だけで変えるときは、部品に `native={false}` を指定します。
+- `classNames` や `styles` を指定した部分は Ruvo が描きます。OS の部品の中には指定が届かないためです。CSS のクラス名だけで変えるときは、部品に `native={false}` を指定します。
 - 部品の外側は、これまでどおり `className` と `style` で変えます。
 - `Spinner` の弧、円の `Progress`、`Rating` の星のように線で描く部分の色は、部品の `color` か CSS の `color` で変えます。輪の下地の色は、CSS の変数 `--ruvo-track-color` で変えます。
 - `Alert` や `showToast` のように関数で出すものは、`classNames` を指定できません。CSS に `.ruvo-toast`、`.ruvo-dialog-panel`、`.ruvo-action` などを書きます。OS の表示にしないときは `native: false` を指定します。
 - `Spinner`、`Rating`、円の `Progress` の大きさは、`size` などの部品の指定で変えます。CSS で広げても、描く線の大きさは変わりません。
 - 入力欄の案内の文字と選んだ範囲は `::placeholder` と `::selection`、スクロールバーの色は `scrollbar-color` で変えます。[スタイル](styles.md) を見てください。
-- `TimePicker`、`DatePicker`、`DateTimePicker` の指定は、開いた面の暦、回す一覧、候補の一覧にも届きます。
+- `TimePicker`、`DatePicker`、`DateTimePicker` の指定は、Ruvo が描く暦、回す一覧、候補の一覧にも届きます。iOS で `display` を省略し、`trigger` や `band` だけを指定した場合、欄を Ruvo が描き、選択画面は iOS 標準のものを開きます。手動の一覧を開くには `native={false}` を指定します。
 - `WheelPicker` の行の高さ (`.ruvo-wheel-item`) と全体の高さ (`.ruvo-wheel`) を変えると、中央の帯と止まる位置も合わせます。
 - 指定はその部品の中だけに効きます。同じ部品を入れ子にしても、外側の指定は内側に届きません。
 

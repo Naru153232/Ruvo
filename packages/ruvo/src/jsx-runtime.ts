@@ -92,7 +92,7 @@ export function memo<P>(
 /** JSX 要素を作る。 */
 /**
  * 部品の中の部分ごとの指定。`classNames` はクラスを足し、`styles` は部品が決めた宣言より優先する。
- * 指定した部品は、OS の部品ではなく Ruvo が描く。
+ * 指定した部分を Ruvo が描く。別の画面で開く OS の部品を併用できる場合がある。
  */
 export type Parts<Slot extends string> = {
 	classNames?: Partial<Record<Slot, string>>;
@@ -100,11 +100,21 @@ export type Parts<Slot extends string> = {
 };
 
 /** 部品が持つ部分の名前と、その要素のクラス。 */
-export type PartTable = { $$parts?: Record<string, string>; $$native?: boolean };
+export type PartTable = {
+	$$parts?: Record<string, string>;
+	$$native?: boolean;
+	/** 指定した部分を Ruvo が描くまま、別の部分で OS の表示を使えるか。 */
+	$$keepNative?: (props: VNode["props"], parts: readonly string[]) => boolean;
+};
 
 /** 部品に部分の指定を受け付けさせる。`native` は `native` の指定を持つ部品で `true` にする。 */
-export function withParts(component: unknown, parts: Record<string, string>, native = false): void {
-	Object.assign(component as PartTable, { $$parts: parts, $$native: native });
+export function withParts(
+	component: unknown, parts: Record<string, string>, native = false,
+	keepNative?: PartTable["$$keepNative"],
+): void {
+	Object.assign(component as PartTable, {
+		$$parts: parts, $$native: native, $$keepNative: keepNative,
+	});
 }
 
 export function jsx(type: VNode["type"], props: Record<string, any>, key?: Key): VNode {

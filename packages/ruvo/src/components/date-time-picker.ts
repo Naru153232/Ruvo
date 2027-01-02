@@ -7,7 +7,7 @@ import { jsx } from "ruvo/jsx-runtime";
 import type { Component, ElementProps } from "ruvo/jsx-runtime";
 import { dayText, isDay, MonthGrid } from "ruvo/month-grid";
 import { nativeControl } from "ruvo/native-control";
-import { DatePicker, TimePicker } from "ruvo/picker";
+import { DatePicker, keepPickerDialog, TimePicker } from "ruvo/picker";
 import { styleText } from "ruvo/props";
 
 type ViewProps = Omit<ElementProps["view"], "children" | "onChange">;
@@ -136,5 +136,7 @@ export const MultiDatePicker: Component<MultiDatePickerProps> = (props) => {
 	});
 };
 
-withParts(DateTimePicker, { ...CALENDAR_PARTS, ...POPUP_PARTS, ...LIST_PARTS }, true);
+withParts(DateTimePicker, {
+	...CALENDAR_PARTS, ...POPUP_PARTS, ...LIST_PARTS,
+}, true, keepPickerDialog);
 withParts(MultiDatePicker, CALENDAR_PARTS, true);

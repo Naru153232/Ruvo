@@ -88,6 +88,7 @@ export default function App() {
 
 ## 動き
 
+- iOS で `DateTimePicker` の `display` を省略すると、欄を押して日付は標準の暦、時刻は標準の輪で選びます。`styles` や `classNames` で `trigger` と `band` の一方か両方だけを指定しても同じです。`band` は Ruvo の輪を表示したときに使います。手動の一覧を開くには `native={false}` を指定します。
 - `compact` の面は、開いている間に無効にすると閉じます。
 - OS の部品があるホストではそれを重ね、なければ Ruvo が描きます。`native={false}` のときと、ほかの要素に隠れる間も Ruvo が描きます。CSS で見た目を作るときは `native={false}` を指定します。
 - 暦は前の月と次の月のボタンを持ちます。曜日と月の名前は `Intl` で書き、`Intl` のない環境では数字にします。週の始まりは言語と地域に合わせます。
