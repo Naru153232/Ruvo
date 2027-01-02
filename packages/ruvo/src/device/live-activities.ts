@@ -1,5 +1,5 @@
 // ライブアクティビティ: ロック画面と Dynamic Island に出す、続いている出来事の表示 (iOS 16.2 以降)。
-import { callNative, mapTask, nativeAvailable, onHeldEvent, toMillis } from "ruvo/native";
+import { callNative, mapTask, nativeAvailable, onHeldEvent, onStoredEvent, toMillis } from "ruvo/native";
 import type { DeviceTask } from "ruvo/operation";
 
 /** 表示する内容。全体で 4 KB まで。 */
@@ -106,7 +106,7 @@ export const LiveActivities = {
 	 * `completeAction` を呼ぶまで端末に残り、もう一度届くことがある。
 	 */
 	onAction: (listener: (event: LiveActivityPress) => void): (() => void) =>
-		onHeldEvent("liveActivities", "action", listener),
+		onStoredEvent("liveActivities", "action", listener),
 	completeAction: (eventId: string): DeviceTask<boolean> =>
 		callNative("liveActivities", "completeAction", { eventId }),
 	/** 状態の変化 (利用者が消したなど)。 */
