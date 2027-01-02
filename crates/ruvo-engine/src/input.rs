@@ -12,6 +12,7 @@ mod press;
 mod release;
 
 pub use context_menu::ContextMenu;
+pub use control::watch_control_drag;
 
 use crate::css::style::Display;
 use crate::engine::Engine;

@@ -428,6 +428,29 @@ fn drags_over_a_control_scroll_the_list() {
 	}
 }
 
+/// 暦と輪は左端からの戻る操作を除き、指を置いたときから OS だけが動きを見る。
+#[test]
+fn calendars_and_wheels_skip_the_parent_drag_recognizer() {
+	for kind in [
+		ControlKind::Wheel,
+		ControlKind::Date,
+		ControlKind::Time,
+		ControlKind::DateTime,
+		ControlKind::Days,
+	] {
+		assert!(!ruvo_engine::watch_control_drag(kind, 25.0), "{kind:?}");
+		assert!(ruvo_engine::watch_control_drag(kind, 24.0), "{kind:?}");
+	}
+
+	for kind in [
+		ControlKind::Slider,
+		ControlKind::Switch,
+		ControlKind::Button,
+	] {
+		assert!(ruvo_engine::watch_control_drag(kind, 130.0), "{kind:?}");
+	}
+}
+
 /// SDK が指で戻す画面では、左の端から内側へ引いた指を、横に動く部品より戻る操作に使う。
 #[test]
 fn edge_drags_over_a_control_go_back() {
