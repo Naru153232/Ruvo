@@ -198,7 +198,11 @@ yarn 2 は、yarn 自体が TypeScript 5 をインストールできません（
 
 `dev`、`build`、`check`、`lint`、`test`、`setup`、`update` は、始める前に npm の最新版を調べます（待つのは最大 1.5 秒）。新しい版があれば、npm、bun、pnpm、yarn でグローバルに入れた CLI を、入れた方法で更新してから実行します。プロジェクトの依存に入れた CLI は、知らせるだけです。`ruvo init` で作ったアプリ（package.json の `"ruvoSdk": "cli"`）と `@latest` で依存するアプリは、SDK も CLI の版まで更新します。版を指定したほかの依存は変えません。クローンから入れた CLI は、手元の SDK を使います。CLI が変わると、次の `dev` は開発ホストをビルドし直します。
 
-オフラインのとき、`--json`、`--frozen`、環境変数 `CI`、`RUVO_NO_UPDATE` があるときは、更新せずに進みます。`--help`、`-h`、`--version` で説明や版を表示する場合も更新しません。クローンの本体を更新するのは、明示的に `ruvo update` や `ruvo upgrade` を実行したときです。
+オフラインのとき、`--json`、`--frozen`、環境変数 `CI`、`RUVO_NO_UPDATE` があるときは、更新せずに進みます。`--help`、`-h`、`--version` で説明や版を表示する場合も更新しません。
+
+クローンからインストールした場合も、`ruvo dev ios` などの起動前に配信元を確認します。対象は `dev`、`build`、`check`、`lint`、`test`、`setup` です。Windows 以外の Cargo のインストール先で、`origin/main` を追跡する `main` に手元の変更や未送信コミットがない場合に限ります。配信元の確認は最大 1.5 秒です。新しいコミットがあれば早送りで取り込み、CLI を入れ直して同じ引数で一度だけ起動します。手動で取り込んだ変更も対象です。更新できなかった場合は手元の本体で続けます。
+
+作業用ブランチ、`--source`、`RUVO_SOURCE`、`RUVO_BIN`、`RUVO_NO_INSTALL` の指定時もクローンの起動時更新を省きます。手動で CLI を更新するには `ruvo upgrade` を実行してください。
 
 `ruvo update` で CLI が直接編集するのは `package.json` の `dependencies.ruvo` と `ruvoSdk` です。最初の依存更新が失敗したときは、更新のために先に変えた指定を元に戻します。途中でほかの変更が入った場合は上書きしません。
 

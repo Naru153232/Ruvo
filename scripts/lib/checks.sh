@@ -44,6 +44,8 @@ check_cli() {
 	if cargo build --locked -p ruvo-cli; then
 		check upgrade node --experimental-strip-types scripts/verify-upgrade.ts \
 			"${CARGO_TARGET_DIR:-target}/debug/ruvo"
+		check startup-update node --experimental-strip-types scripts/verify-startup-update.ts \
+			"${CARGO_TARGET_DIR:-target}/debug/ruvo"
 		check update-packages node --experimental-strip-types scripts/verify-update-packages.ts \
 			"${CARGO_TARGET_DIR:-target}/debug/ruvo"
 	else

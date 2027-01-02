@@ -59,7 +59,8 @@ fn words(words: &[&str]) -> Vec<OsString> {
 	words.iter().map(OsString::from).collect()
 }
 
-fn cargo_home() -> Option<PathBuf> {
+/// Cargo の本体を入れる既定のルート。
+pub(crate) fn cargo_home() -> Option<PathBuf> {
 	env::var_os("CARGO_HOME")
 		.map(PathBuf::from)
 		.or_else(|| env::home_dir().map(|home| home.join(".cargo")))

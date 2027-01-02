@@ -75,7 +75,8 @@ async function invoke(
 				assert.deepEqual([...argv], calls.restarted ? [script, ...args] : args);
 
 				if (calls.restarted) {
-					assert.equal(opts.env.RUVO_NO_UPDATE, "1");
+					assert.equal(opts.env.RUVO_NO_UPDATE, undefined);
+					assert.equal(opts.env.RUVO_CLI_RESTARTED, "1");
 				} else if (development) {
 					assert.equal(program, env.RUVO_BIN || devBinary);
 					assert.equal(opts.env.RUVO_SOURCE, undefined);
@@ -166,6 +167,7 @@ assert.deepEqual(await invoke(["upgrade"], {}, false, ""), {
 });
 
 for (const args of [
+	["dev", "ios"], ["dev", "ios", "android", "--root", "my app"], ["build", "web"], ["check"],
 	["update"], ["--package-manager", "npm", "update"], ["update", "--package-manager", "npm"],
 	["--yes", "--package-manager=pnpm", "update"], ["--source", "update", "check"],
 ]) {
@@ -180,6 +182,12 @@ for (const args of [
 	assert.deepEqual(await invoke(args), skipped, args.join(" "));
 }
 
+for (const key of ["CI", "RUVO_NO_UPDATE", "RUVO_NO_INSTALL", "RUVO_CLI_RESTARTED"]) {
+	assert.deepEqual(await invoke(["dev", "ios"], { [key]: "1" }), skipped, key);
+}
+
+assert.deepEqual(await invoke(["dev", "ios"], {}, false, "1.0.0"), { ...skipped, requests: 1 });
+assert.deepEqual(await invoke(["dev", "ios"], {}, false, ""), { ...skipped, requests: 1 });
 assert.deepEqual(await invoke(["update"], { RUVO_NO_UPDATE: "1" }), skipped);
 for (const args of [["update"], ["upgrade"], ["--package-manager", "npm", "update"], ["update", "--help"]]) {
 	assert.deepEqual(await invoke(args, {}, true), skipped, args.join(" "));
