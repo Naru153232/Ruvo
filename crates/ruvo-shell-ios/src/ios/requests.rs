@@ -140,6 +140,8 @@ impl RootController {
 
 			if let Some(image) = &frame.image {
 				surface::present(&layer, image);
+				#[cfg(not(feature = "development"))]
+				self.finish_launch();
 			}
 
 			if let Some(front) = &frame.moving {
@@ -234,8 +236,7 @@ impl RootController {
 		}
 
 		if let Some(result) = requests.update {
-			self.text_view()
-				.set_status(result.as_ref().err().map(String::as_str));
+			self.show_status(result.as_ref().err().map(String::as_str));
 		}
 
 		if requests.frame {

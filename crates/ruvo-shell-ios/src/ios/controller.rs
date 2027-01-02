@@ -41,6 +41,9 @@ use super::text_view::TextView;
 pub struct Ivars {
 	/// 画面の大きさが決まるまでは空。
 	pub events: ruvo_host_apple::Events<RootController, Host>,
+	/// OS の起動画面から最初の描画まで表示する、入力を受けない子画面。
+	#[cfg(not(feature = "development"))]
+	pub(super) launch: Cell<Option<Retained<UIViewController>>>,
 	/// 描画面の上で動かすレイヤー。Engine を借りていないときだけ取り付ける。
 	pub(super) moving: RefCell<Option<super::moving::Moving>>,
 	#[cfg(feature = "development")]
@@ -114,6 +117,8 @@ ruvo_host_apple::guarded_class!(
 			);
 			container.addSubview(canvas);
 			self.setView(Some(&container));
+			#[cfg(not(feature = "development"))]
+			self.show_launch(&container);
 			self.watch_indirect_input();
 			self.watch_control_drags();
 			self.observe_notifications();
@@ -404,6 +409,8 @@ impl RootController {
 	pub fn new(mtm: MainThreadMarker) -> Retained<Self> {
 		let this = Self::alloc(mtm).set_ivars(Ivars {
 			events: Default::default(),
+			#[cfg(not(feature = "development"))]
+			launch: Cell::new(None),
 			moving: RefCell::default(),
 			#[cfg(feature = "development")]
 			link: RefCell::new(None),

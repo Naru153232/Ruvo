@@ -185,7 +185,67 @@ impl RootController {
 	}
 
 	/// 説明を中央に表示する。`None` で消す。
-	fn show_status(&self, message: Option<&str>) {
+	pub(super) fn show_status(&self, message: Option<&str>) {
+		#[cfg(not(feature = "development"))]
+		if message.is_some() {
+			self.finish_launch();
+		}
 		self.text_view().set_status(message);
+	}
+}
+
+#[cfg(not(feature = "development"))]
+impl RootController {
+	/// OS が起動画面を外しても、最初の画素が届くまでは同じ Storyboard を表示する。
+	#[allow(deprecated)] // UIStoryboard の非推奨指定は visionOS 向け。このホストは iOS 専用。
+	pub(super) fn show_launch(&self, container: &objc2_ui_kit::UIView) {
+		use objc2::MainThreadOnly;
+		use objc2_foundation::{NSBundle, NSString};
+		use objc2_ui_kit::{NSObjectUIAccessibility, UIStoryboard, UIViewAutoresizing};
+
+		let bundle = NSBundle::mainBundle();
+		let Some(name) = bundle
+			.objectForInfoDictionaryKey(&NSString::from_str("UILaunchStoryboardName"))
+			.and_then(|value| value.downcast::<NSString>().ok())
+		else {
+			return;
+		};
+		// CLI で組み込んだ起動画面だけを読み込む。
+		if !name.to_string().starts_with("RuvoLaunch-")
+			|| bundle
+				.pathForResource_ofType(Some(&name), Some(&NSString::from_str("storyboardc")))
+				.is_none()
+		{
+			return;
+		}
+
+		let storyboard = UIStoryboard::storyboardWithName_bundle(&name, Some(&bundle), self.mtm());
+		let Some(screen) = storyboard.instantiateInitialViewController() else {
+			return;
+		};
+		let Some(view) = screen.view() else {
+			return;
+		};
+		self.addChildViewController(&screen);
+		view.setUserInteractionEnabled(false);
+		view.setAccessibilityElementsHidden(true, self.mtm());
+		view.setFrame(container.bounds());
+		view.setAutoresizingMask(
+			UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight,
+		);
+		container.addSubview(&view);
+		screen.didMoveToParentViewController(Some(self));
+		self.ivars().launch.set(Some(screen));
+	}
+
+	/// 最初の描画と同じ更新で外す。起動できなかったときはエラー表示を隠さない。
+	pub(super) fn finish_launch(&self) {
+		if let Some(screen) = self.ivars().launch.take() {
+			screen.willMoveToParentViewController(None);
+			if let Some(view) = screen.viewIfLoaded() {
+				view.removeFromSuperview();
+			}
+			screen.removeFromParentViewController();
+		}
 	}
 }

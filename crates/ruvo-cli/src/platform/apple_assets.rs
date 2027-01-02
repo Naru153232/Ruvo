@@ -1,8 +1,9 @@
 //! macOS と iOS の配布版に、アプリのアイコンと起動画面を入れる。
 //!
-//! 画像の変換は OS 付属の `sips`、iOS の起動画面の素材は Xcode の `actool` を使う。
+//! 画像の変換は OS 付属の `sips`、iOS の起動画面には Xcode の `actool` と `ibtool` を使う。
 
 use std::fs;
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -132,7 +133,7 @@ fn ios_splash(splash: &Splash, app: &Path, plist: &Path) -> Result<()> {
 		app.join("Assets.car").is_file(),
 		"Cannot create the launch screen assets"
 	);
-	set(plist, "UILaunchScreen", &screen)
+	screen.install(app, plist, work.path(), "iphonesimulator")
 }
 
 /// 大文字小文字を区別しないディスクでも、別名 appicon が既定の画像を上書きしないようにする。
@@ -190,7 +191,7 @@ fn ios_catalog(branding: &Branding, app: &Path, plist: &Path) -> Result<()> {
 		.arg(plist))?;
 
 	if let Some(screen) = screen {
-		set(plist, "UILaunchScreen", &screen)?;
+		screen.install(app, plist, work.path(), "iphoneos")?;
 	}
 
 	Ok(())
@@ -253,8 +254,72 @@ fn splash_id(splash: &Splash) -> Result<String> {
 	Ok(id)
 }
 
+/// 色だけなら plist を使い、画像を置くときは寸法と配置を Storyboard に記録する。
+enum LaunchScreen {
+	Color(String),
+	Storyboard { name: String, source: String },
+}
+
+impl LaunchScreen {
+	/// 素材カタログの変換が終わったら、対応する起動画面を署名前に組み込む。
+	fn install(self, app: &Path, plist: &Path, work: &Path, sdk: &str) -> Result<()> {
+		let (name, source) = match self {
+			Self::Color(color) => {
+				return set(plist, "UILaunchScreen", &json!({ "UIColorName": color }));
+			}
+			Self::Storyboard { name, source } => (name, source),
+		};
+		let input = work.join(format!("{name}.storyboard"));
+		let compiled = app.join(format!("{name}.storyboardc"));
+		fs::write(&input, source)?;
+		run(Command::new("xcrun")
+			.args(["--sdk", sdk, "ibtool", "--errors", "--warnings"])
+			.args(["--target-device", "iphone", "--target-device", "ipad"])
+			.args(["--minimum-deployment-target", "15.0", "--compile"])
+			.arg(&compiled)
+			.arg(input))?;
+		ensure!(
+			compiled.join("Info.plist").is_file(),
+			"Cannot compile the launch storyboard"
+		);
+
+		// ホストの空の辞書を残すと、画像なしの起動画面も同時に指定される。
+		run(Command::new("plutil")
+			.args(["-remove", "UILaunchScreen"])
+			.arg(plist))?;
+		run(Command::new("plutil")
+			.args(["-replace", "UILaunchStoryboardName", "-string", &name])
+			.arg(plist))
+	}
+}
+
+/// 素材名は CLI が作ったものだけを使う。PNG の実寸から 3 倍解像度での表示寸法を決める。
+fn storyboard(id: &str, image: &str, color: &str, rgb: &str, png: &Path) -> Result<LaunchScreen> {
+	let mut decoder = png::Decoder::new(BufReader::new(fs::File::open(png)?));
+	let info = decoder.read_header_info()?;
+	let width = f64::from(info.width) / 3.0;
+	let height = f64::from(info.height) / 3.0;
+	let part = |at: usize| u8::from_str_radix(&rgb[at..at + 2], 16).map(|v| f64::from(v) / 255.0);
+	let source = format!(
+		include_str!("launch_screen.xml"),
+		image = image,
+		color = color,
+		width = width,
+		height = height,
+		left = (393.0 - width) / 2.0,
+		top = (852.0 - height) / 2.0,
+		red = part(1)?,
+		green = part(3)?,
+		blue = part(5)?,
+	);
+	Ok(LaunchScreen::Storyboard {
+		name: format!("RuvoLaunch-{id}"),
+		source,
+	})
+}
+
 /// 背景色と画像を素材カタログに加え、起動画面の指定を返す。
-fn splash_assets(splash: &Splash, catalog: &Path) -> Result<Value> {
+fn splash_assets(splash: &Splash, catalog: &Path) -> Result<LaunchScreen> {
 	let info = json!({"author": "xcode", "version": 1});
 	let id = splash_id(splash)?;
 	let color_name = format!("RuvoSplash-{id}");
@@ -270,8 +335,6 @@ fn splash_assets(splash: &Splash, catalog: &Path) -> Result<Value> {
 			"info": info,
 		}),
 	)?;
-
-	let mut screen = json!({"UIColorName": color_name});
 
 	if let Some(image) = &splash.image {
 		let image_name = format!("RuvoSplashImage-{id}");
@@ -290,10 +353,16 @@ fn splash_assets(splash: &Splash, catalog: &Path) -> Result<Value> {
 			fs::copy(image, set.join("image.png"))?;
 		}
 
-		screen["UIImageName"] = json!(image_name);
+		return storyboard(
+			&id,
+			&image_name,
+			&color_name,
+			&splash.color,
+			&set.join("image.png"),
+		);
 	}
 
-	Ok(screen)
+	Ok(LaunchScreen::Color(color_name))
 }
 
 /// 素材カタログを変換する `actool` を作る。
