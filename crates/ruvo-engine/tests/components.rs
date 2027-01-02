@@ -328,3 +328,34 @@ fn swipe_buttons_share_the_open_width() {
 		[[240.0, 0.0, 80.0, 300.0], [320.0, 0.0, 80.0, 300.0]]
 	);
 }
+
+/// OS を使わない BottomSheet は背景だけを暗くし、面の文字を薄くせず下端から動かす。
+#[test]
+fn bottom_sheet_slides_without_fading_its_contents() {
+	let ops = "['create',1,'view'],['root',1],\
+        ['create',2,'view'],['prop',2,'class','ruvo-overlay ruvo-bottom-sheet-overlay'],['insert',1,2,null],\
+        ['create',3,'view'],['prop',3,'class','ruvo-bottom-sheet'],['insert',2,3,null],\
+        ['create',4,'text'],['text',5,'閉じる'],['insert',4,5,null],['insert',3,4,null]";
+	let mut app = App::with_ops(
+		ops,
+		".ruvo-bottom-sheet{height:100px;box-shadow:none;border-radius:0}",
+	);
+	app.engine.frame();
+	app.advance(70.0);
+	let frame = app.engine.frame();
+	assert!(
+		!frame
+			.commands
+			.iter()
+			.any(|c| matches!(c, Command::PushOpacity(value) if *value < 1.0))
+	);
+	// 面の位置はレイアウトを変えず、描画時の変換で上げる。
+	assert!(frame.commands.iter().any(|item| matches!(item,
+        Command::PushTransform(Transform([_, _, _, _, 0.0, dy])) if *dy > 0.0 && *dy < 100.0)));
+	app.advance(200.0);
+	assert_eq!(app.boxes().last().unwrap()[1], 200.0);
+	assert!(
+		!app.engine.frame().commands.iter().any(|item| matches!(item,
+        Command::PushTransform(Transform([_, _, _, _, _, dy])) if *dy != 0.0))
+	);
+}

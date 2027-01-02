@@ -8,7 +8,7 @@ import type {
 	Child, ClickEvent, Component, ElementHandle, ElementProps, KeyEvent, PointerEvent, VNode,
 } from "ruvo/jsx-runtime";
 import { useEffect, useRef, useState } from "ruvo/state";
-import { clock, useLingeringValue } from "ruvo/timer";
+import { clock, useExitContent, useLingeringValue } from "ruvo/timer";
 
 type ViewProps = ElementProps["view"];
 type Box = { x: number; y: number; width: number; height: number };
@@ -136,6 +136,7 @@ export const Popover: Component<PopoverProps> = (props) => {
 	const at = useLingeringValue(visible ? box : null, CLOSING);
 	const closing = !visible;
 	const isShown = at !== null;
+	const body = useExitContent(visible, isShown, content);
 	const dismissed = useRef(onDismiss);
 
 	dismissed.current = onDismiss;
@@ -178,7 +179,7 @@ export const Popover: Component<PopoverProps> = (props) => {
 					style: beside(at, width, height, placement),
 					"data-glass": variant,
 					onPress: (event: ClickEvent) => event.stopPropagation(),
-					children: content,
+					children: body,
 				}),
 				arrow && variant === undefined
 					? pointer(at, width, height, placement, panelClass)

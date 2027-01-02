@@ -2507,17 +2507,17 @@ textarea:focus {
 /* SDK の部品(packages/ruvo/src/components/bottom-sheet.ts)が付けるクラス。 */
 .ruvo-bottom-sheet-overlay {
 	justify-content: flex-end;
-	animation: ruvo-fade-in 0.25s ease-out;
-	transition: background-color 0.25s ease-in;
-}
-
-.ruvo-bottom-sheet-overlay.ruvo-leaving,
-.ruvo-bottom-sheet-clear {
-	background-color: transparent;
+	/* 背景の色だけを変え、面と文字は不透明なまま下端から動かす。 */
+	animation: ruvo-dim-in 0.25s ease-out;
 }
 
 .ruvo-bottom-sheet-overlay.ruvo-leaving {
-	transition-duration: 0.2s;
+	animation: ruvo-dim-out 0.2s ease-in forwards;
+}
+
+.ruvo-bottom-sheet-overlay.ruvo-bottom-sheet-clear {
+	animation: none;
+	background-color: transparent;
 }
 
 .ruvo-leaving > .ruvo-bottom-sheet {

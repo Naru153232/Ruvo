@@ -9,7 +9,7 @@ import { builtinLabel } from "ruvo/locale";
 import { nativeControl } from "ruvo/native-control";
 import { styleText } from "ruvo/props";
 import { useRef, useState } from "ruvo/state";
-import { useLingering } from "ruvo/timer";
+import { useExitContent, useLingering } from "ruvo/timer";
 
 type ViewProps = ElementProps["view"];
 
@@ -223,6 +223,7 @@ export const Accordion: Component<AccordionProps> = (props) => {
 	const [own, setOwn] = useState(defaultOpen);
 	const open = given ?? own;
 	const shown = useLingering(open, CLOSING);
+	const content = useExitContent(open, shown, children);
 
 	return jsx("view", {
 		...rest,
@@ -253,7 +254,7 @@ export const Accordion: Component<AccordionProps> = (props) => {
 					class: open ? "ruvo-accordion-body" : "ruvo-accordion-body ruvo-leaving",
 					"aria-hidden": open ? undefined : true,
 					pointerEvents: open ? undefined : "none",
-					children,
+					children: content,
 				})
 				: null,
 		],

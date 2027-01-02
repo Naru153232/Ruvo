@@ -1,4 +1,5 @@
 // 閉じる動きが終わるまで待つための、部品どうしで共通の時計。アプリは直接使わない。
+import type { Child } from "ruvo/jsx-runtime";
 import { useEffect, useLayoutEffect, useRef, useState } from "ruvo/state";
 
 // DOM の型がないアプリの型検査でも使えるように、必要な関数だけを宣言する。
@@ -30,15 +31,28 @@ export function useLingering(visible: boolean, delay: number): boolean {
 	return visible || (waits && shown);
 }
 
+/** 親が選択を消したときも、閉じる面には最後に表示した子を残す。退場後は参照を解放する。 */
+export function useExitContent(visible: boolean, shown: boolean, children: Child): Child {
+	const last = useRef<Child>(undefined);
+
+	if (visible || !shown) {
+		last.current = visible ? children : undefined;
+	}
+
+	return last.current;
+}
+
 /** `value` が `null` になった後も、`delay` ミリ秒だけ直前の値を返す。閉じる面の位置や中身に使う。 */
 export function useLingeringValue<T>(value: T | null, delay: number): T | null {
 	const last = useRef(value);
 
-	if (value !== null) {
+	const shown = useLingering(value !== null, delay);
+
+	if (value !== null || !shown) {
 		last.current = value;
 	}
 
-	return useLingering(value !== null, delay) ? last.current : null;
+	return last.current;
 }
 
 /** 表示していた部品を取り除いた後に、最後に描いたときの `onDismiss` を呼ぶ。 */
