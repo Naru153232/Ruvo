@@ -394,6 +394,15 @@ impl TextView {
 		}
 	}
 
+	/// 表示先の切り替え時は元の画面の項目を公開せず、新しい描画で代理要素を作り直す。
+	pub fn reset_accessibility_container(&self) {
+		let previous = self.ivars().accessibility.take();
+		if previous.last.iter().any(editing) {
+			self.expose_editor(None);
+		}
+		self.refresh_accessibility();
+	}
+
 	/// 画面構成が変わったとき、診断用の UILabel も一緒に読み上げ対象にする。
 	pub fn refresh_accessibility(&self) {
 		let Some(container) = self.superview() else {

@@ -2600,6 +2600,8 @@ textarea:focus {
  * アプリが Ruvo の描く面の動きを変えても、OS の動きと重ならないよう、停止は !important にする。
  */
 .ruvo-bottom-sheet-overlay.ruvo-bottom-sheet-system {
+	/* 下端への配置は UIKit が行う。描画面の原点にそろえ、上の安全領域を二度足さない。 */
+	justify-content: flex-start;
 	animation: none !important;
 	background-color: transparent;
 	transition: none !important;
@@ -2610,14 +2612,6 @@ textarea:focus {
 	box-shadow: none;
 	animation: none !important;
 	transition: none !important;
-}
-
-.ruvo-bottom-sheet-marker {
-	position: absolute;
-	top: 0;
-	left: 0;
-	width: 1px;
-	height: 1px;
 }
 
 .ruvo-bottom-sheet-system .ruvo-bottom-sheet-content {

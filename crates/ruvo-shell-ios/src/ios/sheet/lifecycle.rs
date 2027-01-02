@@ -3,7 +3,7 @@
 use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadOnly, Message, msg_send};
-use objc2_ui_kit::{UIView, UIViewAutoresizing, UIViewController};
+use objc2_ui_kit::{NSObjectUIAccessibility, UIView, UIViewAutoresizing, UIViewController};
 use ruvo_platform::{Control, NodeId, Overlay, OverlayContent, Rect};
 use ruvo_shell_ios::presentation::{Kind, heights, opening};
 
@@ -170,6 +170,7 @@ impl RootController {
 		screen.prepare();
 		snapshot.setFrame(canvas.frame());
 		snapshot.setUserInteractionEnabled(false);
+		snapshot.setAccessibilityElementsHidden(true, self.mtm());
 		container.addSubview(&snapshot);
 
 		if kind == Kind::Sheet {
@@ -195,9 +196,15 @@ impl RootController {
 
 		canvas.setAutoresizingMask(UIViewAutoresizing::None);
 		let parent = screen.parent_of_canvas();
+		screen
+			.content()
+			.setAccessibilityViewIsModal(true, self.mtm());
+		if let Some(root) = self.viewIfLoaded() {
+			root.setAccessibilityElementsHidden(true, self.mtm());
+		}
 		move_canvas(canvas, self, screen, || parent.addSubview(canvas));
 		self.place_sheet();
-		canvas.refresh_accessibility();
+		canvas.reset_accessibility_container();
 		screen.show_on(&self.top_screen());
 	}
 
@@ -272,6 +279,11 @@ impl RootController {
 			return;
 		};
 
+		// UIKit の終了通知と SDK が面を外す処理の両方から呼ばれることがある。
+		if canvas.superview().as_deref() == Some(&*container) {
+			return;
+		}
+
 		canvas.setFrame(container.bounds());
 		canvas.setAutoresizingMask(
 			UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight,
@@ -279,7 +291,8 @@ impl RootController {
 		move_canvas(canvas, &screen, self, || {
 			container.insertSubview_belowSubview(canvas, &snapshot);
 		});
-		canvas.refresh_accessibility();
+		container.setAccessibilityElementsHidden(false, self.mtm());
+		canvas.reset_accessibility_container();
 		self.becomeFirstResponder();
 	}
 

@@ -256,10 +256,11 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 			children: jsx("view", {
 				role: "dialog",
 				...rest,
+				// OS には面そのものの枠を渡す。小さな測定用の要素は置かない。
+				...marker.props,
 				class: ["ruvo-bottom-sheet", className ?? given].filter(Boolean).join(" "),
 				style: [styleText(size), styleText(style)].filter(Boolean).join("; "),
 				children: [
-					jsx("view", { class: "ruvo-bottom-sheet-marker", ...marker.props }),
 					jsx("view", {
 						class: "ruvo-bottom-sheet-body",
 						onScroll: (event: ScrollEvent) => setScrolled(event.top > 0),
