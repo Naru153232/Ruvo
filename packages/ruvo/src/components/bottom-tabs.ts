@@ -117,18 +117,34 @@ export type BottomTabsProps = ElementProps["view"] & {
 } & Parts<"bar" | "tab" | "icon" | "badge" | "indicator" | "content" | "accessory" | "label"
 	| "dock" | "compact" | "search" | "sidebar" | "sidebarHeader" | "sidebarFooter" | "section" | "customBar">;
 
-const SystemBar = nativeView("tabBar", ["select"]);
+const SystemBar = nativeView("tabBar", ["select", "accessory"]);
+
+/** 欄の分だけ、OS のタブバーの面を上に広げる高さ。 */
+const ACCESSORY_ROOM = 72;
+
+/** OS が置いたアクセサリーの欄の枠。タブバーの面の左上が原点で、host は面の大きさ。 */
+type AccessoryFrame = {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	hostWidth: number;
+	hostHeight: number;
+};
 
 /** OS のタブバー。子は OS に渡す絵柄で、画面には出さない。 */
 function systemBar(
 	props: BottomTabsProps, selected: string | undefined, press: (next: string) => void, inset: boolean,
+	onFrame?: (frame: AccessoryFrame) => void,
 ): VNode {
 	const { items, tint, inactiveTint, labels = true, appearance = "standard" } = props;
-	const height = inset ? "calc(49px + env(safe-area-inset-bottom))" : "49px";
+	// 欄があるときは面を上に広げる。場所を取る大きさは変えない。
+	const room = onFrame ? ACCESSORY_ROOM : 0;
+	const height = inset ? `calc(${49 + room}px + env(safe-area-inset-bottom))` : `${49 + room}px`;
 	// ガラスは中身の上に重ね、ほかは中身の下に場所を取る。
 	const place = appearance === "glass"
 		? { position: "absolute", left: 0, right: 0, bottom: 0, height }
-		: { flexShrink: 0, height };
+		: { flexShrink: 0, height, marginTop: `${-room}px` };
 	const slot = (item: BottomTabItem, chosen: boolean): VNode => {
 		// 状態から作る関数は、`selectedIcon` がなければ選択中の絵柄も作る。
 		const source = chosen
@@ -158,6 +174,8 @@ function systemBar(
 		inactiveTint: inactiveTint ?? null,
 		labels: labels !== false,
 		onSelect: (next: string) => press(next),
+		accessory: onFrame !== undefined,
+		onAccessory: onFrame,
 		// 項目ごとに、通常と選択中の 2 つを順に並べる。
 		children: items.flatMap((item) => [slot(item, false), slot(item, true)]),
 	});
@@ -309,14 +327,26 @@ function useMinimize(
 }
 
 /** 状態を受け取る関数も、従来の子の指定も同じ枠に置く。 */
-function slot(name: string, content: TabContent, state: BottomAccessoryState, glass = false): VNode | null {
+function slot(
+	name: string, content: TabContent, state: BottomAccessoryState, glass = false,
+	frame: AccessoryFrame | null = null,
+): VNode | null {
 	const children = typeof content === "function" ? content(state) : content;
 
 	if (children == null || typeof children === "boolean") {
 		return null;
 	}
 
-	return jsx(glass ? GlassView : "view", { class: name, children }, name);
+	// OS の欄に重ねるときは、ガラスを OS に任せる。要素の種類は変えず、中の状態を保つ。
+	const over = frame ? {
+		"data-over-native": "true",
+		style: {
+			height: `${frame.height}px`, minHeight: "0px", backgroundColor: "transparent",
+			border: "none", boxShadow: "none", backdropFilter: "none",
+		},
+	} : {};
+
+	return jsx(glass ? GlassView : "view", { class: name, children, ...over }, name);
 }
 
 /** 検索タブの欄。キーボードが出てもこの要素を残し、入力とフォーカスを保つ。 */
@@ -372,9 +402,10 @@ function sidebar(props: BottomTabsProps, state: BottomAccessoryState, items: Chi
 /** 展開時のタブ。検索やアクセサリーを指定しただけでは OS のバーを切り替えない。 */
 function expandedBar(
 	props: BottomTabsProps, visible: BottomTabItem[], state: BottomAccessoryState, system: boolean, inset: boolean,
+	onFrame?: (frame: AccessoryFrame) => void,
 ): VNode {
 	if (system) {
-		return systemBar({ ...props, items: visible }, state.selected, state.select, inset);
+		return systemBar({ ...props, items: visible }, state.selected, state.select, inset, onFrame);
 	}
 
 	const side = state.layout === "side";
@@ -405,8 +436,10 @@ function expandedBar(
 }
 
 /** 縮小した行でもアクセサリーの親とキーを変えず、内部の状態を引き継ぐ。 */
-function strip(props: BottomTabsProps, visible: BottomTabItem[], state: BottomAccessoryState): VNode | null {
-	const accessory = slot("ruvo-bottom-accessory", props.accessory, state, true);
+function strip(
+	props: BottomTabsProps, visible: BottomTabItem[], state: BottomAccessoryState, frame: AccessoryFrame | null,
+): VNode | null {
+	const accessory = slot("ruvo-bottom-accessory", props.accessory, state, true, frame);
 
 	if (state.placement !== "inline") {
 		return accessory ? jsx("view", { class: "ruvo-bottom-strip", children: accessory }, "strip") : null;
@@ -430,10 +463,9 @@ function strip(props: BottomTabsProps, visible: BottomTabItem[], state: BottomAc
 function dock(
 	props: BottomTabsProps, visible: BottomTabItem[], state: BottomAccessoryState,
 	system: boolean, inset: boolean, typing: boolean, showBar: boolean,
+	row: VNode | null, frame: AccessoryFrame | null,
 ): VNode | null {
 	const glass = system || props.appearance === "glass";
-	// SwiftUI の下の欄と縮小した行は、バーの見た目に関係なくガラスになる。
-	const row = typing ? null : strip(props, visible, state);
 	const field = searchField(props, state, glass);
 
 	if (!row && !field) {
@@ -442,7 +474,17 @@ function dock(
 
 	let style: Record<string, string> = {};
 
-	if (props.appearance === "glass" && state.layout === "bottom") {
+	if (frame && row) {
+		// OS が置いた欄の枠に合わせる。平らなバーでは、中身の下端がバーの上端になる。
+		const above = frame.hostHeight - frame.y - frame.height;
+
+		style = {
+			position: "absolute", padding: "0px",
+			left: `${frame.x}px`, right: `${frame.hostWidth - frame.x - frame.width}px`,
+			bottom: props.appearance === "glass" ? `${above}px`
+				: `calc(${above - 49}px - env(safe-area-inset-bottom))`,
+		};
+	} else if (props.appearance === "glass" && state.layout === "bottom") {
 		const safe = inset ? "env(safe-area-inset-bottom)" : "0px";
 		// 縮小した行は、下に浮かぶバーと同じ高さに置く。欄の下の余白 8px を引く。
 		const resting = state.placement === "inline" ? `calc(max(${safe}, 12px) - 8px)` : safe;
@@ -456,7 +498,7 @@ function dock(
 
 	return jsx("view", {
 		class: "ruvo-bottom-dock", style,
-		children: state.placement === "inline" ? [field, row] : [row, field],
+		children: state.placement === "inline" || frame ? [field, row] : [row, field],
 	}, "dock");
 }
 
@@ -510,12 +552,19 @@ export const BottomTabs: Component<BottomTabsProps> = (props) => {
 		inset ? "" : "ruvo-bottom-inline",
 		className ?? given,
 	];
+	const [frame, setFrame] = useState<AccessoryFrame | null>(null);
+	// OS のバーに欄があるときは、SwiftUI の欄の場所に中身を重ねる。場所が届くまでは自分で置く。
+	const hostable = system && inset && showBar && !typing && state.placement === "expanded";
+	const hosted = hostable && frame !== null;
+	const row = typing ? null : strip(props, visible, state, hosted ? frame : null);
 	const content = jsx("view", {
 		class: "ruvo-bottom-tabs-content", onScroll,
 		children: jsx(TabScrollContext.Provider, { value: move, children: children as Child }),
 	});
-	const above = dock(props, visible, state, system, inset, typing, showBar);
-	const bar = showBar ? expandedBar(props, visible, state, system, inset) : null;
+	const above = dock(props, visible, state, system, inset, typing, showBar, row, hosted ? frame : null);
+	const bar = showBar
+		? expandedBar(props, visible, state, system, inset, hostable && row ? setFrame : undefined)
+		: null;
 
 	return jsx(InsideBottomTabs.Provider, {
 		value: true,

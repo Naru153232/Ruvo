@@ -15,6 +15,15 @@ pub fn clip_shadow(overlay: &Overlay) -> Option<bool> {
 	shadowed.then_some(overlay.clip != overlay.frame)
 }
 
+/// アクセサリーの欄を持つタブバーは、欄の中身を Ruvo が手前の面に描くので、その面より下に置く。
+pub fn under_content(content: &OverlayContent) -> bool {
+	matches!(
+		content,
+		OverlayContent::Native { module, data, .. }
+			if module == "tabBar" && data.contains("\"accessory\":true")
+	)
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;

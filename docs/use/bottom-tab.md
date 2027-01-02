@@ -150,7 +150,7 @@ export default function App() {
 | `placement`、`minimized` | バーの上では `"expanded"`、縮小して同じ行に並ぶときは `"inline"` (SwiftUI の `tabViewBottomAccessoryPlacement` と同じ名前)。`minimized` は縮小中かどうか |
 | `searching`、`layout` | 検索タブを開いているかと、実際の配置 (`"bottom"` または `"side"`) |
 
-iOS 18 以降の標準バーでは、`role="search"` のタブを OS の検索タブとして表示します。入力欄はバーの上に置きます。アクセサリ、縮小した行、横のバーは Ruvo が組み立てるので、他の OS でも同じ指定を使えます。縮小した状態で今のタブを押すと、画面の履歴を変えずにバーを展開します。
+iOS 18 以降の標準バーでは、`role="search"` のタブを OS の検索タブとして表示します。入力欄はバーの上に置きます。iOS 26 以降の標準バーでは、`accessory` の場所とガラスは SwiftUI の `tabViewBottomAccessory` が作り、中身を Ruvo がそこに描きます。縮小した行と横のバーは Ruvo が組み立てます。他の OS でも同じ指定を使えます。縮小した状態で今のタブを押すと、画面の履歴を変えずにバーを展開します。
 
 ## Router と使う
 

@@ -28,3 +28,6 @@ withApp((app) => {
 	app.test("--expect", "広い欄", "--expect", "ホームの内容");
 });
 console.log("BottomTab のバーの上の欄の検証が通りました");
+// iOS の OS の欄 (SwiftUI の tabViewBottomAccessory) の位置と操作は、画面がないと調べられない。
+// iOS 26 以降のシミュレーターで `ruvo build ios` し、欄の中身がガラスの中に出ること、欄の中のボタンと
+// その後ろの一覧が触れること、縮小と復帰で中身が残ることを確かめる。

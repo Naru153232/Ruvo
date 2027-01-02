@@ -2,6 +2,7 @@
 
 ## 未公開
 
+- iOS 26 以降の OS のタブバーでは、[下タブの `accessory`](use/bottom-tab.md#検索バーの上の欄横のバー) の場所とガラスを SwiftUI の `tabViewBottomAccessory` が作るようにしました。ビルドと実機の確認はしていません。縮小 (`minimizeBehavior`) は引き続き Ruvo が描きます。
 - [下タブの `accessory`](use/bottom-tab.md#検索バーの上の欄横のバー) を SwiftUI の `tabViewBottomAccessory` に合わせました。**互換性のない変更が 2 つあります。** `placement` の `"above"` は `"expanded"` になりました。`minimizeStyle` の既定は `"hide"` から `"compact"` になりました (以前の動きは `minimizeStyle: "hide"`)。欄と縮小した行は常にガラスになり、`minimizeBehavior` に `"onScrollUp"` と `"automatic"` を足しました。ビルドとテストはしていません。
 - [VirtualList](use/virtual-list.md#高さと行の大きさを-css-で決める)、`SectionList`、[ReorderableList](use/reorderable-list.md) は、CSS の class や親で決まった高さを実測して仮想化します。`ReorderableList` は `height` を省いても、高さが決まれば一覧の中でスクロールします。`DataTable` と `TreeView` の件数が多いときの高さは CSS で変えられます。画面と実機では確認していません。
 - [公開設定](use/public-env.md#以前のアプリの移行)は既存アプリでも名前の登録が必要です。`publicEnv` または互換用の `secretEnv` に登録した名前を `ruvo/env` と `import.meta.env` から読めます。どちらも参照した値は配布物から取り出せます。
