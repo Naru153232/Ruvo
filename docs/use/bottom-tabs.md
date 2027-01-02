@@ -37,6 +37,7 @@ export default function App() {
 - 選んでいるタブをもう一度押すと、そのタブの最初の画面に戻ります。
 - 切り替え前の画面の退場は、[Tab と同じ CSS](tab.md#前の内容の退場) で指定できます。
 - タブの開始パスへリンクや `router.push`、`router.replace` で移ると、画面を積まずにそのタブの最初の画面を選びます。
+- `onReselect` を指定すると、選択中のタブを押したときは `onChange` の代わりに `onReselect` にその項目の `value` を渡します。省略すると従来どおり `onChange` に渡します。縮小中の再押下ではバーを展開し、Router の履歴を保ちます。
 - `value` と `onChange` を BottomTabs に指定すると、Router を使わずに自分で切り替えられます。
 - `icon` と `activeIcon` (別名 `selectedIcon`) には `import` した画像、画像の URL、npm のアイコンの部品 (`<House />`) を指定します。ガラスが重なるときの表示は [BottomTab のアイコン](bottom-tab.md#アイコン) を見てください。`badge` には数か短い文字を指定します。
 - 下の余白(ホームバー)は自動で避けます。キーボードの表示中はバーを隠します。

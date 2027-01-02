@@ -85,8 +85,11 @@ export default function App() {
 | `options.hidden` | バーを隠す |
 | `safeArea` | 下の安全な領域の余白を入れるか。ほかのタブの中では自動で入れない。画面の途中に単独で置くときは `false` |
 | `value`、`defaultValue`、`onChange` | 選んでいる項目を自分で扱う |
+| `onReselect` | 選択中のタブをもう一度押したとき、`(name: string) => void` にその項目の `name` を渡す |
 | `options.animation` | 切り替えた内容の出し方。`"none"` (省略時)、`"fade"`、`"shift"`、`Screen` の `animation` と同じ名前、CSS の `animation` |
 | `options.animationDuration` | 出すのにかける時間 (ミリ秒) |
+
+`onReselect` は `options` の外で `<BottomTab.View value={current} onChange={setCurrent} onReselect={handleReselect}>` のように指定します。iOS の標準バーと Ruvo が描くバーのどちらでも、再押下では `onChange` の代わりに `onReselect` を一度呼びます。初期表示、`value` の更新、再描画、アクセサリーからの `select` では呼びません。
 
 `animation` と `animationDuration` は、内容を持つ項目の登場に使います。`BottomTab.Item` ごとに指定すると、その指定が優先します。
 

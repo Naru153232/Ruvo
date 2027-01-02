@@ -68,6 +68,9 @@ export type BottomAccessoryState = {
 	select: (value: string) => void;
 };
 
+/** バーの押下だけをアクセサリーからの選択と区別する。 */
+type BarState = BottomAccessoryState & { press: (value: string) => void };
+
 type TabContent = Child | ((state: BottomAccessoryState) => Child);
 
 /** 外側にタブバーがあるか。内側のバーは、画面の端の余白を重ねて入れない。 */
@@ -78,6 +81,8 @@ export type BottomTabsProps = ElementProps["view"] & {
 	/** 省略すると Router の表示中のタブに従う。 */
 	value?: string;
 	onChange?: (value: string) => void;
+	/** 選択中のタブをもう一度押したときだけ、その項目の値を渡す。 */
+	onReselect?: (name: string) => void;
 	/** 選んでいるタブの色。 */
 	tint?: string;
 	/** 選んでいないタブの色。 */
@@ -258,16 +263,21 @@ function tab(
 export function useBottomTabs(
 	items: readonly BottomTabItem[],
 	value: string | undefined, onChange: ((value: string) => void) | undefined,
-): { selected: string | undefined; press: (next: string) => void } {
+): { selected: string | undefined; press: (next: string, reselect?: BottomTabsProps["onReselect"]) => void } {
 	const routed = value === undefined ? tabRouters.get(Router) : undefined;
 
 	useRouterTabs(routed, routed ? items.map((item) => item.value) : []);
 	const selected = value ?? routed?.selected;
 
 	/** 選び直したときは、そのタブの最初の画面に戻る。 */
-	const press = (next: string): void => {
+	const press = (next: string, reselect?: BottomTabsProps["onReselect"]): void => {
 		routed?.select(next);
-		onChange?.(next);
+		// 従来の BottomTabs は再押下も onChange に渡す。指定がある場合だけ通知を分ける。
+		if (next === selected && reselect) {
+			reselect(next);
+		} else {
+			onChange?.(next);
+		}
 	};
 
 	return { selected, press };
@@ -378,13 +388,13 @@ function searchField(props: BottomTabsProps, state: BottomAccessoryState, glass:
 }
 
 /** 1件ごとの操作は、どの表示でも同じタブの選択処理を使う。 */
-function tabState(item: BottomTabItem, state: BottomAccessoryState): BottomTabState {
-	return { selected: item.value === state.selected, press: () => state.select(item.value) };
+function tabState(item: BottomTabItem, state: BarState): BottomTabState {
+	return { selected: item.value === state.selected, press: () => state.press(item.value) };
 }
 
 /** 通常のバーと縮小したバーの両方で、項目と状態を同じ順番で渡す。 */
 function customBar(
-	render: NonNullable<BottomTabsProps["renderBar"]>, items: BottomTabItem[], state: BottomAccessoryState,
+	render: NonNullable<BottomTabsProps["renderBar"]>, items: BottomTabItem[], state: BarState,
 ): VNode {
 	return jsx("view", {
 		class: "ruvo-bottom-custom",
@@ -410,11 +420,11 @@ function sidebar(props: BottomTabsProps, state: BottomAccessoryState, items: Chi
 
 /** 展開時のタブ。検索やアクセサリーを指定しただけでは OS のバーを切り替えない。 */
 function expandedBar(
-	props: BottomTabsProps, visible: BottomTabItem[], state: BottomAccessoryState, system: boolean, inset: boolean,
+	props: BottomTabsProps, visible: BottomTabItem[], state: BarState, system: boolean, inset: boolean,
 	onFrame?: (frame: AccessoryFrame) => void,
 ): VNode {
 	if (system) {
-		return systemBar({ ...props, items: visible }, state.selected, state.select, inset, onFrame);
+		return systemBar({ ...props, items: visible }, state.selected, state.press, inset, onFrame);
 	}
 
 	const side = state.layout === "side";
@@ -446,7 +456,7 @@ function expandedBar(
 
 /** 縮小した行でもアクセサリーの親とキーを変えず、内部の状態を引き継ぐ。 */
 function strip(
-	props: BottomTabsProps, visible: BottomTabItem[], state: BottomAccessoryState, frame: AccessoryFrame | null,
+	props: BottomTabsProps, visible: BottomTabItem[], state: BarState, frame: AccessoryFrame | null,
 ): VNode | null {
 	const accessory = slot("ruvo-bottom-accessory", props.accessory, state, true, frame);
 
@@ -514,7 +524,7 @@ function dock(
 /** 子の下か左にタブバーを置き、内側のスクロールとキーボードに合わせて表示を変える。 */
 export const BottomTabs: Component<BottomTabsProps> = (props) => {
 	const {
-		items, value, onChange, appearance, renderTab, renderBar, renderSearch, children,
+		items, value, onChange, onReselect, appearance, renderTab, renderBar, renderSearch, children,
 		tint, inactiveTint, labels, hidden, safeArea, class: given, className, native = true,
 		accessory, search, sidebarHeader, sidebarFooter, layout = "bottom", minimizeBehavior,
 		minimizeStyle = "compact", ...rest
@@ -537,21 +547,28 @@ export const BottomTabs: Component<BottomTabsProps> = (props) => {
 	const showBar = (side || !typing) && !hidden && !minimized;
 	const system = native && appearance !== "standard" && !renderTab && !renderBar
 		&& !side && labels !== "selected" && nativeAvailable("tabBar");
-	const state: BottomAccessoryState = {
+	/** 縮小中の再押下はバーを展開し、Router の履歴を残す。 */
+	const activate = (next: string, tapped: boolean): void => {
+		if (!visible.some((item) => item.value === next && !item.disabled)) {
+			return;
+		}
+
+		expand();
+
+		if (compact && next === selected) {
+			if (tapped) {
+				onReselect?.(next);
+			}
+			return;
+		}
+
+		press(next, tapped ? onReselect : undefined);
+	};
+	const state: BarState = {
 		selected, minimized, searching: current?.role === "search",
 		layout: side ? "side" : "bottom", placement: compact ? "inline" : "expanded",
-		/** 縮小中の再押下は展開だけを行い、Router の履歴を残す。 */
-		select(next) {
-			if (!visible.some((item) => item.value === next && !item.disabled)) {
-				return;
-			}
-
-			expand();
-
-			if (!compact || next !== selected) {
-				press(next);
-			}
-		},
+		select: (next) => activate(next, false),
+		press: (next) => activate(next, true),
 	};
 	const names = [
 		"ruvo-bottom-tabs",
