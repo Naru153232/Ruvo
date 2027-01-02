@@ -25,7 +25,8 @@ export default function App() {
 }
 ```
 
-`Popover` の面は、暗い配色では暗い面と明るい文字になります。CSS で指定した色が優先します。[View の props](view.md) も使えます。
+iOS では `Popover` の背景にガラスを使います。従来の矢印付きの面を表示するときは `glass={false}` を指定します。
+通常の面は、暗い配色では暗い背景と明るい文字になります。CSS で指定した色が優先します。[View の props](view.md) も使えます。
 
 ## Props
 
@@ -63,11 +64,13 @@ export default function App() {
 
 ### `glass`
 
-`Popover` だけ。面を [GlassView](glass-view.md) と同じガラスにします。
+`Popover` だけ。面を [GlassView](glass-view.md) と同じガラスにします。`true` と `"regular"` は標準のガラス、`"clear"` は背景がより透けるガラスです。`false` で通常の面に戻ります。
+
+iOS 26 以降では、背景に OS の Liquid Glass を使います。OS のガラスが使えない場合は Ruvo が背景をぼかします。ガラスの面には矢印を出しません。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
-| `boolean \| "regular" \| "clear"` | `false` | すべて |
+| `boolean \| "regular" \| "clear"` | iOS は `true`、ほかは `false` | すべて |
 
 ### `label`
 
@@ -104,4 +107,4 @@ export default function App() {
 ## 動き
 
 - `Tooltip` は、マウスを重ねるか、指で長押しすると出ます。
-- どの OS でも Ruvo が描きます。
+- `Popover` の中身と `Tooltip` は、どの OS でも Ruvo が描きます。

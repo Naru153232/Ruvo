@@ -2,6 +2,7 @@
 import { withParts } from "ruvo/jsx-runtime";
 import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
+import { Platform } from "ruvo/environment";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
 	Child, ClickEvent, Component, ElementHandle, ElementProps, KeyEvent, PointerEvent, VNode,
@@ -24,7 +25,7 @@ export type PopoverProps = ViewProps & {
 	placement?: Placement;
 	/** 指す要素へ向く矢印を出す。省略すると `true`。`glass` の面には出さない。 */
 	arrow?: boolean;
-	/** 面を OS のガラスにする。`GlassView` と同じで、ないOSでは Ruvo がぼかす。 */
+	/** `GlassView` と同じガラスを使う。省略すると iOS だけ有効。`false` で通常の面に戻す。 */
 	glass?: boolean | "regular" | "clear";
 	/** 面と矢印に足すクラス。SDK の部品が配色をそろえるのに使う。 */
 	panelClass?: string;
@@ -113,8 +114,8 @@ function pointer(
 /** 要素のそばに、好きな中身の面を出す。 */
 export const Popover: Component<PopoverProps> = (props) => {
 	const {
-		visible, onClose, onDismiss, content, placement, arrow = true, glass, panelClass, children,
-		...rest
+		visible, onClose, onDismiss, content, placement, arrow = true,
+		glass = Platform.os === "ios", panelClass, children, ...rest
 	} = props;
 	const variant = glass === true ? "regular" : glass || undefined;
 	const anchor = useRef<ElementHandle | null>(null);

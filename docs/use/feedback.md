@@ -48,9 +48,9 @@ const name = await promptDialog({ title: "名前", defaultValue: "無題" });
 |---|---|---|---|---|---|
 | 警告、確認、入力 | `UIAlertController` | `NSAlert` | `AlertDialog` | `TaskDialog`。入力は Win32 のダイアログ | Ruvo が描く |
 | `ActionSheet` | `UIAlertController`。iPhone は OS の標準の位置、iPad は吹き出し | `NSAlert` | Ruvo が描く(標準の部品がない) | `TaskDialog` | Ruvo が描く |
-| `showToast` | Ruvo が描く | Ruvo が描く | Ruvo が描く | Ruvo が描く | Ruvo が描く |
+| `showToast` の既定の背景 | iOS 26 以降は Liquid Glass。それ以前は Ruvo がぼかす | Ruvo が描く | Ruvo が描く | Ruvo が描く | Ruvo が描く |
 
-どれも `native: false` を渡すと Ruvo が描きます。実機では未確認です。
+警告、確認、入力、操作の一覧は `native: false` を渡すと Ruvo が描きます。短い通知の背景は `glass` で選びます。実機では未確認です。
 
 OS の表示では、タイトル、本文、ボタン名などはそれぞれ UTF-8 で 16 KiB までです。ボタンはキャンセルを含めて 256 個までです。`ActionSheet` にはキャンセルが自動で加わるので、操作は 255 個まで指定できます。上限を超えた依頼は選ばずに閉じた扱いになり、次の依頼に進みます。
 
@@ -66,7 +66,15 @@ OS の表示では、タイトル、本文、ボタン名などはそれぞれ U
 |---|---|---|
 | `duration` | `number`(ミリ秒) | `3000` |
 | `position` | `"top" \| "center" \| "bottom"` | `"bottom"` |
+| `glass` | `boolean \| "regular" \| "clear"` | iOS では `true`、ほかは `false` |
 | `style` | `Style` | なし |
+
+`showToast("保存しました")` は iPhone と iPad でガラスの背景を使います。
+`true` と `"regular"` は標準のガラスです。背景をより透かすには `{ glass: "clear" }` を渡します。
+ガラスの通知は後ろの操作を妨げず、明るい配色では濃い文字、暗い配色では明るい文字を使います。
+
+背景には [GlassView](glass-view.md) を使います。iOS 26 と macOS 26 以降で OS のガラスを使える場合は、文字をその手前に描きます。ほかの環境や別のガラスと重なる場合は Ruvo が背景をぼかします。
+`style` の背景色はガラスに重ねる色になります。従来の濃い背景と白い文字を使う場合や、背景、枠線、影を自分で描きたい場合は `showToast("保存しました", { glass: false })` と指定します。
 
 ### `Alert.alert(title, message, buttons, options)` と `Alert.prompt(…)`
 

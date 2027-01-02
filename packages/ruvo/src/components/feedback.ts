@@ -1,7 +1,9 @@
 // ruvo/feedback。短い通知、確認の画面、操作の一覧を、イベントの処理から呼び出して表示する。
 // OS の警告や一覧がある環境ではそれを開く。ないときと短い通知のために、画面の root に
 // `<FeedbackHost />` を一つ置く。
+import { Platform } from "ruvo/environment";
 import { jsx } from "ruvo/jsx-runtime";
+import { GlassView } from "ruvo/layout";
 import { builtinLabel } from "ruvo/locale";
 import { untracked } from "ruvo/reactive";
 import type { Component, Style, VNode } from "ruvo/jsx-runtime";
@@ -16,6 +18,8 @@ export type ToastOptions = {
 	duration?: number;
 	/** 表示する所。省略すると `"bottom"`。 */
 	position?: "top" | "center" | "bottom";
+	/** iOS は既定でガラスの背景を使う。`true` は `"regular"`、`false` は通常の背景。 */
+	glass?: boolean | "regular" | "clear";
 	/** 通知の見た目に足すスタイル。 */
 	style?: Style;
 };
@@ -339,6 +343,17 @@ function answer(question: Question, button: number | null, text = ""): void {
 	question.answer({ button, text });
 }
 
+/** 明示した背景色は、通常の塗りを描かない OS のガラスにも色として渡す。 */
+function toastTint(style: Style | undefined): string | undefined {
+	if (typeof style === "string") {
+		return /(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/i.exec(style)?.[1]?.trim();
+	}
+
+	const color = style?.backgroundColor ?? style?.["background-color"] ?? style?.background;
+
+	return typeof color === "string" ? color : undefined;
+}
+
 /** 通知を一つ表示し、時間が来たら消す。 */
 const ToastView: Component<{ toast: Toast; leaving: boolean }> = ({ toast, leaving }) => {
 	useEffect(() => {
@@ -347,12 +362,24 @@ const ToastView: Component<{ toast: Toast; leaving: boolean }> = ({ toast, leavi
 		return () => clock.clearTimeout(timer);
 	}, [toast.id]);
 
-	return jsx("view", {
+	const glass = toast.glass ?? (Platform.os === "ios");
+	const props = {
 		class: `ruvo-toast ruvo-toast-${toast.position ?? "bottom"}${leaving ? " ruvo-leaving" : ""}`,
 		style: toast.style,
 		role: "status",
 		"aria-live": "polite",
 		children: jsx("text", { children: toast.message }),
+	};
+
+	if (!glass) {
+		return jsx("view", props);
+	}
+
+	return jsx(GlassView, {
+		...props,
+		variant: glass === true ? "regular" : glass,
+		tint: toastTint(toast.style),
+		pointerEvents: "none",
 	});
 };
 

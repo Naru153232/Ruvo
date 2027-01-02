@@ -135,7 +135,7 @@ export default function App(): JSXElement {
 | `lazy(() => import("./X"))` | 遅延読み込みの部品。`preload()`。`Suspense` で囲む。ファイルの直下で作る |
 | `createForm({ initial, validate, onSubmit })` | `values` `errors` `set` `setValues` `setError` `touched` `field(name)` `submit` |
 | `createI18n` `localeDirection` `createTheme` | 多言語(複数形、`i18n.direction`、言語のタグから書く向きを返す `localeDirection(locale)`、`formatNumber` / `formatCurrency` / `formatDate`)、配色。`createTheme` はファイルの直下で作る |
-| `showToast` `alertDialog` `confirmDialog` `promptDialog` | 通知（`position`）、確認（`cancelable` `destructive`）、文字の入力 |
+| `showToast` `alertDialog` `confirmDialog` `promptDialog` | 通知（`position` `glass`、iOS はガラスが既定）、確認（`cancelable` `destructive`）、文字の入力 |
 | `Alert.alert(題名, 本文, ボタン)` `ActionSheet.show({ actions })` | OS の警告と操作の一覧。`ActionSheet` は選んだ番号か `null` を返す |
 | `useViewport` `animate` `spring` | 画面の大きさ、動き |
 | `Animated` | `visible` `animation="fade" \| "fade_from_bottom" など \| "slide_from_right" など \| "zoom" \| "pop" \| "flip"` `exit` `effect="pulse" \| "blink" \| "bounce" \| "shake" \| "swing" \| "spin"` `duration` `delay` `repeat` `onDismiss`。[使い方](use/animation.md) |
