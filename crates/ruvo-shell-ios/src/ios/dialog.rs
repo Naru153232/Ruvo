@@ -329,8 +329,18 @@ impl RootController {
 			},
 		);
 
-		// 元の要素の枠があれば、ボタンを重ねて OS に位置を決めさせる。
-		let [left, top, width, height] = request.anchor.unwrap_or([x, y, 1.0, 1.0]);
+		// UIKit は一時ボタンの位置からメニューを広げる。起点のボタン自体を覆わないよう、
+		// ドロップダウンでは上下の空きが広い側に、元と同じ幅の細い枠を置く。
+		let [left, top, width, height] = match request.anchor {
+			Some([left, top, width, height]) => {
+				let bottom = top + height;
+				let below = self.text_view().bounds().size.height as f32 - bottom;
+				let edge = if top > below { top - 5.0 } else { bottom + 4.0 };
+
+				[left, edge, width.max(1.0), 1.0]
+			}
+			None => [x, y, 1.0, 1.0],
+		};
 		let frame = CGRect::new(
 			CGPoint::new(f64::from(left), f64::from(top)),
 			CGSize::new(f64::from(width), f64::from(height)),

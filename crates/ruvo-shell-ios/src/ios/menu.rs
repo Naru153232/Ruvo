@@ -128,11 +128,10 @@ ruvo_host_apple::guarded_class!(
 			animator: Option<&ProtocolObject<dyn UIContextMenuInteractionAnimating>>,
 		) {
 			// 標準メニュー中に描画面のキーボードを呼ばないよう、物理キーだけを UIKit に譲る。
-			// 編集中の入力欄と検索欄、従来のダイアログの入力先は変えない。
+			// 一時的なボタンで開く場合も同じ。編集中の入力欄と検索欄には触れない。
 			let target = self.ivars();
 
-			if target.dialog.is_none()
-				&& let Some(owner) = target.controller.load()
+			if let Some(owner) = target.controller.load()
 				&& owner.isFirstResponder()
 				&& !owner.ivars().typing.get()
 				&& !owner.text_view().is_editing()

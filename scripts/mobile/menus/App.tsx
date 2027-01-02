@@ -1,5 +1,5 @@
 /** ドロップダウンとツールバーの標準メニュー、ガラスボタンの表示範囲を比べる。 */
-import { Button, ContextMenu, MenuButton, SystemButton, Text, Toolbar, View, useState } from "ruvo";
+import { Button, ContextMenu, GlassView, MenuButton, SystemButton, Text, Toolbar, View, useState } from "ruvo";
 import type { JSXElement } from "ruvo";
 
 /** ボタンが見切れる場所も作り、ほかのボタンの影だけが枠の外に出ることを確かめる。 */
@@ -32,6 +32,12 @@ export default function App(): JSXElement {
 					{ label: "並べ替える", onPress: () => setResult("並べ替えた") },
 				]}>
 					<Button>開く</Button>
+				</ContextMenu>
+				<ContextMenu mode="dropdown" native role="button" aria-label="時間割を選択"
+					items={[{ label: "時間割を追加", onPress: () => setResult("追加した") }]}>
+					<GlassView interactive style={{ height: 48, borderRadius: 24, justifyContent: "center" }}>
+						<Text>時間割を選択</Text>
+					</GlassView>
 				</ContextMenu>
 			</View>
 		</Toolbar>

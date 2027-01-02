@@ -244,6 +244,21 @@ final class RuvoTests: XCTestCase {
 		sort.tap()
 		visible(app.staticTexts["並べ替えた"])
 
+		let picker = app.buttons["時間割を選択"]
+		let add = app.buttons["時間割を追加"].firstMatch
+		visible(picker)
+		let edge = picker.frame.maxY
+		picker.tap()
+		visible(add)
+		XCTAssertFalse(app.keyboards.firstMatch.exists)
+		XCTAssertGreaterThan(add.frame.minY, edge)
+		app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.8)).tap()
+		XCTAssertTrue(add.waitForNonExistence(timeout: 3))
+		picker.tap()
+		visible(add)
+		add.tap()
+		visible(app.staticTexts["追加した"])
+
 		let trigger = app.buttons["操作"]
 		let action = app.buttons["保存する"].firstMatch
 		visible(trigger)
