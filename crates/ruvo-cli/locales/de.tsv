@@ -653,3 +653,4 @@ Upload failed. The app must first be created in Play Console, and the service ac
 Set both signing.ios.identity and signing.ios.provisioningProfile, or neither for automatic signing	Setzen Sie signing.ios.identity und signing.ios.provisioningProfile beide, oder keines für die automatische Signierung
 No answer was entered	Es wurde nichts eingegeben
 Checking packages	Pakete werden geprüft
+ruvo {} is up to date	ruvo {} ist auf dem neuesten Stand

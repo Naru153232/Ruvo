@@ -91,6 +91,7 @@ fn main() {
 fn run(cli: Cli) -> Result<()> {
 	// npm で配る本体は、ビルドした PC の場所を持たない。クローンから入れた本体も、
 	// 元の場所が消えていれば空にする。空のときは、同じ版の SDK を取得して使う。
+	let automatic = cli.source.is_none();
 	let source = cli.source.unwrap_or_else(|| {
 		// 配布用の本体にビルドした PC の場所が残らないよう、場所は分岐の中でだけ参照する。
 		if option_env!("RUVO_DISTRIBUTION").is_none() {
@@ -103,6 +104,10 @@ fn run(cli: Cli) -> Result<()> {
 
 		Default::default()
 	});
+	if automatic {
+		upgrade::before_launch(&cli.command, &source);
+	}
+
 	let yes = cli.yes;
 
 	if let Some(name) = cli.package_manager {
@@ -149,7 +154,9 @@ fn run(cli: Cli) -> Result<()> {
 		Command::Upgrade => return upgrade::run(),
 		Command::Consolidate => consolidate::run(true),
 		Command::Update { root } => {
-			upgrade::before_update(&source);
+			if automatic {
+				upgrade::before_update(&source);
+			}
 			return project::update(&root, &source);
 		}
 		Command::Lint { project, json } => {

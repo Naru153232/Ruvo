@@ -8,7 +8,7 @@
 |---|---|
 | `bun create ruvo my-app` / `npm create ruvo my-app` | [`create-ruvo`](use/create-ruvo.md) が `ruvo init my-app` を呼ぶ（`create-ruvo` の公開前は使えない） |
 | `ruvo init my-app` | フォルダーを作り、Hello Ruvo のアプリ(TSX、CSS、SDK 型、厳格な tsconfig、package.json)を置く。名前を省くと今いるフォルダーで初期化する。既存のソースやプロジェクト設定との衝突時は中止する |
-| `ruvo upgrade` | CLI 本体を最新の版にする。npm、bun、pnpm、yarn のうち入れた方法で更新し、クローンから入れた場合は `git pull` と `cargo install` をする。PATH に別の `ruvo` があれば1つにまとめる |
+| `ruvo upgrade` | CLI 本体を最新の版にする。npm、bun、pnpm、yarn のうち入れた方法で更新し、クローンでは `git pull --ff-only` の後に実行中の CLI のコミットと SDK の版を照合する。最新版なら一行だけ表示して終了する。更新したときだけ PATH にある別の `ruvo` をまとめる |
 | `ruvo update` | CLI 本体に新しい版があれば先に更新し（クローンから入れた場合は `git pull` と `cargo install`。Windows は `ruvo upgrade` の手順）、アプリの npm の依存を package.json の版の範囲内で更新し、`ruvo`（以前のプロジェクトでは `types/ruvo`）をこの CLI の版にして以後も CLI の版に合わせる。版が変わったパッケージだけを `名前 旧 → 新` で表示し、なければ 1 行で知らせる。版を固定した依存とアプリの実装は変更しない。クローンから入れた CLI は、依存を `<=版` で指定して npm にある版を解決し、`node_modules/ruvo` には手元の SDK を置く（手元にもなければ SDK は黙って変えない） |
 | 更新の速さ | `ruvo update` は直接の依存の最新版だけを先に並行して調べ、すべて最新ならパッケージ管理の更新は動かさない（独自の取得先の設定がある場合は常に動かす） |
 | 開発版の優先 | クローンから入れた開発版があれば、npm などで入れた版より常に優先する（`ruvo update` も開発版で実行する） |
@@ -198,7 +198,11 @@ yarn 2 は、yarn 自体が TypeScript 5 をインストールできません（
 
 `dev`、`build`、`check`、`lint`、`test`、`setup`、`update` は、始める前に npm の最新版を調べます（待つのは最大 1.5 秒）。新しい版があれば、npm、bun、pnpm、yarn でグローバルに入れた CLI を、入れた方法で更新してから実行します。プロジェクトの依存に入れた CLI は、知らせるだけです。`ruvo init` で作ったアプリ（package.json の `"ruvoSdk": "cli"`）と `@latest` で依存するアプリは、SDK も CLI の版まで更新します。版を指定したほかの依存は変えません。クローンから入れた CLI は、手元の SDK を使います。CLI が変わると、次の `dev` は開発ホストをビルドし直します。
 
-オフラインのとき、`--json`、`--frozen`、環境変数 `CI`、`RUVO_NO_UPDATE` があるときは、更新せずに進みます。`--help`、`-h`、`--version` で説明や版を表示する場合も更新しません。クローンの本体を更新するのは、明示的に `ruvo update` や `ruvo upgrade` を実行したときです。
+オフラインのとき、`--json`、`--frozen`、環境変数 `CI`、`RUVO_NO_UPDATE` があるときは、更新せずに進みます。`--help`、`-h`、`--version` で説明や版を表示する場合も更新しません。
+
+クローンからインストールした場合も、`ruvo dev ios` などの起動前に配信元を確認します。対象は `dev`、`build`、`check`、`lint`、`test`、`setup` です。Windows 以外の Cargo のインストール先で、`origin/main` を追跡する `main` に手元の変更や未送信コミットがない場合に限ります。配信元の確認は最大 1.5 秒です。新しいコミットがあれば早送りで取り込み、CLI を入れ直して同じ引数で一度だけ起動します。手動で取り込んだ変更も対象です。更新できなかった場合は手元の本体で続けます。
+
+作業用ブランチ、`--source`、`RUVO_SOURCE`、`RUVO_BIN`、`RUVO_NO_INSTALL` の指定時もクローンの起動時更新を省きます。手動で CLI を更新するには `ruvo upgrade` を実行してください。
 
 `ruvo update` で CLI が直接編集するのは `package.json` の `dependencies.ruvo` と `ruvoSdk` です。最初の依存更新が失敗したときは、更新のために先に変えた指定を元に戻します。途中でほかの変更が入った場合は上書きしません。
 
@@ -208,7 +212,9 @@ yarn 2 は、yarn 自体が TypeScript 5 をインストールできません（
 
 ## 版が変わらないとき
 
-別の方法で入れた `ruvo` が PATH に複数あると、`dev`、`build`、`check`、`lint`、`test`、`setup`、`doctor`、`upgrade` のときに自動で1つにまとめます。一番後に入れたもの（同じ時刻なら版が新しいもの）を残し、ほかは入れた道具（cargo、npm、bun、pnpm、yarn）で削除します。`RUVO_NO_UPDATE`、`RUVO_NO_INSTALL`、`RUVO_BIN`、`CI` を指定したときと、`--json`、`--frozen` では何も削除しません。入れ方が分からないものとプロジェクトの依存にあるものは削除せず、`upgrade` のときに場所を知らせます。
+`ruvo upgrade` で最新版と分かったら、再ビルド、開発版の番号の更新、ほかの CLI の整理を行いません。先に手動で `git pull` していても、本体が古ければ入れ直します。Windows のクローン版は更新が必要な場合にコマンドを案内します。
+
+別の方法で入れた `ruvo` が PATH に複数あると、`dev`、`build`、`check`、`lint`、`test`、`setup`、`doctor` の実行時と `upgrade` で更新した直後に、自動で1つにまとめます。一番後に入れたもの（同じ時刻なら版が新しいもの）を残し、ほかは入れた道具（cargo、npm、bun、pnpm、yarn）で削除します。`RUVO_NO_UPDATE`、`RUVO_NO_INSTALL`、`RUVO_BIN`、`CI` を指定したときと、`--json`、`--frozen` では何も削除しません。入れ方が分からないものとプロジェクトの依存にあるものは削除せず、`upgrade` のときに場所を知らせます。
 
 ソースから `node scripts/install.ts` で入れたときは、その場でまとめます。`cargo install` を直接使ったときは、続けて `~/.cargo/bin/ruvo consolidate` を実行します（PATH で先にある古い `ruvo` には、この機能がないことがあるため）。`target/release/ruvo` のようにビルドした場所から直接実行するものは、削除の対象にしません。
 

@@ -13,6 +13,9 @@ use serde_json::Value;
 
 use crate::{cache, consolidate, deps};
 
+mod startup;
+pub(crate) use startup::before_launch;
+
 /// コマンドを実行し、失敗したら中止する。
 fn run_in(folder: &Path, program: &str, args: &[&str]) -> Result<()> {
 	let status = Command::new(program)
@@ -70,7 +73,24 @@ fn install(source: &Path, dev: &str, extra: &[&str]) -> Result<()> {
 	Ok(())
 }
 
-/// クローンしたソースを更新して、入れ直す。
+/// 手動で pull した後や、前回のビルドに失敗した場合も、実行中の本体と比べる。
+fn is_current(source: &Path) -> bool {
+	let Some(built) = option_env!("RUVO_BUILD_COMMIT") else {
+		return false;
+	};
+
+	if built.is_empty()
+		|| source_version(source).as_deref() != Some(env!("CARGO_PKG_VERSION"))
+		|| git_output(source, &["rev-parse", "--verify", "HEAD"]).as_deref() != Some(built)
+	{
+		return false;
+	}
+
+	!cfg!(windows)
+		|| git_output(source, &["rev-parse", "--verify", "@{upstream}"]).as_deref() == Some(built)
+}
+
+/// クローンしたソースを確認し、実行中の本体と違うときだけ入れ直す。
 pub fn run() -> Result<()> {
 	ensure!(
 		option_env!("RUVO_DISTRIBUTION").is_none(),
@@ -84,6 +104,17 @@ pub fn run() -> Result<()> {
 		"The Ruvo source this ruvo was built from is gone. Run cargo uninstall ruvo-cli, then npm install -g @ruvodev/cli"
 	);
 
+	if cfg!(windows) {
+		run_in(&source, "git", &["fetch", "--quiet"])?;
+	} else {
+		run_in(&source, "git", &["pull", "--ff-only", "--quiet"])?;
+	}
+
+	if is_current(&source) {
+		println!("ruvo {} is up to date", env!("RUVO_VERSION_TEXT"));
+		return Ok(());
+	}
+
 	// Windows は実行中のファイルを置き換えられないので、手順を示すだけにする。
 	if cfg!(windows) {
 		println!(
@@ -93,7 +124,6 @@ pub fn run() -> Result<()> {
 		return Ok(());
 	}
 
-	run_in(&source, "git", &["pull", "--ff-only"])?;
 	install(&source, &dev_version(&source), &[])?;
 
 	consolidate::run(true);
@@ -101,16 +131,21 @@ pub fn run() -> Result<()> {
 	Ok(())
 }
 
-/// クローンのコミット。分からなければ `None`。
-fn head(source: &Path) -> Option<String> {
+/// Git が成功したときだけ標準出力を受け取る。
+fn git_output(source: &Path, args: &[&str]) -> Option<String> {
 	let output = Command::new("git")
-		.args(["rev-parse", "--short", "HEAD"])
+		.args(args)
 		.current_dir(source)
 		.output()
 		.ok()
 		.filter(|output| output.status.success())?;
 
 	Some(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+/// 開発版の表示に使う短いコミット ID。分からなければ `None`。
+fn head(source: &Path) -> Option<String> {
+	git_output(source, &["rev-parse", "--short", "HEAD"])
 }
 
 /// クローンの SDK の版。
@@ -121,54 +156,50 @@ fn source_version(source: &Path) -> Option<String> {
 	package["version"].as_str().map(str::to_owned)
 }
 
-/// `ruvo update` の前に、クローンから入れた本体も新しくする。
-///
-/// 取り込みで何か変わったか、クローンの版が本体より新しいときだけ入れ直し、新しい本体で
-/// 同じコマンドを実行し直して終了する。失敗しても、今の本体で続ける。
-/// npm などで入れた本体は、起動役が更新する。
-pub fn before_update(source: &Path) {
-	let skip = ["CI", "RUVO_NO_UPDATE", "RUVO_NO_INSTALL", "RUVO_SOURCE"]
+/// 自動でクローンを更新しない条件。空の場所でアプリの Git を使わない。
+fn skip_update(source: &Path) -> bool {
+	cfg!(windows)
+		|| option_env!("RUVO_DISTRIBUTION").is_some()
+		|| !deps::is_clone(source)
+		|| [
+			"CI",
+			"RUVO_NO_UPDATE",
+			"RUVO_NO_INSTALL",
+			"RUVO_SOURCE",
+			"RUVO_BIN",
+			"RUVO_CLI_RESTARTED",
+		]
 		.iter()
-		.any(|name| env::var_os(name).is_some());
+		.any(|name| env::var_os(name).is_some())
+}
 
-	// Windows は実行中のファイルを置き換えられない。
-	if skip || cfg!(windows) || option_env!("RUVO_DISTRIBUTION").is_some() {
+/// 明示的な `ruvo update` でも、取り込み済みのコミットと実行中の本体を比べる。
+pub fn before_update(source: &Path) {
+	if skip_update(source) {
 		return;
 	}
 
-	// 空の場所は、今いるアプリの git を指してしまうので除く。
-	if !deps::is_clone(source) {
+	if let Err(error) = run_in(source, "git", &["pull", "--ff-only", "--quiet"]) {
+		eprintln!("Error: {error:#}");
 		return;
 	}
 
-	let before = head(source);
+	if !is_current(source) {
+		let version =
+			source_version(source).unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned());
 
-	match Command::new("git")
-		.args(["pull", "--ff-only", "--quiet"])
-		.current_dir(source)
-		.output()
-	{
-		Ok(output) if output.status.success() => {}
-		Ok(output) => eprint!("{}", String::from_utf8_lossy(&output.stderr)),
-		Err(error) => eprintln!("Cannot start git: {error}"),
+		reinstall_and_restart(source, &version);
 	}
+}
 
-	let after = head(source);
-	let old = env!("CARGO_PKG_VERSION");
-	let new = source_version(source);
-	let newer = new
-		.as_deref()
-		.and_then(deps::number)
-		.zip(deps::number(old))
-		.is_some_and(|(new, old)| new > old);
-
-	if before == after && !newer {
+/// 起動時と明示更新で再起動の処理を共通にする。SDK の準備を止めず、二度目の照会だけを省く。
+fn reinstall_and_restart(source: &Path, new: &str) {
+	let Ok(binary) = env::current_exe() else {
 		return;
-	}
+	};
 
 	// ビルドは時間がかかるので、変わる版と開発版の番号を先に表示する。
 	let dev = dev_version(source);
-	let new = new.unwrap_or_else(|| old.to_owned());
 
 	println!("ruvo CLI {} → {new} ({dev})", env!("RUVO_VERSION_TEXT"));
 
@@ -177,16 +208,20 @@ pub fn before_update(source: &Path) {
 		return;
 	}
 
-	let Ok(binary) = env::current_exe() else {
-		return;
-	};
+	let mut child = Command::new(binary);
 
-	if let Ok(status) = Command::new(binary)
+	child
 		.args(env::args_os().skip(1))
-		.env("RUVO_NO_UPDATE", "1")
-		.status()
+		.env("RUVO_CLI_RESTARTED", "1");
+
+	// 端末の入力・Ctrl+C とプロセス ID を引き継ぐ。
+	#[cfg(unix)]
 	{
-		std::process::exit(status.code().unwrap_or(1));
+		use std::os::unix::process::CommandExt;
+
+		let error = child.exec();
+
+		eprintln!("Cannot restart ruvo: {error}");
 	}
 }
 
