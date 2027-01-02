@@ -107,6 +107,25 @@ export default function App() {
 |---|---|---|
 | `ListPart` | なし | iOS、Android、macOS、Windows、Linux、Web |
 
+### `itemLayoutDuration`
+
+`data` または `items` を差し替えたとき、同じキーで残った行が移動する時間をミリ秒で指定します。例えば、行を削除した後に残りの行を 240 ms で詰めるには、項目ごとに変わらないキーを渡します。
+
+```tsx
+<VirtualList
+	data={items}
+	keyExtractor={item => item.id}
+	itemLayoutDuration={240}
+	renderItem={item => <Text>{item.title}</Text>}
+/>
+```
+
+`keyExtractor` または `keyOf` を指定した 1 列の一覧で、更新の前後に作られていて番号と表示位置が変わった行が対象です。縦・横のどちらも、固定サイズと実測サイズを使えます。新しく作る行、固定見出し、スクロールだけの更新やサイズの再計測では動きを始めません。端末で動きを減らす設定が有効なときや、時間が 0 以下のときも動かしません。
+
+| 型 | 既定値 | 対応 OS |
+|---|---|---|
+| `number` | `0` | iOS、Android、macOS、Windows、Linux、Web |
+
 ### `itemSize`
 
 全行で同じ大きさ(px)です。はみ出す中身は切り取ります。

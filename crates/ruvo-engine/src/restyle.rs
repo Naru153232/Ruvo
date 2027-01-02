@@ -533,7 +533,7 @@ impl Restyler<'_> {
 		}
 
 		// 色や不透明度だけの変化では、配置済みのスクロール範囲は変わらない。
-		self.tree.needs_overflow |= crate::overflow::changes(&old, &shown);
+		self.tree.needs_overflow |= crate::overflow::changes(node, &old, &shown);
 
 		// 子のない装飾の回転や色だけの動きは、ほかの要素の読み上げ位置を変えない。
 		if self.tree.visual_only {

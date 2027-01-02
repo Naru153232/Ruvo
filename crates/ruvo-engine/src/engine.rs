@@ -1163,7 +1163,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 		self.dirty |= changed;
 		self.tree.revealed.clear();
 		let reordered = std::mem::take(&mut self.tree.reordering);
-		let positions = self.reorder_positions(&reordered);
+		let (positions, list_rows) = self.reorder_positions(&reordered);
 
 		let mut restyler = Restyler {
 			tree: &mut self.tree,
@@ -1191,6 +1191,8 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 
 			self.measures.note_scrolls(moved);
 			self.clamp_scroll();
+			// 仮想一覧は先頭行の補正や末尾の制限を済ませ、画面上で動く距離だけを使う。
+			self.settle_rows(list_rows, now);
 			self.measure_rows();
 		} else if self.tree.needs_overflow && overflow::update(&mut self.tree) {
 			// 変形が変わると、配置が同じでもスクロールできる範囲が変わる。

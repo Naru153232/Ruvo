@@ -8,7 +8,7 @@ mod tracks;
 
 use std::rc::Rc;
 
-use ruvo_platform::Time;
+use ruvo_platform::{Point, Time};
 
 pub(crate) use drawn::Next;
 use drawn::{Drawn, Values};
@@ -72,11 +72,11 @@ enum Progress {
 
 impl NodeMotion {
 	/// 並べ替えは元へ戻る動きではないため、遷移の反転で時間を短くしない。
-	pub(crate) fn settle_y(
+	pub(crate) fn settle_row(
 		&mut self,
 		base: &Style,
 		shown: &Style,
-		offset: f32,
+		offset: Point,
 		now: Time,
 		changes: &mut Changes,
 	) -> bool {
@@ -85,7 +85,10 @@ impl NodeMotion {
 			return false;
 		};
 
-		if !offset.is_finite() || spec.timing.duration + spec.timing.delay <= 0.0 {
+		if !offset.x.is_finite()
+			|| !offset.y.is_finite()
+			|| spec.timing.duration + spec.timing.delay <= 0.0
+		{
 			return false;
 		}
 
@@ -101,16 +104,17 @@ impl NodeMotion {
 
 		let mut ops = shown.paint.transform.clone();
 
-		// X、奥行き、回転などはアプリの指定をそのまま引き継ぎ、縦の差だけを外側に足す。
+		// 奥行きや回転などはそのまま引き継ぎ、再配置による差だけを外側に足す。
 		if let [TransformOp::Translate(x, y, z)] = ops.as_mut_slice() {
-			y.px += offset;
+			x.px += offset.x;
+			y.px += offset.y;
 			if *x == Length::ZERO && *y == Length::ZERO && *z == 0.0 {
 				ops.clear();
 			}
-		} else if offset != 0.0 {
+		} else if offset != Point::default() {
 			ops.insert(
 				0,
-				TransformOp::Translate(Length::ZERO, Length::px(offset), 0.0),
+				TransformOp::Translate(Length::px(offset.x), Length::px(offset.y), 0.0),
 			);
 		}
 
