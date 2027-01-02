@@ -16,6 +16,8 @@ const APP: &str = include_str!("../template/App.tsx");
 const GUIDE: &str = include_str!("../../../docs/ai-guide.md");
 /// 雛形の画面のスタイル。コメントは表示言語に訳して置く。
 const CSS: &str = include_str!("../template/App.module.css");
+/// 対象ごとのアプリ ID、配布用の署名、公開設定の例。
+const SETTINGS: &str = include_str!("../template/ruvo.config.ts");
 /// 最初に実行するファイル。`render` で画面を表示する。
 const INDEX: &str = include_str!("../template/index.ts");
 /// 雛形の画面に表示するロゴ。
@@ -42,47 +44,11 @@ fn app_config(name: &str) -> String {
 
 	// 表示名は 60 文字まで。name_of を通った名前は ASCII だけになる。
 	let title = &name[..name.len().min(60)];
-	let language = language::current();
-	let lines = [
-		"App settings. Every item is optional.",
-		"App ID for iOS, Android, Windows and macOS. Change it to your own domain before publishing.",
-		"Signing for distribution. Without it, only local test builds are signed. Passwords go in environment variables.",
-		"The first file to run. Without it, src/App.tsx is used.",
-	]
-	.map(|line| localized(language, line));
 
-	format!(
-		"// {}
-import {{ defineConfig }} from \"ruvo/config\";
-
-export default defineConfig({{
-	// {}
-	appId: \"com.ruvo.{id}\",
-	name: \"{title}\",
-	version: \"0.1.0\",
-	buildNumber: 1,
-	publicEnv: [],
-	secretEnv: [],
-	// icon: \"icon.png\",
-
-	// {}
-	entry: \"src/index.ts\",
-
-	// ios: {{ permissions: {{ camera: \"...\" }}, infoPlist: {{ NSMicrophoneUsageDescription: \"...\" }} }},
-	// android: {{ orientation: \"portrait\" }},
-	// web: {{ description: \"...\" }},
-
-	// {}
-	// signing: {{
-	// 	android: {{ keystore: \"upload.jks\", keyAlias: \"upload\" }},
-	// 	ios: {{ identity: \"Apple Distribution: ...\", provisioningProfile: \"app.mobileprovision\" }},
-	// 	macos: {{ identity: \"Developer ID Application: ...\" }},
-	// 	windows: {{ thumbprint: \"...\" }},
-	// }},
-}});
-",
-		lines[0], lines[1], lines[3], lines[2]
-	)
+	// フォルダ名は翻訳せず、名前に使えない記号を含む目印にだけ値を入れる。
+	localized(language::current(), SETTINGS)
+		.replace("$title", title)
+		.replace("$id", &id)
 }
 
 /// パスの末尾だけをアプリ名とし、Windows でも利用できる名前に限定する。
