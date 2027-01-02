@@ -2,12 +2,16 @@
 //! 開発版と同梱版の選択は呼び出し側で行い、もう一方のホストの機能には依存しない。
 #![cfg(any(target_os = "macos", target_os = "ios"))]
 
+mod boundary;
+mod events;
 mod requests;
 #[cfg(any(feature = "storage", feature = "files"))]
 mod storage;
 
 use std::path::{Path, PathBuf};
 
+pub use boundary::{callback, callback_or, on_callback_failure};
+pub use events::Events;
 use objc2_foundation::NSBundle;
 use ruvo_engine::Engine;
 use ruvo_js_jsc::JscEngine;

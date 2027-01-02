@@ -58,7 +58,6 @@ fn prefers_japanese() -> bool {
 
 /// AppKit のアプリを起動する。
 pub fn run() {
-	abort_on_panic();
 	ruvo_platform::message::set_language(if prefers_japanese() { "ja" } else { "en" });
 	let Some(mtm) = MainThreadMarker::new() else {
 		eprintln!("{}", msg!("thread.main_only"));
@@ -75,15 +74,3 @@ pub fn run() {
 	app.run();
 }
 
-/// panic したら、内容を表示して終了させる。
-///
-/// AppKit から呼ばれる関数の外へ巻き戻しが伝わると動作が保証されないため、
-/// 巻き戻しが始まる前に止める。
-fn abort_on_panic() {
-	let report = std::panic::take_hook();
-
-	std::panic::set_hook(Box::new(move |info| {
-		report(info);
-		std::process::abort();
-	}));
-}
