@@ -211,6 +211,46 @@ test("Popover points its arrow at the anchor on any side, except on glass", asyn
 	assert.equal(all("ruvo-popover-arrow").length, 0);
 });
 
+test("Popover は iOS だけ既定でガラスになり、通常の面と矢印に戻せる", async (t) => {
+	const saved = engine.hostInfo;
+	const props = { visible: true, content: "中身", panelClass: "custom-panel" };
+
+	t.after(() => {
+		engine.hostInfo = saved;
+	});
+	host.emit(0, "viewport", { width: 400, height: 800 });
+
+	for (const name of ["ios", "macos", "android", "web", "linux", "windows"]) {
+		engine.hostInfo = { name };
+		render(jsx(Popover, props, name));
+		await measured(20, 100, 40, 40);
+
+		const [panel] = all("ruvo-popover");
+		const glass = name === "ios";
+
+		assert.equal(panel.props["data-glass"], glass ? "regular" : undefined, name);
+		assert.equal(all("ruvo-glass").length, glass ? 1 : 0, name);
+		assert.equal(all("ruvo-popover-arrow").length, glass ? 0 : 1, name);
+		assert.equal(panel.props.role, "dialog");
+		assert.ok(all("custom-panel").includes(panel));
+	}
+
+	engine.hostInfo = { name: "ios" };
+	render(jsx(Popover, { ...props, glass: "clear" }));
+	await measured(20, 100, 40, 40);
+
+	const [panel] = all("ruvo-glass-clear");
+
+	assert.equal(panel.props["data-glass"], "clear");
+	render(jsx(Popover, { ...props, glass: false }));
+	assert.equal(all("ruvo-popover")[0].id, panel.id);
+	assert.equal(panel.props["data-glass"], undefined);
+	assert.equal(all("ruvo-glass").length, 0);
+	assert.equal(all("ruvo-popover-arrow").length, 1);
+	render(jsx(Popover, { ...props, glass: false, arrow: false }));
+	assert.equal(all("ruvo-popover-arrow").length, 0);
+});
+
 test("WheelPicker picks the row where the scroll settles, and by arrow keys", async () => {
 	const chosen: string[] = [];
 
