@@ -1,11 +1,13 @@
 // 起点に重ならない領域を求め、ドロップダウンを画面に収まる側に置く。
+import type { ElementHandle, ElementRef } from "ruvo/jsx-runtime";
 import type { Viewport } from "ruvo/runtime";
+import { useLayoutEffect, useRef } from "ruvo/state";
 
 export type MenuPlacement = "auto" | "top" | "bottom" | "left" | "right";
 type Side = Exclude<MenuPlacement, "auto">;
 type Box = { x: number; y: number; width: number; height: number };
 type Space = Record<Side, number>;
-type Window = Pick<Viewport, "width" | "height" | "safeArea" | "keyboardHeight">;
+export type AnchorViewport = Pick<Viewport, "width" | "height" | "safeArea" | "keyboardHeight">;
 
 /** ボタンとの間隔と画面の端の余白。 */
 export const GAP = 8;
@@ -49,7 +51,7 @@ function span(start: number, end: number, near: number, far: number, size: numbe
 }
 
 /** 起点と画面の間で使える領域。キーボードと下の安全領域は重ねて引かない。 */
-export function anchorBounds(box: Box, viewport: Window) {
+export function anchorBounds(box: Box, viewport: AnchorViewport) {
 	const { width, height, safeArea, keyboardHeight } = viewport;
 	const left = safeArea.left + GAP;
 	const right = Math.max(left, width - safeArea.right - GAP);
@@ -69,7 +71,7 @@ export function anchorBounds(box: Box, viewport: Window) {
 
 /** 配置後に行が折り返しても、指定した側の空きまででスクロールする。 */
 export function dropdown(
-	box: Box, viewport: Window,
+	box: Box, viewport: AnchorViewport,
 	rows: number, title: boolean, placement: MenuPlacement = "auto", maxWidth = MAX_WIDTH,
 ): Record<string, string> {
 	const { width, height } = viewport;
@@ -93,4 +95,47 @@ export function dropdown(
 		"max-width": `${panel}px`,
 		"max-height": `${down}px`,
 	};
+}
+
+type Measurement = (x: number, y: number, width: number, height: number) => void;
+
+/** アプリにも参照を渡しつつ、最後の測定だけを採用する。取り外した要素への遅い応答は捨てる。 */
+export function useAnchor(ref?: ElementRef) {
+	const anchor = useRef<ElementHandle | null>(null);
+	const outer = useRef(ref);
+	const revision = useRef(0);
+
+	outer.current = ref;
+
+	const attach = useRef((element: ElementHandle | null): void => {
+		if (element !== anchor.current) {
+			revision.current++;
+			anchor.current = element;
+		}
+
+		const given = outer.current;
+
+		if (typeof given === "function") {
+			given(element);
+		} else if (given) {
+			given.current = element;
+		}
+	}).current;
+
+	const cancel = useRef((): void => {
+		revision.current++;
+	}).current;
+
+	useLayoutEffect(() => cancel, []);
+
+	const measure = useRef((accept: Measurement): void => {
+		const ticket = ++revision.current;
+		anchor.current?.measureInWindow((x, y, w, h) => {
+			if (ticket === revision.current && anchor.current) {
+				accept(x, y, w, h);
+			}
+		});
+	}).current;
+
+	return { anchor, attach, measure, cancel };
 }
