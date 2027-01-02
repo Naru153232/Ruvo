@@ -45,6 +45,48 @@ fn a_control_replaces_the_drawn_part() {
 	assert_eq!(control.track, None);
 }
 
+/// OS のボタンを使わないときも、フォーカスと押下の面はボタンの角に沿う。
+#[test]
+fn system_button_focus_and_press_follow_its_shape() {
+	for (variant, custom, radius) in [
+		("plain", "", 18.0),
+		("bordered ruvo-system-destructive", "", 18.0),
+		("prominent", "", 18.0),
+		("bordered", "border-radius:6px", 6.0),
+	] {
+		let ops = format!(
+			"['create',1,'view'],['root',1],['create',2,'button'],\
+			['prop',2,'class','ruvo-system-button ruvo-system-{variant}'],['insert',1,2,null]"
+		);
+		let css = format!(
+			"button{{box-sizing:border-box;width:100px;height:36px;margin:8px;{custom}}}\
+			button:active{{background:red}}"
+		);
+		let mut app = App::with_ops(&ops, &css);
+
+		assert!(app.key("Tab"));
+
+		let commands = &app.engine.frame().commands;
+		let ring = commands.iter().find_map(|command| match command {
+			Command::Ring { outer, inner, .. } => Some((outer, inner)),
+			_ => None,
+		});
+		let (outer, inner) = ring.expect("選んだボタンに輪郭がない");
+
+		assert_eq!(inner.rect.height, 40.0);
+		assert_eq!(inner.radii.map(|corner| corner.width), [radius + 2.0; 4]);
+		assert_eq!(outer.radii.map(|corner| corner.height), [radius + 4.0; 4]);
+		app.pointer(PointerKind::Mouse, PointerPhase::Down, 32.0, 24.0);
+
+		let commands = &app.engine.frame().commands;
+
+		assert!(!commands.iter().any(|c| matches!(c, Command::Ring { .. })));
+		assert!(commands.iter().any(|c| matches!(
+			c, Command::Fill { shape, .. } if shape.radii.iter().all(|corner| corner.width == radius)
+		)));
+	}
+}
+
 /// 変形したつまみや、位置を指定したつまみも、重ねた部品の中身として扱い、描かない。
 #[test]
 fn moved_parts_stay_inside_the_control() {
@@ -411,4 +453,71 @@ fn edge_drags_over_a_control_go_back() {
 		assert!(!app.engine.control_yields(point(30.0), point(60.0)));
 		assert!(!app.engine.control_yields(point(20.0), point(5.0)));
 	}
+}
+
+/// 3 倍画面で、スクロールバーを表示する親の中に輪や暦を置く。
+fn scrolling_picker(kind: &str, cover: bool) -> App {
+	let mut ops = "['create',1,'view'],['root',1],['prop',1,'class','page'],\
+		['create',2,'view'],['insert',1,2,null],['prop',2,'class','before'],\
+		['create',3,'view'],['insert',1,3,null],['prop',3,'class','picker'],\
+		['prop',3,'data-control','{\"kind\":\"wheel\",\"value\":1,\"items\":[\"A\",\"B\"]}'],\
+		['create',4,'view'],['insert',3,4,null],['prop',4,'class','inside'],\
+		['create',5,'view'],['insert',1,5,null],['prop',5,'class','after']"
+		.replace("wheel", kind);
+	let css = ".page{overflow:auto}.page>view{flex-shrink:0}.before{height:175px}
+		.picker{height:216px}.inside{height:216px;background:red}.after{height:800px}
+		.cover{position:absolute;top:190px;right:2px;width:4px;height:70px;background:blue}";
+
+	if cover {
+		ops.push_str(",['create',6,'view'],['prop',6,'class','cover'],['insert',1,6,null]");
+	}
+
+	let mut app = App::with_ops(&ops, css);
+
+	app.record.borrow_mut().bars = true;
+	app.engine
+		.handle(Event::Viewport(Viewport::new(400.0, 300.0, 3.0)));
+	app.engine.enable_scroll_layer();
+	app.engine.frame();
+	app
+}
+
+/// 幅いっぱいの輪や暦を含むページで、つまみと行き違う間も OS の表示とスクロールバーを保つ。
+#[test]
+fn picker_stays_native_while_page_scrolls() {
+	for kind in ["wheel", "date", "time", "datetime", "days"] {
+		let mut app = scrolling_picker(kind, false);
+		let initial = first(&app);
+
+		assert!(initial.visible);
+
+		for delta_y in [5.3, -5.3] {
+			for _ in 0..63 {
+				assert!(app.engine.handle(Event::Wheel(ruvo_platform::WheelEvent {
+					x: 10.0,
+					y: 10.0,
+					delta_x: 0.0,
+					delta_y,
+				})));
+				app.advance(16.0);
+
+				// つまみだけを塗る。代替表示の赤い枠は描かない。
+				assert_eq!(fills(&mut app), 1, "{kind}");
+				let next = first(&app);
+
+				assert!(next.visible, "{kind}: {:?}", next.frame);
+				assert_eq!(next.content, initial.content);
+			}
+		}
+
+		assert_eq!(first(&app).frame, initial.frame);
+	}
+}
+
+/// アプリ自身の幅 4px の表示はスクロールバーと同じ形でも手前に描く。
+#[test]
+fn app_content_still_covers_a_picker() {
+	let app = scrolling_picker("wheel", true);
+
+	assert!(!first(&app).visible);
 }

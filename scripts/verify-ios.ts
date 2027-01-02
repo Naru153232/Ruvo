@@ -45,7 +45,7 @@ const cases: Record<string, string> = {
 	counter: "testCounter", input: "testTyping", touch: "testTouches",
 	navigation: "testNavigation", device: "testPalette", preferences: "testStorage",
 	notifications: "testNotifications", denied: "testDenial", camera: "testCamera",
-	secrets: "testSecrets", glass: "testGlass",
+	secrets: "testSecrets", glass: "testGlass", dates: "testDateGestures",
 };
 const selected = process.argv.length > 3 ? process.argv.slice(3) : Object.keys(cases);
 
@@ -114,13 +114,17 @@ async function verify(root: string, id: string, apps: string[]): Promise<void> {
 
 	const only = (test: string) => "-only-testing:RuvoUI/RuvoTests/" + test;
 	// カメラの検査は、シミュレーターがシャッターに応えないので失敗する。ほかの検査の後に回す。
-	const filters = names.filter((name) => name !== "camera").map((name) => only(cases[name]));
+	const filters = names.filter((name) => name !== "camera" && name !== "dates")
+		.map((name) => only(cases[name]));
 
 	if (names.includes("camera")) {
 		filters.push(only("testPhotoPicker"));
 	}
 
-	test(root, id, "RuvoUI", filters);
+	// フィルターなしの xcodebuild は全件を実行するので、空なら呼ばない。
+	if (filters.length) {
+		test(root, id, "RuvoUI", filters);
+	}
 
 	if (names.includes("secrets")) {
 		// 開発サーバーを一度止め、次の起動で保存した値が残ることを確かめる。
@@ -137,6 +141,22 @@ async function verify(root: string, id: string, apps: string[]): Promise<void> {
 			// 画面の検査で保存された画面履歴やメモが残ると、最初の画面から始められない。
 			simulator("uninstall", id, "dev.ruvo.verify." + sample);
 			test(root, id, "RuvoAPI", ["-only-testing:RuvoAPI/" + target], sample);
+		}
+	}
+
+	// 日時の検査は、部品の検査が失敗しても指の操作まで実行する。常に失敗するカメラより先に行う。
+	if (names.includes("dates")) {
+		const methods = [
+			"testDefaultDatePicker", "testStyledDatePicker", "testCalendarSurvivesMenu",
+			"testMonthPaging", "testWheelWhileOuterScrolls",
+		];
+
+		try {
+			simulator("uninstall", id, "dev.ruvo.verify.dates");
+			test(root, id, "RuvoAPI",
+				methods.map((method) => "-only-testing:RuvoAPI/DateTests/" + method), "dates");
+		} finally {
+			test(root, id, "RuvoUI", [only(cases.dates)]);
 		}
 	}
 

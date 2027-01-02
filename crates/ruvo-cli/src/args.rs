@@ -220,6 +220,20 @@ impl Command {
 		}
 	}
 
+	/// アプリを起動・コンパイル・チェックするコマンドで、開発版の表示を足してよいか。
+	pub fn announces_version(&self) -> bool {
+		match self {
+			Command::Dev { .. } | Command::Setup { .. } => true,
+			Command::Inspect { json, .. }
+			| Command::Benchmark { json, .. }
+			| Command::Lint { json, .. }
+			| Command::Check { json, .. }
+			| Command::Build { json, .. } => !json,
+			Command::Test(test) => !test.json,
+			_ => false,
+		}
+	}
+
 	/// 失敗も JSON で返すコマンドなら、その名前。
 	pub fn json_name(&self) -> Option<&'static str> {
 		match self {

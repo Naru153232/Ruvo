@@ -14,7 +14,7 @@ import { PanResponder } from "ruvo/pan-responder";
 import type { PanResponderGestureState } from "ruvo/pan-responder";
 import { styleText } from "ruvo/props";
 import { useEffect, useRef, useState } from "ruvo/state";
-import { useLingering } from "ruvo/timer";
+import { useExitContent, useLingering } from "ruvo/timer";
 
 /** 止まる高さ。`auto` は中身の高さ、1 以下の数は画面の高さに対する割合、大きい数は px。 */
 export type SheetDetent = "auto" | "half" | "full" | number;
@@ -88,13 +88,14 @@ export function settle(
 export const BottomSheet: Component<BottomSheetProps> = (props) => {
 	const {
 		visible, onClose, detents = ["auto"], initialDetent = 0, onDetentChange, handle = true,
-		dismissible = true, backdrop = true, native, onShow, onDismiss, class: given, className, style, children, ...rest
+		dismissible = true, backdrop = true, native, onShow, onDismiss, class: given, className, style, children: body, ...rest
 	} = props;
 	const viewport = useViewport();
 	// 後ろを操作できる面は、OS のシートにしない。
 	const isSystem = backdrop
 		&& nativeControl(native, "sheet", {}) !== undefined;
 	const shown = useLingering(visible, isSystem ? SYSTEM_CLOSING : CLOSING);
+	const children = useExitContent(visible, shown, body);
 	const events = useRef({ onShow, onDismiss });
 
 	events.current = { onShow, onDismiss };
@@ -326,7 +327,7 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 
 	if (!backdrop) {
 		return jsx("view", {
-			class: "ruvo-overlay ruvo-bottom-sheet-overlay ruvo-bottom-sheet-clear",
+			class: "ruvo-overlay ruvo-bottom-sheet-overlay ruvo-bottom-sheet-clear" + (closing ? " ruvo-leaving" : ""),
 			pointerEvents: "box-none",
 			children: panel,
 		});

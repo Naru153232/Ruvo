@@ -108,6 +108,12 @@ fn run(cli: Cli) -> Result<()> {
 		upgrade::before_launch(&cli.command, &source);
 	}
 
+	// 手元で入れた開発版は、配布版と取り違えないように版を一度示す。
+	// 更新で再起動した場合も、新しい本体がここで一度だけ出す。
+	if option_env!("RUVO_DISTRIBUTION").is_none() && cli.command.announces_version() {
+		eprintln!("Using ruvo {}", env!("RUVO_VERSION_TEXT"));
+	}
+
 	let yes = cli.yes;
 
 	if let Some(name) = cli.package_manager {

@@ -7,7 +7,7 @@ import { jsx } from "ruvo/jsx-runtime";
 import type { ClickEvent, Component, ElementProps, VNode } from "ruvo/jsx-runtime";
 import { styleText } from "ruvo/props";
 import { useEffect, useRef } from "ruvo/state";
-import { useLingering } from "ruvo/timer";
+import { useExitContent, useLingering } from "ruvo/timer";
 
 type ViewProps = ElementProps["view"];
 
@@ -75,6 +75,8 @@ function overlay(kind: string, props: ModalProps): VNode | null {
 	const lingering = useLingering(visible, CLOSING[animationType]);
 	const shown = visible || (animationType !== "none" && lingering);
 
+	const children = useExitContent(visible, shown, props.children);
+
 	useShown(props, shown);
 
 	// 閉じる動きの間は、操作も戻る操作も受け取らない。
@@ -102,6 +104,7 @@ function overlay(kind: string, props: ModalProps): VNode | null {
 		// `aria-label` があれば、支援技術にダイアログの名前として伝える。
 		role: "dialog",
 		...rest,
+		children,
 		class: names,
 		style: own ? [own, styleText(style)].filter(Boolean).join("; ") : style,
 		// 面の上の操作が、背景を押したことにならないようにする。
