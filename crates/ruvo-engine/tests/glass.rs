@@ -324,6 +324,8 @@ fn frames_without_native_glass_reuse_commands() {
 		app.record.borrow_mut().glass = native;
 
 		let before = app.engine.last_frame().commands.as_ptr();
+		// 前の画面との比較用に 2 枚を交互に使う。2 回後に同じ領域へ戻る。
+		app.engine.snapshot_frame();
 		let commands = &app.engine.snapshot_frame().commands;
 		let texts = commands.iter().filter(|c| matches!(c, Command::Text(_)));
 
@@ -331,4 +333,78 @@ fn frames_without_native_glass_reuse_commands() {
 		assert_eq!(before, commands.as_ptr());
 		assert!(app.engine.glass_layer().is_none());
 	}
+}
+
+/// OS で押したときに子も変形するよう、ガラスごとに中身を分け、文字を二重に描かない。
+#[test]
+fn interactive_glass_owns_its_label_and_keeps_the_hit_target() {
+	let mut app = glass(
+		r#"<View style="padding:20px">
+			<GlassView interactive role="button" onPress={() => console.log("選択")}
+				style="width:160px;height:48px;border-radius:24px">
+				<Text>時間割を選択</Text>
+			</GlassView>
+			<GlassView interactive style="height:48px"><Text>別の枠</Text></GlassView>
+		</View>"#,
+		true,
+		false,
+	);
+
+	app.engine.enable_glass_children();
+	app.engine.snapshot_frame();
+
+	let children = app.engine.glass_children();
+	let label = |cmd: &Command| matches!(cmd, Command::Text(run) if run.text == "時間割を選択");
+
+	assert_eq!(children.len(), 2);
+	assert_eq!(children[0].0, app.record.borrow().overlays[0].node);
+	assert_eq!(children[0].1.size.width, 160.0);
+	assert_eq!(children[0].1.size.height, 48.0);
+	assert_eq!(
+		children[0].1.commands.first(),
+		Some(&Command::PushTransform(
+			ruvo_platform::Transform::translate(-20.0, -20.0)
+		))
+	);
+	assert_eq!(children[0].1.commands.last(), Some(&Command::PopTransform));
+	assert!(children[0].1.commands.iter().any(label));
+	assert!(!children[1].1.commands.iter().any(label));
+	assert!(!app.engine.last_frame().commands.iter().any(label));
+	assert!(app.engine.glass_layer().is_none());
+
+	for phase in [PointerPhase::Down, PointerPhase::Up] {
+		app.pointer(PointerKind::Touch, phase, 40.0, 40.0);
+		app.engine.frame();
+	}
+
+	assert_eq!(app.record.borrow().logs, ["選択"]);
+}
+
+/// ガラスの子だけを動かせない場合、上面を残す。兄弟のガラスに命令を混ぜない。
+#[test]
+fn glass_with_ancestor_effect_stays_on_top() {
+	let mut app = glass(
+		r#"<View>
+			<GlassView interactive><Text>中身</Text></GlassView>
+			<View style="opacity:0.5"><GlassView interactive><Text>半透明</Text></GlassView></View>
+		</View>"#,
+		true,
+		false,
+	);
+
+	app.engine.enable_glass_children();
+	app.engine.snapshot_frame();
+	assert_eq!(app.engine.glass_children().len(), 1);
+
+	let top = app.engine.glass_layer().expect("半透明の上面");
+	let texts: Vec<_> = top
+		.commands
+		.iter()
+		.filter_map(|cmd| match cmd {
+			Command::Text(run) => Some(run.text.as_str()),
+			_ => None,
+		})
+		.collect();
+
+	assert_eq!(texts, ["半透明"]);
 }

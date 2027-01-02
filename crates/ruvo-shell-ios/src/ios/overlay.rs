@@ -26,6 +26,8 @@ use super::platform::OverlayLayer;
 enum Content {
 	Glass {
 		view: Retained<UIView>,
+		/// OS が押下時に変形する contentView に直接載せる、入力を受けない画像。
+		image: Option<Retained<UIView>>,
 		/// 最後に設定した種類、色、角の丸み、反応の有無。同じなら設定し直さない。
 		look: Option<(bool, Option<Color>, f32, bool)>,
 		/// つなげるまとまり。
@@ -258,6 +260,43 @@ impl RootController {
 		}
 	}
 
+	/// 個々のガラスの文字や絵を、そのガラスの変形と一緒に動かす。
+	pub(super) fn show_glass_children(&self, updates: super::host::GlassUpdates) {
+		if updates.is_empty() {
+			return;
+		}
+
+		let mut views = self.ivars().overlays.borrow_mut();
+
+		for (id, next) in updates {
+			let Some(Shown {
+				content: Content::Glass { view, image, .. },
+				..
+			}) = views.shown.get_mut(&id)
+			else {
+				continue;
+			};
+			let Some(next) = next else {
+				if let Some(old) = image.take() {
+					old.removeFromSuperview();
+				}
+
+				continue;
+			};
+			// SAFETY: view はメインスレッドで保持する UIVisualEffectView。子の UIView を
+			// 呼び出し中だけ保持し、追加した画像のビューは contentView と Shown が保持する。
+			let content: Retained<UIView> = unsafe { msg_send![&**view, contentView] };
+			let picture = image.get_or_insert_with(|| clip_view(self.mtm(), false));
+
+			if picture.superview().is_none_or(|parent| parent != content) {
+				content.addSubview(picture);
+			}
+
+			picture.setFrame(view.bounds());
+			surface::present(&picture.layer(), &next);
+		}
+	}
+
 	/// ガラスより手前の面を差し替える。`image` が None なら外す。
 	pub(super) fn show_glass_top(&self, image: Option<CFRetained<CGImage>>) {
 		let mtm = self.mtm();
@@ -459,6 +498,7 @@ fn create(owner: &RootController, overlay: &Overlay, layer: &OverlayLayer) -> Op
 				clip,
 				content: Content::Glass {
 					view,
+					image: None,
 					look: None,
 					container: None,
 				},

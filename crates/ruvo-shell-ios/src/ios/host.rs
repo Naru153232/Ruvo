@@ -7,6 +7,7 @@
 
 use ruvo_platform::msg;
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 #[cfg(feature = "native")]
@@ -30,6 +31,9 @@ const IMAGE_BYTES: usize = 96 * 1024 * 1024;
 
 pub type IosEngine = AppleEngine<IosPlatform, ParleyText>;
 
+/// ガラスごとに置く画像。差し替える分だけを渡し、消すときは None とする。
+pub(super) type GlassUpdates = Vec<(NodeId, Option<CFRetained<CGImage>>)>;
+
 /// UIKit に渡す一画面分の値。ホストからの借用を残さない。
 pub(super) struct Frame {
 	pub transition: Option<String>,
@@ -37,6 +41,7 @@ pub(super) struct Frame {
 	pub moving: Option<Prepared>,
 	pub top: Option<Option<CFRetained<CGImage>>>,
 	pub nodes: Option<Vec<SemanticsNode>>,
+	pub children: GlassUpdates,
 }
 
 /// 動いている Engine と描画先。
@@ -52,6 +57,8 @@ pub struct Host {
 	/// 画面が動いている間の、表示中の下の面とガラスより手前の面。同じ命令なら描き直さない。
 	base: Option<Scene>,
 	top: Option<Scene>,
+	/// ガラスの中身だけが変わったときも、前回と異なる分だけ描く。
+	children: HashMap<NodeId, (Scene, bool)>,
 	/// レイヤーの画素を信用できず、命令が同じでも次に全部を描くか。
 	stale: bool,
 }
@@ -79,9 +86,10 @@ impl Host {
 			ruvo_platform::message::set_language(&language.to_string());
 		}
 
-		let engine = super::build_mode::engine(platform, text, viewport)?;
+		let mut engine = super::build_mode::engine(platform, text, viewport)?;
 		let mut renderer = CpuRenderer::new();
 
+		engine.enable_glass_children();
 		renderer.set_decoder(Rc::new(super::picture::decode_again));
 		renderer.set_image_limit(IMAGE_BYTES);
 
@@ -94,6 +102,7 @@ impl Host {
 			moving: None,
 			base: None,
 			top: None,
+			children: HashMap::new(),
 			stale: true,
 		})
 	}
@@ -229,6 +238,7 @@ impl Host {
 			image,
 			moving,
 			top: self.glass_top(changed),
+			children: self.glass_images(stale),
 			nodes: (!self.engine.defer_semantics()).then(|| self.engine.semantics()),
 		})
 	}
@@ -239,6 +249,45 @@ impl Host {
 		let image = surface::image(&mut self.renderer, &scene)?;
 
 		Some((image, scene.size, scene.scale))
+	}
+
+	/// UIKit に預けた画像はそのまま残る。スクロールだけで固定ボタンの画像を作り直さない。
+	fn glass_images(&mut self, stale: bool) -> GlassUpdates {
+		let mut updates = Vec::new();
+		let children = self.engine.glass_children();
+
+		for (id, scene) in children {
+			if let Some((last, seen)) = self.children.get_mut(id) {
+				*seen = true;
+
+				if !stale && last == scene {
+					continue;
+				}
+			}
+
+			let image = surface::image(&mut self.renderer, scene);
+
+			if image.is_some() {
+				self.children.insert(*id, (scene.clone(), true));
+			} else {
+				self.stale = true;
+			}
+
+			updates.push((*id, image));
+		}
+
+		// 今回も表示した印を消しながら、消えたガラスだけを外す。
+		self.children.retain(|id, (_, seen)| {
+			let keep = std::mem::take(seen);
+
+			if !keep {
+				updates.push((*id, None));
+			}
+
+			keep
+		});
+
+		updates
 	}
 
 	/// OS のガラスより手前の面を描く。前のままでよければ None、ガラスがなければ中の値が None。

@@ -23,7 +23,7 @@ use objc2_ui_kit::{
 use ruvo_platform::{Event, Lifecycle, NodeId, Platform, SemanticsNode, Time};
 
 use super::controller::RootController;
-use super::host::{Frame, Host};
+use super::host::{Frame, GlassUpdates, Host};
 use super::moving::Moving;
 use super::platform::Requests;
 use super::surface;
@@ -38,6 +38,7 @@ struct Work {
 /// 重ねた部品の後に反映する、ガラスより手前の面と読み上げ情報。
 type After = (
 	Option<Option<CFRetained<CGImage>>>,
+	GlassUpdates,
 	Option<Vec<SemanticsNode>>,
 );
 
@@ -107,7 +108,9 @@ impl RootController {
 
 		self.apply(work);
 
-		if let Some((top, nodes)) = after {
+		if let Some((top, children, nodes)) = after {
+			self.show_glass_children(children);
+
 			if let Some(top) = top {
 				self.show_glass_top(top);
 			}
@@ -157,7 +160,7 @@ impl RootController {
 			link.presented();
 		}
 
-		(frame.top, frame.nodes)
+		(frame.top, frame.children, frame.nodes)
 	}
 
 	/// 続きの描画の依頼がなければ、画面更新の時計を止める。

@@ -81,7 +81,7 @@ pub fn paint_page(mut painter: Painter<'_>, page: NativePage, margin: f32) -> Op
 
 /// 上下の命令を1枚にまとめ、描いた範囲の大きさを返す。
 fn finish(painter: Painter<'_>, background: Color) -> Scene {
-	let (mut commands, top) = painter.layers.finish(painter.commands);
+	let (mut commands, top) = painter.layers.finish(painter.commands, &mut []);
 
 	commands.extend(top);
 	Scene {
