@@ -22,6 +22,8 @@ pub struct ContextMenu {
 	pub rect: Rect,
 	/// 要素の角を左上から時計回りに並べた半径。長押しの前後で同じ輪郭を使う。
 	pub radii: [Size; 4],
+	/// プレビュー自体を押して操作できるか。
+	pub preview_press: bool,
 }
 
 impl ContextMenu {
@@ -81,6 +83,7 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 					items,
 					rect,
 					radii,
+					preview_press: node.element()?.flag("ruvoMenuPreviewPress"),
 				});
 			}
 
@@ -120,6 +123,12 @@ impl<P: Platform, J: JsEngine, T: TextSystem> Engine<P, J, T> {
 	/// OS のメニューを開いたことを、要素に伝える。
 	pub fn context_menu_opened(&mut self, id: NodeId) {
 		self.deliver(id, "menuopen", json!({}));
+		self.settle();
+	}
+
+	/// プレビューの押下は項目の選択や外側の押下と区別する。
+	pub fn context_menu_preview_pressed(&mut self, id: NodeId) {
+		self.deliver(id, "menuclose", json!({ "index": null, "preview": true }));
 		self.settle();
 	}
 

@@ -160,6 +160,16 @@ SVG は 1 件 16 KiB、合計 256 KiB までです。URL や端末上のファ�
 |---|---|---|
 | `() => void` | なし | すべて |
 
+### `onPreviewPress`
+
+長押しで浮いたプレビュー自体を押すと、メニューが閉じた後に一度だけ呼びます。`onClose` が先に呼ばれます。項目の選択、外側のタップ、`preview={false}`、`mode="dropdown"` では呼びません。iOS の標準メニューと、iOS・Android で Ruvo が描くプレビューで使えます。
+
+```tsx
+<ContextMenu items={items} onPreviewPress={openDetails}>
+	<View role="button" onPress={openDetails}><Text>詳細</Text></View>
+</ContextMenu>
+```
+
 ### `preview`
 
 `ContextMenu` だけ。iOS と Android の長押しで浮かせて見せる中身です。大きさや見た目は自由に作れます。省略すると、長押しした要素と同じものを同じ大きさで見せます。`false` を指定すると、プレビューを出さずに OS のメニューを開きます。

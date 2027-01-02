@@ -14,11 +14,13 @@ use objc2::runtime::{NSObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadOnly, Message, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSArray, NSObjectProtocol};
+use objc2_quartz_core::CAShapeLayer;
 use objc2_ui_kit::{
 	UIBezierPath, UIColor, UIContextMenuConfiguration, UIContextMenuInteraction,
-	UIContextMenuInteractionAnimating, UIContextMenuInteractionDelegate, UIEdgeInsets, UIImage,
+	UIContextMenuInteractionAnimating, UIContextMenuInteractionCommitAnimating,
+	UIContextMenuInteractionCommitStyle, UIContextMenuInteractionDelegate, UIEdgeInsets, UIImage,
 	UIImageOrientation, UIImageView, UIMenuElement, UIPreviewParameters, UIPreviewTarget,
-	UITargetedPreview, UIViewController,
+	UITargetedPreview, UIView, UIViewController,
 };
 use ruvo_platform::{NodeId, Point, Size};
 
@@ -60,6 +62,10 @@ pub struct Ivars {
 	shown: Cell<Option<(NodeId, CGRect, [Size; 4])>>,
 	/// 選んだ項目の番号。
 	chosen: Cell<Option<usize>>,
+	/// 前のメニューの終了通知で次のメニューを閉じないための番号。
+	generation: Cell<u64>,
+	/// プレビューの確定時は、通常の終了通知より確定アニメーションの完了を優先する。
+	committing: Cell<bool>,
 }
 
 ruvo_host_apple::guarded_class!(
@@ -120,6 +126,22 @@ ruvo_host_apple::guarded_class!(
 			}
 		}
 
+		/// プレビューの押下を受け、UIKit が閉じ終えてからアプリに操作を返す。
+		#[unsafe(method(contextMenuInteraction:willPerformPreviewActionForMenuWithConfiguration:animator:))]
+		fn commit_preview(
+			&self,
+			_interaction: &UIContextMenuInteraction,
+			_configuration: &UIContextMenuConfiguration,
+			animator: &ProtocolObject<dyn UIContextMenuInteractionCommitAnimating>,
+		) {
+			if self.ivars().shown.get().is_none() || self.ivars().committing.replace(true) {
+				return;
+			}
+			animator.setPreferredCommitStyle(UIContextMenuInteractionCommitStyle::Dismiss);
+			let done = self.completion(true);
+			animator.addCompletion(&done);
+		}
+
 		/// 選んだ項目の処理が画面を変えても動きが崩れないよう、閉じ終えてから伝える。
 		#[unsafe(method(contextMenuInteraction:willEndForConfiguration:animator:))]
 		fn will_end(
@@ -128,15 +150,7 @@ ruvo_host_apple::guarded_class!(
 			_configuration: &UIContextMenuConfiguration,
 			animator: Option<&ProtocolObject<dyn UIContextMenuInteractionAnimating>>,
 		) {
-			let delegate = Weak::from_retained(&self.retain());
-			let done = RcBlock::new(move || {
-				ruvo_host_apple::callback(|| {
-					if let Some(delegate) = delegate.load() {
-						delegate.finish();
-					}
-				});
-			});
-
+			let done = self.completion(false);
 			match animator {
 				Some(animator) => animator.addCompletion(&done),
 				None => done.call(()),
@@ -146,6 +160,22 @@ ruvo_host_apple::guarded_class!(
 );
 
 impl MenuDelegate {
+	/// 開いた回と終了の種類が一致した場合だけ完了を伝える。
+	fn completion(&self, preview: bool) -> RcBlock<dyn Fn()> {
+		let delegate = Weak::from_retained(&self.retain());
+		let generation = self.ivars().generation.get();
+		RcBlock::new(move || {
+			ruvo_host_apple::callback(|| {
+				if let Some(delegate) = delegate.load()
+					&& delegate.ivars().generation.get() == generation
+					&& delegate.ivars().committing.get() == preview
+				{
+					delegate.finish(preview);
+				}
+			});
+		})
+	}
+
 	/// `location` のメニューを作る。
 	fn configure(&self, location: CGPoint) -> Option<Retained<UIContextMenuConfiguration>> {
 		let mtm = self.mtm();
@@ -169,8 +199,13 @@ impl MenuDelegate {
 			CGPoint::new(f64::from(menu.rect.x), f64::from(menu.rect.y)),
 			CGSize::new(f64::from(menu.rect.width), f64::from(menu.rect.height)),
 		);
-		let built = menu::build(self, &menu.title, &menu.items, |delegate, index| {
-			delegate.ivars().chosen.set(Some(index));
+		let generation = self.ivars().generation.get().wrapping_add(1);
+		self.ivars().generation.set(generation);
+		self.ivars().committing.set(false);
+		let built = menu::build(self, &menu.title, &menu.items, move |delegate, index| {
+			if delegate.ivars().generation.get() == generation {
+				delegate.ivars().chosen.set(Some(index));
+			}
 		});
 		let provider = RcBlock::new(move |_: NonNull<NSArray<UIMenuElement>>| {
 			Retained::autorelease_return(built.clone())
@@ -179,24 +214,37 @@ impl MenuDelegate {
 		self.ivars().shown.set(Some((menu.node, rect, menu.radii)));
 		self.ivars().chosen.set(None);
 
-		// `preview` があれば、その画像を置いた画面を OS に渡す。
-		let screen = shot.map(|(image, size, scale)| {
-			let image = UIImage::imageWithCGImage_scale_orientation(
-				&image,
-				f64::from(scale),
-				UIImageOrientation::Up,
-			);
-
+		// プレビューの押下を受ける場合は、専用の中身がなくても UIKit に画面を渡す。
+		let screen = (shot.is_some() || menu.preview_press).then(|| {
+			let view = self.ivars().view.clone();
+			let radii = menu.radii;
 			RcBlock::new(move || {
 				let screen = ruvo_host_apple::callback(|| {
 					let screen = UIViewController::new(mtm);
-					let view = UIImageView::initWithImage(UIImageView::alloc(mtm), Some(&image));
-
-					screen.setView(Some(&view));
-					screen.setPreferredContentSize(CGSize::new(
-						f64::from(size.width),
-						f64::from(size.height),
-					));
+					if let Some((image, size, scale)) = &shot {
+						let image = UIImage::imageWithCGImage_scale_orientation(
+							image,
+							f64::from(*scale),
+							UIImageOrientation::Up,
+						);
+						let picture =
+							UIImageView::initWithImage(UIImageView::alloc(mtm), Some(&image));
+						screen.setView(Some(&picture));
+						screen.setPreferredContentSize(CGSize::new(
+							f64::from(size.width),
+							f64::from(size.height),
+						));
+					} else {
+						let view = view.load()?;
+						let picture = snapshot(&view, rect)?;
+						let mask = CAShapeLayer::new();
+						mask.setFrame(CGRect::new(CGPoint::ZERO, rect.size));
+						mask.setPath(Some(&outline(rect.size, radii).CGPath()));
+						// SAFETY: メインスレッドで、ほかの親を持たない新しいマスクを写しのレイヤーに保持させる。
+						unsafe { picture.layer().setMask(Some(&mask)) };
+						screen.setView(Some(&picture));
+						screen.setPreferredContentSize(rect.size);
+					}
 					Some(screen)
 				});
 
@@ -224,16 +272,7 @@ impl MenuDelegate {
 		let mtm = self.mtm();
 		let view = self.ivars().view.load()?;
 		let (_, rect, radii) = self.ivars().shown.get()?;
-		let snapshot = view.resizableSnapshotViewFromRect_afterScreenUpdates_withCapInsets(
-			rect,
-			false,
-			UIEdgeInsets {
-				top: 0.0,
-				left: 0.0,
-				bottom: 0.0,
-				right: 0.0,
-			},
-		)?;
+		let snapshot = snapshot(&view, rect)?;
 		let parameters = UIPreviewParameters::init(UIPreviewParameters::alloc(mtm));
 
 		parameters.setVisiblePath(Some(&outline(rect.size, radii)));
@@ -255,16 +294,36 @@ impl MenuDelegate {
 	}
 
 	/// 閉じたことを、選んだ項目と一緒に一度だけ伝える。
-	fn finish(&self) {
+	fn finish(&self, preview: bool) {
 		let Some((node, ..)) = self.ivars().shown.take() else {
 			return;
 		};
 		let index = self.ivars().chosen.take();
 
 		if let Some(controller) = self.ivars().controller.load() {
-			controller.drive(move |host| host.engine.context_menu_closed(node, index));
+			controller.drive(move |host| {
+				if preview {
+					host.engine.context_menu_preview_pressed(node);
+				} else {
+					host.engine.context_menu_closed(node, index);
+				}
+			});
 		}
 	}
+}
+
+/// メニューの起点だけを写す。長押し中の写しに子の押下先を引き継がない。
+fn snapshot(view: &TextView, rect: CGRect) -> Option<Retained<UIView>> {
+	view.resizableSnapshotViewFromRect_afterScreenUpdates_withCapInsets(
+		rect,
+		false,
+		UIEdgeInsets {
+			top: 0.0,
+			left: 0.0,
+			bottom: 0.0,
+			right: 0.0,
+		},
+	)
 }
 
 /// 描画面にメニューの操作を付ける。返した受け手は、描画面が持ち続ける。
@@ -275,6 +334,8 @@ pub fn attach(view: &TextView, controller: &RootController) -> Retained<MenuDele
 		view: Weak::from_retained(&view.retain()),
 		shown: Cell::new(None),
 		chosen: Cell::new(None),
+		generation: Cell::new(0),
+		committing: Cell::new(false),
 	});
 	// SAFETY: NSObject の init の形と一致する。
 	let delegate: Retained<MenuDelegate> = unsafe { msg_send![super(delegate), init] };
