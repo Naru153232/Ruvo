@@ -196,6 +196,14 @@ impl Painter<'_> {
 			return;
 		}
 
+		// 高さを測っている標準シートは背面の部品を隠さず、描画と OS の部品の作成を待つ。
+		if node
+			.element()
+			.is_some_and(|element| element.flag("data-sheet-measuring"))
+		{
+			return;
+		}
+
 		let at = fixed_origin(self.tree, layer.id);
 		let size = node.layout.rect;
 

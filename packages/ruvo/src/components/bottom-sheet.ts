@@ -240,6 +240,8 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 
 		return jsx("view", {
 			class: "ruvo-overlay ruvo-bottom-sheet-overlay ruvo-bottom-sheet-system",
+			// 自動の高さが未確定の間は配置だけを行い、開く前の写しに中身を混ぜない。
+			"data-sheet-measuring": lowest === 0 ? "true" : undefined,
 			ruvoBack: closing ? undefined : true,
 			"data-ruvo-modal": closing ? undefined : true,
 			onPress: (event: ClickEvent) => event.stopPropagation(),

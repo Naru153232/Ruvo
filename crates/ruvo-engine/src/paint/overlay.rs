@@ -103,6 +103,15 @@ impl Stack {
 		!glass
 	}
 
+	/// 標準シートの背面はホストが保存した写しで表示する。操作部品の添字を保ったままガラスを隠す。
+	pub(super) fn hide_background_glass(&mut self) {
+		for (overlay, _) in &mut self.found {
+			if matches!(overlay.content, OverlayContent::Glass { .. }) {
+				overlay.visible = false;
+			}
+		}
+	}
+
 	/// 透明な背景を描く直前までに置いた部品は、背景越しの操作を受け取らない。
 	pub fn block_behind(&mut self) {
 		for (overlay, _) in &mut self.found {
