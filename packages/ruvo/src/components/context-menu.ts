@@ -18,6 +18,7 @@ import { hasDialog, openDialog } from "ruvo/native-dialog";
 import { styleText } from "ruvo/props";
 import type { SystemButtonProps } from "ruvo/system-button";
 import { useEffect, useLayoutEffect, useRef, useState } from "ruvo/state";
+import { trace } from "ruvo/runtime";
 import { useExitValue } from "ruvo/timer";
 
 export type ContextMenuItem = {
@@ -276,13 +277,15 @@ export function useMenu(
 			buttons: items.map(({ label, disabled, destructive, checked, icon, separatorBefore }) => ({
 				label, disabled, checked, icon, separatorBefore, role: destructive ? "destructive" : undefined,
 			})),
-		}, ({ button }) => {
+		}, ({ button, operation }) => {
 			shut.current = null;
 			setNativeOpen(false);
 			closed.current?.();
 
 			if (button !== null) {
+				trace(operation, "onPress begin");
 				actions[button]?.();
+				trace(operation, "onPress end");
 			}
 		});
 

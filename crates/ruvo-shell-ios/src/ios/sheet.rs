@@ -51,6 +51,14 @@ pub struct Sheet {
 	/// 今の止まる高さの番号。
 	index: usize,
 	phase: Phase,
+	/// UIKit に表示を断られ、出し直しを待っている。
+	refused: bool,
+	/// メニューと重なって UIKit が退場を始めず、やり直しを待っている。
+	stuck: bool,
+	/// 何回目の退場か。前の回の遅い完了で、今の退場を終わらせない。
+	round: u32,
+	/// 今の退場を起こした操作の番号。やり直しと完了の記録に使い、退場が終われば空にする。
+	operations: Vec<u32>,
 }
 
 /// [`SheetScreen`] が持つ状態。
@@ -219,8 +227,7 @@ impl RootController {
 		};
 
 		self.drive(move |host| {
-			host.engine
-				.control_event(node, ControlEvent::Change(1.0));
+			host.engine.control_event(node, ControlEvent::Change(1.0));
 		});
 	}
 
@@ -241,8 +248,7 @@ impl RootController {
 
 		self.restore_canvas();
 		self.drive(move |host| {
-			host.engine
-				.control_event(node, ControlEvent::Change(1.0));
+			host.engine.control_event(node, ControlEvent::Change(1.0));
 		});
 	}
 

@@ -2,6 +2,7 @@
 import type { PopoverWheelColumn } from "ruvo/popover";
 import { onAppEvent } from "ruvo/app";
 import { byteLength, host } from "ruvo/operation";
+import { runtime, trace, tracing } from "ruvo/runtime";
 
 export type DialogKind = "alert" | "sheet" | "menu" | "date" | "time" | "month" | "color" | "popover";
 
@@ -38,9 +39,14 @@ export type DialogRequest = {
 };
 
 /** 押したボタンの番号と、入力した文字か、選んだ日付、時刻、色。選ばずに閉じたら `button` は null。 */
-export type DialogAnswer = { button: number | null; text: string };
+export type DialogAnswer = {
+	button: number | null;
+	text: string;
+	/** OS のメニューで項目を選んだときの、計測の番号。 */
+	operation?: number;
+};
 
-type Pending = { sent: boolean; answer: (answer: DialogAnswer) => void };
+type Pending = { sent: boolean; menu: boolean; answer: (answer: DialogAnswer) => void };
 const answers = new Map<number, Pending>();
 
 /** 送信前に Engine と同じ単位で上限を確かめる。上限を知らせない旧ホストには従来の値を使う。 */
@@ -72,7 +78,16 @@ function finish(id: number, button: number | null, text: string): void {
 	const pending = answers.get(id);
 
 	answers.delete(id);
-	pending?.answer({ button, text });
+
+	// 取り消しと配布版は計測しない。番号は、この通知を配る同期の batch の終わりに片付く。
+	if (!pending?.menu || button === null || !runtime.busy || !tracing()) {
+		pending?.answer({ button, text });
+		return;
+	}
+
+	runtime.traced = id;
+	trace(id, "dialog received");
+	pending.answer({ button, text, operation: id });
 }
 
 /** この種類を OS が表示できるか。 */
@@ -98,7 +113,7 @@ export function openDialog(
 	const id = engine.dialogId = (engine.dialogId ?? 0) + 1;
 	const sent = fits(request);
 
-	answers.set(id, { sent, answer });
+	answers.set(id, { sent, menu: request.kind === "menu", answer });
 
 	if (sent) {
 		engine.commit([["dialog", id, request]]);

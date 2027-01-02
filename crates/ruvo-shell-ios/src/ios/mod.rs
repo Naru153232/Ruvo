@@ -38,6 +38,7 @@ mod picker;
 mod picture;
 mod platform;
 mod popover;
+mod present;
 mod requests;
 #[cfg(feature = "development")]
 mod resume;
@@ -50,7 +51,7 @@ mod startup;
 mod text_query;
 mod text_types;
 mod text_view;
-#[cfg(feature = "development")]
+#[cfg_attr(not(feature = "development"), path = "timing_off.rs")]
 mod timing;
 mod touch;
 mod transition;

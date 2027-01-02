@@ -15,7 +15,9 @@ use ruvo_platform::Rect;
 use ruvo_shell_ios::presentation::Kind;
 
 use super::SheetScreen;
+use crate::ios::controller::RootController;
 use crate::ios::dialog::is_menu;
+use crate::ios::present::holds_menu;
 use crate::ios::transition::moved;
 
 /// 背景を暗くする強さ。
@@ -185,16 +187,20 @@ impl SheetScreen {
 	}
 
 	/// シートや全画面は UIKit の標準の動きで出す。
-	pub(super) fn show_on(&self, host: &UIViewController) {
+	pub(super) fn show_on(&self, owner: &RootController, retried: Option<&DynBlock<dyn Fn()>>) {
 		if let Some(cover) = self
 			.drawer()
 			.filter(|_| !UIAccessibilityIsReduceMotionEnabled())
 		{
 			cover.position(false);
-			host.presentViewController_animated_completion(self, false, None);
-			cover.slide(true, None);
+			// 出せていない間に動かすと、出し直したときに動きが見えない。
+			if owner.present_screen(self, false, retried) {
+				cover.slide(true, None);
+			} else {
+				cover.position(true);
+			}
 		} else {
-			host.presentViewController_animated_completion(self, true, None);
+			owner.present_screen(self, true, retried);
 		}
 	}
 
@@ -206,9 +212,21 @@ impl SheetScreen {
 			.filter(|child| is_menu(child))
 			.and_then(|_| self.presentingViewController());
 
+		let menu = holds_menu(self)
+			|| (self.presentingViewController()).is_some_and(|view| holds_menu(&view));
+
 		match parent {
 			Some(parent) => parent.dismissViewControllerAnimated_completion(animated, done),
 			None => self.dismissViewControllerAnimated_completion(animated, done),
+		}
+
+		// メニューと重なって退場が始まらなければ覚え、メニューが外れた知らせで一度だけ頼み直す。
+		if menu
+			&& self.presentingViewController().is_some()
+			&& !self.isBeingDismissed()
+			&& let Some(owner) = self.ivars().owner.load()
+		{
+			owner.set_dismiss_refused(self);
 		}
 	}
 

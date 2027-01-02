@@ -1,12 +1,14 @@
 //! SDK の表示指示と UIKit の完了通知に合わせて、描画面と開く前の写しを移す。
 
-use block2::RcBlock;
+use block2::{DynBlock, RcBlock};
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadOnly, Message, msg_send};
 use objc2_ui_kit::{NSObjectUIAccessibility, UIView, UIViewAutoresizing, UIViewController};
 use ruvo_platform::{Control, NodeId, Overlay, OverlayContent, Rect};
 use ruvo_shell_ios::presentation::{Kind, foremost, heights, opening};
 
+use super::super::present::holds_menu;
+use super::super::timing;
 use super::{Cover, Phase, RootController, ScreenIvars, Sheet, SheetScreen, configure};
 
 /// 描画面に載った子の管理者も一緒に移す。ビューだけを移すと UIKit が表示時に親の不一致で停止する。
@@ -208,6 +210,8 @@ impl RootController {
 			opening(&sheet.control, sheet.frame).map(|(kind, index)| {
 				sheet.phase = Phase::Open;
 				sheet.index = index;
+				sheet.stuck = false;
+				sheet.operations.clear();
 
 				let settings = (kind == Kind::Sheet).then(|| sheet.control.clone());
 
@@ -226,23 +230,25 @@ impl RootController {
 		}
 	}
 
-	/// 退場した本人からの完了だけを受け取る。別の面を出した後の通知は無視する。
-	fn sheet_closed(&self, sender: &SheetScreen) {
+	/// 退場した本人の、今の回の完了だけを受け取る。別の面を出した後の通知は無視する。
+	fn sheet_closed(&self, sender: &SheetScreen, round: u32) -> bool {
 		{
 			let mut slot = self.ivars().sheets.borrow_mut();
 			let Some(sheet) = slot.last_mut().filter(|sheet| {
-				sheet.phase == Phase::Leaving && std::ptr::eq(&*sheet.screen, sender)
+				sheet.phase == Phase::Leaving
+					&& sheet.round == round
+					&& std::ptr::eq(&*sheet.screen, sender)
 			}) else {
-				return;
+				return false;
 			};
 
 			sheet.phase = Phase::Closed;
+			sheet.stuck = false;
+			sheet.operations.clear();
 		}
 
-		#[cfg(feature = "development")]
-		super::super::timing::mark("sheet closed");
-
 		self.reopen_sheet();
+		true
 	}
 
 	/// 画面の写しを残して描画面をシートへ移し、シートを出す。
@@ -294,6 +300,10 @@ impl RootController {
 			frame,
 			index,
 			phase: Phase::Open,
+			refused: false,
+			stuck: false,
+			round: 0,
+			operations: Vec::new(),
 		});
 		self.show_sheet(&screen);
 	}
@@ -315,10 +325,135 @@ impl RootController {
 		self.place_sheet();
 		canvas.reset_accessibility_container();
 
-		#[cfg(feature = "development")]
-		super::super::timing::mark("sheet present");
+		timing::mark("sheet present");
 
-		screen.show_on(&self.top_screen());
+		screen.show_on(self, None);
+	}
+
+	/// 出し直しを待つシートがあるか。
+	pub(in crate::ios) fn has_refused_sheet(&self) -> bool {
+		self.refused_sheet().is_some()
+	}
+
+	/// 出し直しを待つシートのうち下の一つを出す。待つものがなければ `false`。
+	pub(in crate::ios) fn present_refused_sheet(&self, next: &DynBlock<dyn Fn()>) -> bool {
+		let Some(screen) = self.refused_sheet() else {
+			return false;
+		};
+
+		screen.show_on(self, Some(next));
+		self.place_sheet();
+		true
+	}
+
+	/// 出し直しを待つシートのうち、いちばん下の画面。
+	fn refused_sheet(&self) -> Option<Retained<SheetScreen>> {
+		(self.ivars().sheets.borrow().iter())
+			.find(|sheet| {
+				sheet.refused
+					&& sheet.phase == Phase::Open
+					&& sheet.screen.presentingViewController().is_none()
+			})
+			.map(|sheet| sheet.screen.clone())
+	}
+
+	/// この画面のシートに、出し直しを待つかを記録する。
+	pub(in crate::ios) fn set_sheet_refused(&self, screen: &UIViewController, refused: bool) {
+		for sheet in self.ivars().sheets.borrow_mut().iter_mut() {
+			let own: &UIViewController = &sheet.screen;
+
+			if std::ptr::eq(own, screen) {
+				sheet.refused = refused;
+			}
+		}
+	}
+
+	/// 退場中のシートで、UIKit が退場を始めなかったことを覚える。
+	pub(super) fn set_dismiss_refused(&self, sender: &SheetScreen) {
+		if let Some(sheet) = self.ivars().sheets.borrow_mut().last_mut()
+			&& sheet.phase == Phase::Leaving
+			&& std::ptr::eq(&*sheet.screen, sender)
+		{
+			sheet.stuck = true;
+			timing::mark_all(&sheet.operations, "dismiss not started (menu)");
+		}
+	}
+
+	/// 退場のやり直しを待つシートがあるか。
+	pub(in crate::ios) fn has_stuck_sheet(&self) -> bool {
+		(self.ivars().sheets.borrow().last())
+			.is_some_and(|sheet| sheet.stuck && sheet.phase == Phase::Leaving)
+	}
+
+	/// メニューが外れた後に、同じシートの退場だけをもう一度頼む。
+	///
+	/// 上に何かを出している間に閉じると、その表示だけが閉じるので待つ。頼み直したら `true`。
+	pub(in crate::ios) fn retry_stuck_sheet(&self) -> bool {
+		let screen = {
+			let mut slot = self.ivars().sheets.borrow_mut();
+			let Some(sheet) = slot
+				.last_mut()
+				.filter(|sheet| sheet.stuck && sheet.phase == Phase::Leaving)
+			else {
+				return false;
+			};
+
+			if sheet.screen.presentedViewController().is_some()
+				|| (sheet.screen.presentingViewController())
+					.is_some_and(|parent| holds_menu(&parent))
+			{
+				return false;
+			}
+
+			sheet.stuck = false;
+
+			// 既に外れたか、閉じている途中なら、何も頼まない。
+			if sheet.screen.presentingViewController().is_none() || sheet.screen.isBeingDismissed()
+			{
+				return false;
+			}
+
+			sheet.screen.clone()
+		};
+
+		self.leave_sheet(&screen, true);
+		true
+	}
+
+	/// 退場を待っているのに、UIKit からは外れ終えている最前面のシートと、その退場の回。
+	fn lost_leave(&self) -> Option<(Retained<SheetScreen>, u32)> {
+		(self.ivars().sheets.borrow().last())
+			.filter(|sheet| {
+				sheet.phase == Phase::Leaving
+					&& sheet.screen.presentingViewController().is_none()
+					&& !sheet.screen.isBeingDismissed()
+					&& !sheet.screen.isBeingPresented()
+			})
+			.map(|sheet| (sheet.screen.clone(), sheet.round))
+	}
+
+	/// 完了の知らせが届かないまま外れた退場があるか。
+	pub(in crate::ios) fn has_lost_leave(&self) -> bool {
+		self.lost_leave().is_some()
+	}
+
+	/// 外れ終えた退場を完了にする。画面は閉じない。後から完了が届いても、回と状態の照合で無視する。
+	pub(in crate::ios) fn finish_lost_leave(&self) {
+		if let Some((screen, round)) = self.lost_leave() {
+			if let Some(sheet) = self.ivars().sheets.borrow().last() {
+				timing::mark_all(
+					&sheet.operations,
+					"dismiss completion missing, already removed",
+				);
+			}
+
+			self.sheet_closed(&screen, round);
+		}
+	}
+
+	/// 最前面のシートが退場の完了を待っているか。
+	pub(in crate::ios) fn has_leaving_sheet(&self) -> bool {
+		(self.ivars().sheets.borrow().last()).is_some_and(|sheet| sheet.phase == Phase::Leaving)
 	}
 
 	/// 届いた指定に合わせて、開いているシートを直す。
@@ -428,26 +563,72 @@ impl RootController {
 				Phase::Closed
 			};
 			sheet.control.text = "closing".to_owned();
+			sheet.round = sheet.round.wrapping_add(1);
+			// この時点の操作を覚える。やり直しは別の実行ループなので、後からは分からない。
+			sheet.operations = timing::operations();
 			sheet.screen.clone()
 		};
+
+		// UIKit に断られて出ていないシートは、退場を頼まずに描画面を戻す。
+		let refused = (self.ivars().sheets.borrow().last()).is_some_and(|sheet| sheet.refused);
+
+		if refused && screen.presentingViewController().is_none() {
+			if let Some(sheet) = self.ivars().sheets.borrow_mut().last_mut() {
+				sheet.phase = Phase::Closed;
+				sheet.refused = false;
+			}
+			self.restore_canvas();
+			return;
+		}
 
 		if !animated {
 			screen.dismiss_whole(false, None);
 			return;
 		}
 
+		self.leave_sheet(&screen, false);
+	}
+
+	/// 閉じる動きを頼み、完了でシートの状態を進める。`retry` はメニューの後の頼み直し。
+	fn leave_sheet(&self, screen: &SheetScreen, retry: bool) {
 		let owner = Weak::from_retained(&self.retain());
-		let sender = Weak::from_retained(&screen);
+		let sender = Weak::from_retained(&screen.retain());
+		let Some((round, operations)) = (self.ivars().sheets.borrow().last())
+			.map(|sheet| (sheet.round, sheet.operations.clone()))
+		else {
+			return;
+		};
+		let (request, completion) = if retry {
+			(
+				"screen.leave retry",
+				"sheet UIKit dismiss completed (retry)",
+			)
+		} else {
+			("screen.leave", "sheet UIKit dismiss completed (initial)")
+		};
+
+		timing::mark_all(&operations, request);
+
+		if holds_menu(screen) {
+			timing::mark_all(&operations, "menu still presented");
+		}
+
 		let done = RcBlock::new(move || {
 			ruvo_host_apple::callback(|| {
-				if let Some((owner, sender)) = owner.load().zip(sender.load()) {
-					owner.sheet_closed(&sender);
+				let Some((owner, sender)) = owner.load().zip(sender.load()) else {
+					return;
+				};
+
+				timing::mark_all(&operations, completion);
+
+				if !owner.sheet_closed(&sender, round) {
+					timing::mark_all(&operations, "dismiss completion ignored (stale)");
 				}
+
+				// 退場を待っていた表示があれば出す。
+				owner.retry_blocked_later();
 			});
 		});
-
-		#[cfg(feature = "development")]
-		super::super::timing::mark("sheet leave");
 
 		screen.leave(done);
 	}
@@ -477,5 +658,8 @@ impl RootController {
 		} else {
 			self.update_viewport();
 		}
+
+		// SDK の片付けで退場の完了を待たずに捨てた場合も、待っている表示を見直す。
+		self.retry_blocked_later();
 	}
 }
