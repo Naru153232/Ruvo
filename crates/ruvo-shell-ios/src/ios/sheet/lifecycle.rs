@@ -420,6 +420,37 @@ impl RootController {
 		true
 	}
 
+	/// 退場を待っているのに、UIKit からは外れ終えている最前面のシートと、その退場の回。
+	fn lost_leave(&self) -> Option<(Retained<SheetScreen>, u32)> {
+		(self.ivars().sheets.borrow().last())
+			.filter(|sheet| {
+				sheet.phase == Phase::Leaving
+					&& sheet.screen.presentingViewController().is_none()
+					&& !sheet.screen.isBeingDismissed()
+					&& !sheet.screen.isBeingPresented()
+			})
+			.map(|sheet| (sheet.screen.clone(), sheet.round))
+	}
+
+	/// 完了の知らせが届かないまま外れた退場があるか。
+	pub(in crate::ios) fn has_lost_leave(&self) -> bool {
+		self.lost_leave().is_some()
+	}
+
+	/// 外れ終えた退場を完了にする。画面は閉じない。後から完了が届いても、回と状態の照合で無視する。
+	pub(in crate::ios) fn finish_lost_leave(&self) {
+		if let Some((screen, round)) = self.lost_leave() {
+			if let Some(sheet) = self.ivars().sheets.borrow().last() {
+				timing::mark_all(
+					&sheet.operations,
+					"dismiss completion missing, already removed",
+				);
+			}
+
+			self.sheet_closed(&screen, round);
+		}
+	}
+
 	/// 最前面のシートが退場の完了を待っているか。
 	pub(in crate::ios) fn has_leaving_sheet(&self) -> bool {
 		(self.ivars().sheets.borrow().last()).is_some_and(|sheet| sheet.phase == Phase::Leaving)
@@ -627,5 +658,8 @@ impl RootController {
 		} else {
 			self.update_viewport();
 		}
+
+		// SDK の片付けで退場の完了を待たずに捨てた場合も、待っている表示を見直す。
+		self.retry_blocked_later();
 	}
 }

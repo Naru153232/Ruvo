@@ -68,7 +68,7 @@ impl RootController {
 
 	/// 完了の知らせの処理を抜けてから、断られた表示と退場をやり直す。
 	pub(super) fn retry_blocked_later(&self) {
-		if !self.has_refused() && !self.has_stuck_sheet() {
+		if !self.has_refused() && !self.has_stuck_sheet() && !self.has_lost_leave() {
 			return;
 		}
 
@@ -87,13 +87,21 @@ impl RootController {
 
 	/// 止まった退場を先に進め、次にシートを下から順に、その後でダイアログを一つ出す。
 	fn present_blocked(&self) {
+		self.finish_lost_leave();
+
 		// 退場を頼み直した回は、ほかの画面を出さない。完了の知らせで続きを出す。
 		if self.retry_stuck_sheet() || self.has_leaving_sheet() {
 			return;
 		}
 
-		// 表示の途中の画面には重ねない。完了の知らせか、次の指でやり直す。
-		if self.top_screen().isBeingPresented() {
+		// 表示や退場の途中の画面には重ねない。完了の知らせか、次の指でやり直す。
+		let top = self.top_screen();
+
+		if top.isBeingPresented()
+			|| top
+				.presentedViewController()
+				.is_some_and(|child| child.isBeingDismissed())
+		{
 			return;
 		}
 

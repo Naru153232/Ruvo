@@ -227,8 +227,7 @@ impl RootController {
 		};
 
 		self.drive(move |host| {
-			host.engine
-				.control_event(node, ControlEvent::Change(1.0));
+			host.engine.control_event(node, ControlEvent::Change(1.0));
 		});
 	}
 
@@ -249,8 +248,7 @@ impl RootController {
 
 		self.restore_canvas();
 		self.drive(move |host| {
-			host.engine
-				.control_event(node, ControlEvent::Change(1.0));
+			host.engine.control_event(node, ControlEvent::Change(1.0));
 		});
 	}
 
