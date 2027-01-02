@@ -214,10 +214,12 @@ final class RuvoTests: XCTestCase {
 		visible(trigger)
 		trigger.coordinate(withNormalizedOffset: center).tap()
 		visible(action)
+		XCTAssertFalse(app.keyboards.firstMatch.exists)
 		action.tap()
 		visible(app.staticTexts["保存した"])
 		trigger.coordinate(withNormalizedOffset: center).tap()
 		visible(action)
+		XCTAssertFalse(app.keyboards.firstMatch.exists)
 		app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.53)).tap()
 		visible(app.staticTexts["標準を閉じた"])
 	}

@@ -51,12 +51,16 @@ final class MenuTests: AppTestCase {
 
 		if #available(iOS 17.4, *) {
 			let trigger = try XCTUnwrap(found.first { $0.configuration?.title == "操作" })
+			let controller = try XCTUnwrap(root.window?.rootViewController)
+			let receivingKeys = controller.isFirstResponder
+
 			trigger.performPrimaryAction()
 			_ = try await waitFor("標準を開いた")
 			// 開き始めの通知だけでは UIKit がまだ中止を受け取れない。
 			try await Task.sleep(nanoseconds: 1_000_000_000)
 			trigger.contextMenuInteraction?.dismissMenu()
 			_ = try await waitFor("標準を閉じた")
+			XCTAssertEqual(controller.isFirstResponder, receivingKeys)
 		}
 	}
 }

@@ -14,7 +14,7 @@ use objc2_ui_kit::{
 	UIContextMenuInteractionAnimating, UIMenu, UIMenuElement, UIMenuElementAttributes,
 	UIMenuElementState,
 };
-use ruvo_platform::{DialogAnswer, DialogButton, DialogRole};
+use ruvo_platform::{DialogAnswer, DialogButton, DialogRole, Lifecycle};
 
 use super::controller::RootController;
 
@@ -84,6 +84,26 @@ pub struct Target {
 	/// ダイアログの番号。画面に配置するボタンのときは None。
 	dialog: Option<u32>,
 	chosen: Cell<Option<usize>>,
+	/// メニューのために画面が物理キーの受け取りを譲ったときだけ、閉じた後に戻す。
+	resume_keys: Cell<bool>,
+}
+
+/// メニューを閉じる間に画面が外れたり、別の入力欄が編集を始めたりしていれば戻さない。
+fn resume_keys(owner: &RootController) {
+	let state = owner.ivars();
+	let canvas = owner.text_view();
+	let presented = owner.presentedViewController();
+
+	if state.lifecycle.get() == Lifecycle::Active
+		&& state.host.try_borrow().is_ok_and(|host| host.is_some())
+		&& !state.typing.get()
+		&& !canvas.is_editing()
+		&& canvas.window().is_some_and(|window| window.isKeyWindow())
+		&& presented.is_none_or(|view| view.isBeingDismissed())
+		&& !owner.isFirstResponder()
+	{
+		owner.becomeFirstResponder();
+	}
 }
 
 define_class!(
@@ -107,6 +127,20 @@ define_class!(
 			configuration: &UIContextMenuConfiguration,
 			animator: Option<&ProtocolObject<dyn UIContextMenuInteractionAnimating>>,
 		) {
+			// 標準メニュー中に描画面のキーボードを呼ばないよう、物理キーだけを UIKit に譲る。
+			// 編集中の入力欄と検索欄、従来のダイアログの入力先は変えない。
+			let target = self.ivars();
+
+			if target.dialog.is_none()
+				&& let Some(owner) = target.controller.load()
+				&& owner.isFirstResponder()
+				&& !owner.ivars().typing.get()
+				&& !owner.text_view().is_editing()
+				&& owner.resignFirstResponder()
+			{
+				target.resume_keys.set(true);
+			}
+
 			// SAFETY: UIControl の指定に従い、親に同じ引数をそのまま渡す。
 			let _: () = unsafe {
 				msg_send![
@@ -117,7 +151,7 @@ define_class!(
 				]
 			};
 
-			if self.ivars().dialog.is_none() {
+			if target.dialog.is_none() {
 				self.notify(true);
 			}
 		}
@@ -142,8 +176,15 @@ define_class!(
 			};
 			let target = self.ivars();
 			let (controller, dialog) = (target.controller.clone(), target.dialog);
+			let resume = target.resume_keys.take();
 			let button = Weak::from_retained(&self.retain());
 			let done = RcBlock::new(move || {
+				// 選択と中止のどちらでも、ボタンが既に外れていても、画面だけで判断する。
+				// 先に戻し、続く SDK の処理が新しい入力先を選べるようにする。
+				if resume && let Some(owner) = controller.load() {
+					resume_keys(&owner);
+				}
+
 				if let Some(id) = dialog {
 					if let Some(controller) = controller.load() {
 						controller.finish_dialog(id, DialogAnswer::default());
@@ -172,6 +213,7 @@ impl MenuButton {
 			controller: Weak::from_retained(&owner.retain()),
 			dialog,
 			chosen: Cell::new(None),
+			resume_keys: Cell::new(false),
 		});
 
 		// SAFETY: UIButton の initWithFrame: の形と一致する。メインスレッドでだけ作る。
