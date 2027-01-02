@@ -66,9 +66,8 @@ impl Target {
 		let id = self.id;
 
 		controller.in_order(move |screen| {
-			let nodes = screen.drive_now(|host| {
-				action(&mut host.engine, id).then(|| host.engine.semantics())
-			});
+			let nodes = screen
+				.drive_now(|host| action(&mut host.engine, id).then(|| host.engine.semantics()));
 
 			if let Some(nodes) = nodes.flatten() {
 				screen.text_view().sync_accessibility(nodes);
@@ -411,10 +410,17 @@ impl TextView {
 		let elements = {
 			let state = self.ivars().accessibility.borrow();
 			let status = self.ivars().status.borrow();
+			#[cfg(feature = "development")]
+			let welcome = self.ivars().welcome.borrow();
 			let mut items: Vec<&AnyObject> = Vec::with_capacity(state.last.len() + 1);
 
 			if let Some(label) = status.as_ref() {
 				items.push(label);
+			}
+
+			#[cfg(feature = "development")]
+			if let Some(welcome) = welcome.as_ref() {
+				items.push(welcome.label());
 			}
 
 			for node in &state.last {

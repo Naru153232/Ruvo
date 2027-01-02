@@ -76,7 +76,7 @@ impl RootController {
 		let link = match self.connect() {
 			Ok(link) => Some(Rc::new(link)),
 			Err(message) => {
-				self.show_status(Some(&message));
+				self.show_welcome(&message);
 				None
 			}
 		};
@@ -159,7 +159,7 @@ impl RootController {
 	fn connect(&self) -> Result<DevLink, String> {
 		let config = DevConfig::from_env().map_err(|e| e.to_string())?;
 
-		self.show_status(Some(msg!("dev.connecting")));
+		self.show_welcome(msg!("dev.connecting"));
 		// 別スレッドには弱参照だけを渡し、使うのも解放するのもメインスレッドに限る。
 		let controller = Weak::from_retained(&self.retain());
 		let controller = Arc::new(MainThreadBound::new(controller, self.mtm()));
@@ -188,7 +188,7 @@ impl RootController {
 		match event {
 			LinkEvent::Connected => {
 				if self.text_view().has_status() {
-					self.show_status(Some(msg!("dev.waiting_ios")));
+					self.show_welcome(msg!("dev.waiting_ios"));
 				}
 			}
 			LinkEvent::Message(json) => match ServerMessage::from_json(&json) {
@@ -207,8 +207,18 @@ impl RootController {
 			// 一度でも表示していれば、つなぎ直す間もその画面を保つ。
 			LinkEvent::Disconnected(reason) => {
 				eprintln!("[warn] {}", msg!("dev.disconnected", reason));
+
+				if self.text_view().has_welcome() {
+					self.show_welcome(msg!("dev.retrying"));
+				}
 			}
 		}
+	}
+
+	/// まだ画面がない間の、ロゴ入りの案内を表示する。
+	#[cfg(feature = "development")]
+	fn show_welcome(&self, message: &str) {
+		self.text_view().set_welcome(message);
 	}
 
 	/// 説明を中央に表示する。`None` で消す。
