@@ -32,6 +32,7 @@ mod overlay;
 mod picker;
 mod picture;
 mod platform;
+mod pressure;
 mod requests;
 #[cfg(feature = "share")]
 mod share;

@@ -111,6 +111,12 @@ impl Host {
 		surface::trim();
 	}
 
+	/// OS がメモリ不足を知らせた。アプリに伝え、作り直せるものを手放す。
+	pub fn release_memory(&mut self) {
+		self.engine.handle(Event::MemoryWarning);
+		self.release_drawing_buffers();
+	}
+
 	/// 今の画面を描く。
 	pub fn draw(&mut self) -> Option<CFRetained<CGImage>> {
 		self.engine.enable_scroll_layer();

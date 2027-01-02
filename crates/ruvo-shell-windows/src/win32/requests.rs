@@ -186,6 +186,7 @@ impl Window {
 	/// 描画と通信を止め、Engine を破棄する。
 	pub fn shut_down(&self) {
 		self.frame.set(false);
+		self.pressure.take();
 
 		#[cfg(feature = "development")]
 		self.connection.take();

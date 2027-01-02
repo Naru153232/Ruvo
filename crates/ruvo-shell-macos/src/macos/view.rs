@@ -52,6 +52,8 @@ pub struct Ivars {
 	pub lifecycle: Cell<Lifecycle>,
 	/// 最後に Engine へ渡した画面の状態。
 	pub viewport: Cell<Option<Viewport>>,
+	/// メモリ不足の監視。
+	pub(super) pressure: RefCell<Option<super::pressure::Monitor>>,
 	/// 表示中の画面。
 	pub image: RefCell<Option<CFRetained<CGImage>>>,
 	pub cursor: Cell<Cursor>,
@@ -525,6 +527,7 @@ impl HostView {
 			wake: RefCell::new(None),
 			lifecycle: Cell::new(Lifecycle::Active),
 			viewport: Cell::new(None),
+			pressure: RefCell::default(),
 			image: RefCell::new(None),
 			cursor: Cell::new(Cursor::Default),
 			buttons: RefCell::default(),
@@ -596,6 +599,16 @@ impl HostView {
 		if self.ivars().lifecycle.get() != Lifecycle::Background {
 			self.draw();
 		}
+	}
+
+	/// OS のメモリ不足の知らせを Engine に伝える。
+	pub(super) fn release_memory(&self) {
+		// Engine を使っている途中なら、重ねて借りずに捨てる。不足が続けば、また知らせが届く。
+		if self.ivars().host.try_borrow_mut().is_err() {
+			return;
+		}
+
+		self.drive(Host::release_memory);
 	}
 
 	/// アプリの状態を伝える。見えない間は描画を止めるが、更新は受け取り続ける。

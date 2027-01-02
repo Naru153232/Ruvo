@@ -155,3 +155,16 @@ OS が表示中の画像をいつ解放するかは制御できません。Apple
 ディスク上のホストは[容量の集計と古い世代の整理](cache.md)で管理します。起動時の自動削除は行いません。
 
 [反復更新と待機時の計測](../benchmarks.md) ・ [開発時の復旧](../dev-update-flow.md)
+
+## デスクトップのメモリ警告
+
+macOS、Windows、Linux も、OS のメモリ不足を `Event::MemoryWarning` として Engine に渡し、
+描画の作業領域も手放します。不足が続いても作り直しをくり返さないよう、1 分に 1 回までにします。
+
+- macOS は `DISPATCH_SOURCE_TYPE_MEMORYPRESSURE` の warning と critical をメインキューで受けます。
+- Windows は `LowMemoryResourceNotification` を専用のスレッドで待ち、ウィンドウのメッセージにします。
+- Linux は 30 秒ごとに `/proc/pressure/memory` の `some avg60` を見て、10% 以上なら送ります。
+  PSI を読めないカーネルでは、`MemAvailable` が全体の 10% 未満かを見ます。PSI のトリガーは
+  `poll` のための依存が要るので使いません。
+
+監視のスレッドと dispatch source は、ウィンドウの終了時に止めます。しきい値は実機で測っていません。

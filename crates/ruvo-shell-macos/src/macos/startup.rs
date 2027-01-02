@@ -67,6 +67,7 @@ impl HostView {
 					*ivars.link.borrow_mut() = link;
 				}
 				ivars.viewport.set(Some(viewport));
+				ivars.pressure.replace(Some(super::pressure::watch(self)));
 				#[cfg(feature = "native")]
 				self.watch_native();
 				let state = ivars.lifecycle.get();
@@ -199,6 +200,7 @@ impl HostView {
 			timer.invalidate();
 		}
 
+		ivars.pressure.take();
 		#[cfg(feature = "development")]
 		ivars.link.take();
 		#[cfg(feature = "mac")]

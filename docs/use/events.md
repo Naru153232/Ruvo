@@ -29,7 +29,7 @@ export default function App() {
 | 名前 | 値 | 使える環境 |
 |---|---|---|
 | `orientation` `resize` `safeArea` `fold` `colorScheme` `textSize` `reducedMotion` `highContrast` `keyboard` | 画面と表示の設定 | 全部 (OS が知らせない値は変わりません) |
-| `appState` `memoryWarning` `keydown` `keyup` | アプリの状態とキー | 全部 (メモリ警告はモバイル) |
+| `appState` `memoryWarning` `keydown` `keyup` | アプリの状態とキー | 全部 (Web はメモリ警告なし) |
 | `tilt` `motion` `accelerometer` `gyroscope` `shake` `heading` | 動きと向き | iOS、Android、Web |
 | `magnetometer` `barometer` `steps` | 磁気、気圧、歩数 | iOS、Android |
 | `battery` `connectivity` | 電池、通信 | iOS、Android、macOS、Windows、Linux、Web |
