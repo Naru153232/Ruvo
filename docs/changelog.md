@@ -2,6 +2,8 @@
 
 ## 未公開
 
+- 0.1.27 でアプリの型検査が失敗する問題を直しました (OS の表示の型に `month` を追加)。
+
 - iOS の [Toolbar](use/toolbar.md#ios-の標準の帯) の上下の帯を、中身がボタンだけのときは OS の標準の `UINavigationBar` と `UIToolbar` にしました。`native={false}` で以前の表示になります。ビルドとテストはしていません。
 - 年と月を回して選ぶ [MonthPicker](use/select.md#monthpicker) を足しました。値は `YYYY-MM` です。iOS 17.4 以降は OS の年月の輪を下から出し、ほかは Ruvo の回す一覧を開きます。ビルドとテストはしていません。
 - `ComboBox` の候補を閉じる時、`Tab` と `BottomTab` の内容を切り替える時、`TreeView` の枝を閉じる時の退場を、アプリの CSS (`.ruvo-combo-list.ruvo-leaving`、`.ruvo-tab-pane.ruvo-tab-leaving`、`.ruvo-tree-row.ruvo-leaving`) で指定できるようにしました。指定しなければ、これまでどおりすぐに消えます。ビルドとテストはしていません。
