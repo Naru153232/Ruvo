@@ -3388,7 +3388,7 @@ textarea:focus {
 }
 
 /* 行は現れるときに上から少し下りながら出る。件数が多い一覧は、最初に出るときに全体を動かす。 */
-.ruvo-tree > .ruvo-tree-row,
+.ruvo-tree > .ruvo-tree-enter,
 .ruvo-tree-appear > .ruvo-virtual-list {
 	animation: ruvo-tree-appear 0.2s ease-out backwards;
 }
