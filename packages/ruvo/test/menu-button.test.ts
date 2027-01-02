@@ -18,7 +18,7 @@ engine.commit = (ops: any[][]) => {
 	commit(ops.filter((op) => !command(op)));
 };
 
-const { ContextMenu, MenuButton, Toolbar, render } = await import("ruvo");
+const { ContextMenu, MenuButton, Select, Toolbar, render } = await import("ruvo");
 const { jsx } = await import("ruvo/jsx-runtime");
 const { runtime } = await import("ruvo/runtime");
 const { takeGesture } = await import("ruvo/operation");
@@ -98,6 +98,47 @@ test("iOS のドロップダウンは回転時に再測定し、閉じた後の�
 	assert.equal(find("ruvo-menu-anchor").props["aria-expanded"], false);
 	assert.deepEqual(events, ["開く", "閉じる", "選択"]);
 	render(null);
+});
+
+test("ドロップダウンと Select は、重ねた押下でも一度だけ開いて閉じる", async () => {
+	engine.hostInfo = { name: "web" };
+	host.emit(0, "viewport", viewport);
+
+	for (const name of ["ContextMenu", "Select"]) {
+		const events: string[] = [];
+		const onOpen = () => events.push("開く");
+		const onClose = () => events.push("閉じる");
+
+		render(name === "Select" ? jsx(Select, {
+			options: [{ value: "a", label: "A" }], onOpen, onClose,
+			onChange: () => events.push("選択"),
+		}) : jsx(ContextMenu, {
+			mode: "dropdown", items: [{ label: "A", onPress: () => events.push("選択") }],
+			onOpen, onClose, children: jsx("button", { children: "操作" }),
+		}));
+
+		const button = host.find((node) => node.tag === "button").id;
+
+		calls.length = 0;
+		host.emit(button, "click");
+		host.emit(button, "click");
+
+		// 古い測定の応答では開かず、最後の応答だけで開く。
+		const [old, last] = calls.splice(0);
+
+		host.emit(old[1], "measured", { token: old[3], ...box, pageX: box.x, pageY: box.y });
+		await next();
+		assert.deepEqual(events, []);
+		host.emit(last[1], "measured", { token: last[3], ...box, pageX: box.x, pageY: box.y });
+		await next();
+
+		const row = find(name === "Select" ? "ruvo-select-option" : "ruvo-menu-item").id;
+
+		host.emit(row, "click");
+		host.emit(row, "click");
+		assert.deepEqual(events, ["開く", "閉じる", "選択"], name);
+		render(null);
+	}
 });
 
 test("iOS の MenuButton は既定で、ドロップダウンは明示したときに OS に枠を渡す", async () => {

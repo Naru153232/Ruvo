@@ -7,18 +7,18 @@ import { modalEvents } from "ruvo/modal-events";
 import type { Parts } from "ruvo/jsx-runtime";
 import { useViewport } from "ruvo/app";
 import { jsx } from "ruvo/jsx-runtime";
-import { dropdown } from "ruvo/menu-layout";
+import { dropdown, useAnchor } from "ruvo/menu-layout";
 import type { MenuPlacement } from "ruvo/menu-layout";
 import { menuActions, menuItems, useMenuTrigger } from "ruvo/menu-trigger";
 import type {
-	Child, ClickEvent, Component, ElementHandle, ElementProps, ElementRef, Style, VNode,
+	Child, ClickEvent, Component, ElementHandle, ElementProps, Style, VNode,
 } from "ruvo/jsx-runtime";
 import { Platform } from "ruvo/environment";
 import { hasDialog, openDialog } from "ruvo/native-dialog";
 import { styleText } from "ruvo/props";
 import type { SystemButtonProps } from "ruvo/system-button";
 import { useEffect, useLayoutEffect, useRef, useState } from "ruvo/state";
-import { useLingeringValue } from "ruvo/timer";
+import { useExitValue } from "ruvo/timer";
 
 export type ContextMenuItem = {
 	label: string;
@@ -85,7 +85,7 @@ const CLOSING = 150;
  * 開いた点から、画面の広いほうへ伸びる位置を決める。
  * メニューの大きさは配置するまで分からないので、近い端からの距離で指定する。
  */
-export function place(at: Position, width: number, height: number): Record<string, string> {
+function place(at: Position, width: number, height: number): Record<string, string> {
 	const isRight = at.x > width / 2;
 	const isLower = at.y > height / 2;
 	const across = Math.max(isRight ? width - at.x : at.x, MARGIN);
@@ -157,11 +157,23 @@ type MenuOptions = Pick<
 	ContextMenuProps, "items" | "title" | "onOpen" | "onClose" | "native" | "placement"
 >;
 
+/** `Select` のような部品が、開閉と配置を共通にしたまま行の見た目だけを変える。 */
+type MenuLook = {
+	panelClass: string;
+	row: (item: ContextMenuItem, index: number, press: (event: ClickEvent) => void) => VNode;
+};
+
 /** メニューを開く関数と、Ruvo が描くときに表示する要素を返す。 */
-export function useMenu(options: MenuOptions, target?: { current: ElementHandle | null }): {
+export function useMenu(
+	options: MenuOptions, target?: { current: ElementHandle | null }, look?: MenuLook,
+): {
 	open: (x: number, y: number) => void;
 	lift: (x: number, y: number, lifted: Lifted) => void;
 	drop: (x: number, y: number, width: number, height: number) => void;
+	/** Ruvo が描いたメニューを閉じる。開いていなければ何もしない。 */
+	close: () => boolean;
+	/** OS のメニューも含めて閉じる。 */
+	dismiss: () => void;
 	isOpen: boolean;
 	menu: VNode | null;
 } {
@@ -173,6 +185,8 @@ export function useMenu(options: MenuOptions, target?: { current: ElementHandle 
 	const viewport = useViewport();
 	const { width, height } = viewport;
 	const closed = useRef(onClose);
+	/** Ruvo が描いて開いているか。描き直す前の重ねた開閉を数えない。 */
+	const drawn = useRef(false);
 
 	// 画面の回転やキーボードで基準のボタンも動く。閉じた後の古い応答で開き直さない。
 	useEffect(() => {
@@ -200,18 +214,41 @@ export function useMenu(options: MenuOptions, target?: { current: ElementHandle 
 	// 部品が消えたら、OS のメニューも残さない。
 	useEffect(() => () => shut.current?.(), []);
 
-	const close = () => {
+	const close = (): boolean => {
+		if (!drawn.current) {
+			return false;
+		}
+
+		drawn.current = false;
 		setAt(null);
 		onClose?.();
+		return true;
 	};
+
+	const dismiss = (): void => {
+		if (!shut.current) {
+			close();
+			return;
+		}
+
+		shut.current();
+		shut.current = null;
+		setNativeOpen(false);
+		closed.current?.();
+	};
+
+	/** 行を持たないメニューは開かない。行を自分で描く部品は、空の面もそのまま出す。 */
+	const blocked = (): boolean =>
+		(items.length === 0 && !look) || shut.current !== null || drawn.current;
 
 	/** `point` は OS のメニューを開く点。`anchor` は Ruvo が描くときの位置。 */
 	const show = (point: Position, anchor: Position): void => {
-		if (items.length === 0 || shut.current) {
+		if (blocked()) {
 			return;
 		}
 
 		if (native === false || anchor.side || !hasDialog("menu")) {
+			drawn.current = true;
 			setAt(anchor);
 			onOpen?.();
 			return;
@@ -249,10 +286,11 @@ export function useMenu(options: MenuOptions, target?: { current: ElementHandle 
 
 	/** 要素のプレビューを浮かせて開く。OS のメニューはプレビューを出せないので、Ruvo が描く。 */
 	const lift = (x: number, y: number, lifted: Lifted): void => {
-		if (items.length === 0 || shut.current) {
+		if (blocked()) {
 			return;
 		}
 
+		drawn.current = true;
 		setAt({ x, y, lifted });
 		onOpen?.();
 	};
@@ -266,6 +304,18 @@ export function useMenu(options: MenuOptions, target?: { current: ElementHandle 
 	/** 表示した行の処理と、メソッドを呼ぶ相手を一緒に覚える。 */
 	const row = (item: ContextMenuItem, index: number): VNode => {
 		const onPress = item.onPress.bind(item);
+		/** 閉じた後に重ねて届いた押下では、処理を繰り返さない。 */
+		const press = (event: ClickEvent): void => {
+			event.stopPropagation();
+
+			if (close()) {
+				onPress();
+			}
+		};
+
+		if (look) {
+			return look.row(item, index, press);
+		}
 
 		return jsx(
 			"button",
@@ -275,18 +325,14 @@ export function useMenu(options: MenuOptions, target?: { current: ElementHandle 
 					: "ruvo-menu-item",
 				disabled: item.disabled,
 				"aria-checked": item.checked,
-				onPress: (event: ClickEvent) => {
-					event.stopPropagation();
-					close();
-					onPress();
-				},
+				onPress: press,
 				children: item.checked ? `✓ ${item.label}` : item.label,
 			},
 			index,
 		);
 	};
 
-	const shown = useLingeringValue(at, CLOSING);
+	const [shown, exit] = useExitValue(at, CLOSING);
 	const closing = at === null;
 
 	const lifted = shown?.lifted;
@@ -336,6 +382,7 @@ export function useMenu(options: MenuOptions, target?: { current: ElementHandle 
 		&& jsx("view", {
 			class: closing ? `${overlayClass} ruvo-leaving` : overlayClass,
 			...modalEvents(closing, close),
+			...exit,
 			onContextMenu: (event: ClickEvent) => {
 				event.preventDefault();
 				event.stopPropagation();
@@ -345,7 +392,7 @@ export function useMenu(options: MenuOptions, target?: { current: ElementHandle 
 				}
 			},
 			children: stacked(jsx("view", {
-				class: "ruvo-panel ruvo-menu-panel",
+				class: look ? `ruvo-panel ruvo-menu-panel ${look.panelClass}` : "ruvo-panel ruvo-menu-panel",
 				style: lifted?.custom ? undefined : placed?.menu ?? (shown.height === undefined
 					? place(shown, width, height)
 					: dropdown(
@@ -362,31 +409,7 @@ export function useMenu(options: MenuOptions, target?: { current: ElementHandle 
 			})),
 		});
 
-	return { open, lift, drop, isOpen: at !== null || nativeOpen, menu };
-}
-
-/** 測定に使う要素をアプリの `ref` にも渡す。 */
-function useAnchor(ref: ElementRef | undefined): {
-	anchor: { current: ElementHandle | null }; attach: ElementRef;
-} {
-	const anchor = useRef<ElementHandle | null>(null);
-	const outer = useRef(ref);
-
-	outer.current = ref;
-
-	const attach = useRef((element: ElementHandle | null): void => {
-		anchor.current = element;
-
-		const given = outer.current;
-
-		if (typeof given === "function") {
-			given(element);
-		} else if (given) {
-			given.current = element;
-		}
-	}).current;
-
-	return { anchor, attach };
+	return { open, lift, drop, close, dismiss, isOpen: at !== null || nativeOpen, menu };
 }
 
 /** 子の上で右クリックか長押しをすると、`items` のメニューを開く。 */
@@ -395,7 +418,7 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 		items, title, onOpen, onClose, native, children, onContextMenu, onPress,
 		preview, placement, mode = "context", class: given, className, ...rest
 	} = props;
-	const { anchor, attach } = useAnchor(rest.ref);
+	const { anchor, attach, measure } = useAnchor(rest.ref);
 	// iOS の標準メニューは基準の子に重なることがある。MenuButton と長押しの既定値は保つ。
 	const anchored = mode === "dropdown" && Platform.os === "ios";
 	const { open, lift, drop, isOpen, menu } = useMenu({
@@ -416,7 +439,7 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 			onPress: (event: ClickEvent) => {
 				onPress?.(event);
 				event.stopPropagation();
-				anchor.current?.measureInWindow(drop);
+				measure(drop);
 			},
 			children: [children, menu],
 		});
@@ -478,7 +501,7 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
 				return;
 			}
 
-			anchor.current.measureInWindow((left, top, width, height) => {
+			measure((left, top, width, height) => {
 				lift(x, y, {
 					box: { x: left, y: top, width, height },
 					className: className ?? given,
@@ -503,11 +526,18 @@ export const MenuButton: Component<MenuButtonProps> = (props) => {
 		items, title, onOpen, onClose, native, placement, children, variant, class: given,
 		className, style, ...rest
 	} = props;
-	const { anchor, attach } = useAnchor(rest.ref);
+	const { anchor, attach, measure, cancel } = useAnchor(rest.ref);
 	const options = { items, title, onOpen, onClose, native, placement };
 	const { drop, isOpen, menu } = useMenu(options, anchor);
 	const { control, expanded, events } = useMenuTrigger(props);
 	const scope: Record<string, unknown> = { ruvoFocusScope: true };
+
+	// 位置の答えより先に無効になったら、後から開かない。
+	useEffect(() => {
+		if (rest.disabled) {
+			cancel();
+		}
+	}, [rest.disabled]);
 
 	return jsx("view", {
 		class: "ruvo-menu-anchor",
@@ -528,7 +558,7 @@ export const MenuButton: Component<MenuButtonProps> = (props) => {
 				// Ruvo が描く環境とキーボードや読み上げからの押下。
 				onPress: () => {
 					if (!expanded && !isOpen && !rest.disabled) {
-						anchor.current?.measureInWindow(drop);
+						measure(drop);
 					}
 				},
 				children,

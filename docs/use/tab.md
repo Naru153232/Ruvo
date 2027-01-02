@@ -28,6 +28,34 @@ export default function App() {
 | `scrollable` | 見出しが多いとき横にスクロールする |
 | `tint` | 選んだ見出しの色 |
 
+## 前の内容の退場
+
+切り替える前の内容は、省略するとすぐに隠れます。アプリの CSS で `.ruvo-tab-leaving` を表示して
+動きを指定すると、新しい内容に重ねて退場します。長さと待ち時間は CSS の指定どおりです。
+
+```css
+/* 退場する内容を、内容の欄の中に重ねる。 */
+.ruvo-top-content {
+	position: relative;
+}
+
+.ruvo-tab-pane.ruvo-tab-leaving {
+	display: flex;
+	animation: tab-out 0.2s ease-in forwards;
+}
+
+@keyframes tab-out {
+	to {
+		opacity: 0;
+	}
+}
+```
+
+`animation-duration` で時間、`animation-delay` で待ち時間を変えられます。`animation: none` か
+指定なしなら、すぐに切り替わります。動きの後も見えないように `forwards` を付けてください。
+退場中の内容は操作と読み上げを受けません。内容の状態は今までどおり残ります。
+動きを減らす設定と、動きの終わりを通知できない古いホストでは、すぐに切り替わります。
+
 見た目は CSS の `.ruvo-top-bar`、`.ruvo-top-tab`、`.ruvo-checked` で変えられます。左右のスワイプでの切り替えはありません。
 
 ## Tabs からの書き換え

@@ -2,6 +2,13 @@
 
 ## 未公開
 
+- `ComboBox` の候補を閉じる時、`Tab` と `BottomTab` の内容を切り替える時、`TreeView` の枝を閉じる時の退場を、アプリの CSS (`.ruvo-combo-list.ruvo-leaving`、`.ruvo-tab-pane.ruvo-tab-leaving`、`.ruvo-tree-row.ruvo-leaving`) で指定できるようにしました。指定しなければ、これまでどおりすぐに消えます。ビルドとテストはしていません。
+- iOS のガラスより手前の面を作れなかったときは、同じ内容でも次の描画で作り直すようにしました。ビルドと実機の確認はしていません。
+- ネイティブの[画像](use/image.md)を、表示する大きさに合わせて縮めて持つようにしました。拡大したときは元のファイルから展開し直し、画面外の画像は合計の上限を超えたら手放します。ビルドとテストはしていません。
+- スクロールバーが消えるまでの時間とキャレットの点滅を、[CSS の変数](use/animation.md#css-の動きではない時間)で変えられるようにしました。既定の動きは変わりません。持ち上げた行や OS が動かすシートなどの停止は、アプリが基本のクラスの動きを変えても必ず効きます。ビルドとテストはしていません。
+- [部品の動きをアプリの CSS で変えられる](use/animation.md#部品の動きを-css-で変える)ことをまとめ、閉じる動きを固定の時間ではなく終了の通知で待つようにしました。`Modal`、`Dialog`、`Drawer`、`Sheet`、`BottomSheet`、`Popover`、`Tooltip`、メニュー、通知、`Accordion`、`Animated`、`SplashView`、画面の移り変わりが対象です。CSS の `animation` `transition` の終了と取り消しを受け取るイベントも足しました。ビルドとテストはしていません。
+- QuickJS のメモリと実行時間に上限を設けました。停止した後は前の画面を保ち、開発版は次の更新で、配布版は Windows、Linux、Android で自動で再起動します。ビルドとテストはしていません。
+- [Popover](use/popover.md) のガラスの面にも、指す要素へ向くしっぽを上下左右に出すようにしました。`Select` の一覧とメニューは `ContextMenu` のドロップダウンと同じ仕組みになり、押した位置ではなく欄の下か上に開きます。重ねて押したときや遅い測定の応答で、二重に開いたり通知が重なったりする問題を直しました。ビルドとテストはしていません。
 - iOS 26 以降の OS のタブバーでは、[下タブの `accessory`](use/bottom-tab.md#検索バーの上の欄横のバー) の場所とガラスを SwiftUI の `tabViewBottomAccessory` が作るようにしました。ビルドと実機の確認はしていません。縮小 (`minimizeBehavior`) は引き続き Ruvo が描きます。
 - [TreeView](use/tree-view.md#出るときの動き) の行が、表示されるときと枝を開いたときに動いて現れるようにしました。ビルドとテストはしていません。
 - [下タブの `accessory`](use/bottom-tab.md#検索バーの上の欄横のバー) を SwiftUI の `tabViewBottomAccessory` に合わせました。**互換性のない変更が 2 つあります。** `placement` の `"above"` は `"expanded"` になりました。`minimizeStyle` の既定は `"hide"` から `"compact"` になりました (以前の動きは `minimizeStyle: "hide"`)。欄と縮小した行は常にガラスになり、`minimizeBehavior` に `"onScrollUp"` と `"automatic"` を足しました。ビルドとテストはしていません。

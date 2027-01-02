@@ -1,13 +1,16 @@
 // 階層を開閉して選ぶ一覧。どの OS でも Ruvo が描く。件数が多いときは VirtualList で表示する。
+import { useViewport } from "ruvo/app";
 import { withParts } from "ruvo/jsx-runtime";
 import type { Parts } from "ruvo/jsx-runtime";
 import { jsx } from "ruvo/jsx-runtime";
 import type {
-	Child, ClickEvent, Component, ElementHandle, ElementProps, KeyEvent, VNode,
+	Child, ClickEvent, Component, ElementHandle, ElementProps, KeyEvent, MotionEndEvent, VNode,
 } from "ruvo/jsx-runtime";
 import { VirtualList } from "ruvo/list";
 import type { VirtualListHandle } from "ruvo/list";
+import { host } from "ruvo/operation";
 import { useRef, useState } from "ruvo/state";
+import { useMotionEnd } from "ruvo/timer";
 
 export type TreeNode = {
 	/** 木の中で重ならない名前。 */
@@ -64,6 +67,48 @@ export function visibleRows(data: readonly TreeNode[], expanded: ReadonlySet<str
 	return rows;
 }
 
+/** 閉じた枝の中にあった行を、閉じた項目の直後に残して並べる。データから消えただけの行は残さない。 */
+function withLeaving(
+	rows: readonly TreeRow[], before: readonly TreeRow[],
+): { display: readonly TreeRow[]; leaving: Set<TreeRow> } {
+	const leaving = new Set<TreeRow>();
+
+	if (before.length === 0) {
+		return { display: rows, leaving };
+	}
+
+	const visible = new Map(rows.map((row) => [row.node.id, row]));
+	const parents = new Map(before.map((row) => [row.node.id, row.parent]));
+	/** 閉じた項目の `id` ごとの、残す行。 */
+	const closed = new Map<string, TreeRow[]>();
+
+	for (const row of before) {
+		if (visible.has(row.node.id)) {
+			continue;
+		}
+
+		let parent = row.parent;
+
+		while (parent !== null && !visible.has(parent)) {
+			parent = parents.get(parent) ?? null;
+		}
+
+		const branch = parent === null ? undefined : visible.get(parent);
+
+		if (branch && !branch.open && branch.node.children !== undefined) {
+			const kept = closed.get(branch.node.id) ?? [];
+
+			kept.push(row);
+			closed.set(branch.node.id, kept);
+			leaving.add(row);
+		}
+	}
+
+	const display = rows.flatMap((row) => [row, ...(closed.get(row.node.id) ?? [])]);
+
+	return { display, leaving };
+}
+
 /** 階層のある一覧。上下の矢印で移り、右で開く、左で閉じるか親へ移る。 */
 export const TreeView: Component<TreeViewProps> = (props) => {
 	const {
@@ -85,6 +130,51 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 
 	virtualized.current ||= virtual;
 	appearing.current &&= virtual;
+
+	const { reducedMotion } = useViewport();
+	// 終了を通知できないホストと動きの軽減では、閉じた行をすぐに取り除く。
+	const animated = !reducedMotion && host()?.hostInfo?.motionEnd === true;
+	/** 直前に描いた行。仮想化した一覧では持たず、全体を保持しない。 */
+	const shown = useRef<readonly TreeRow[]>([]);
+	const [, setSettled] = useState(0);
+	let { display, leaving } = withLeaving(rows, animated && !virtual ? shown.current : []);
+
+	// 残す行を足すと上限を超えるときは、動かさずに取り除く。
+	if (display.length > VIRTUAL_ROWS) {
+		display = rows;
+		leaving = new Set();
+	}
+
+	shown.current = animated && !virtual ? display : [];
+
+	const motion = useMotionEnd(
+		leaving.size > 0 ? [...leaving].map((row) => row.node.id).join("\n") : null,
+		0,
+		() => {
+			shown.current = rows;
+			setSettled((count) => count + 1);
+		},
+	);
+	const token = motion["data-ruvo-motion-end"];
+	/** 今の依頼で、動きが終わった行。 */
+	const ended = useRef({ token, ids: new Set<string>() });
+
+	if (ended.current.token !== token) {
+		ended.current = { token, ids: new Set() };
+	}
+
+	/** 残している行がすべて終わったら取り除く。親の山形の動きは待たない。 */
+	const end = (id: string) => (event: MotionEndEvent): void => {
+		if (event.token !== ended.current.token) {
+			return;
+		}
+
+		ended.current.ids.add(id);
+
+		if (ended.current.ids.size >= leaving.size) {
+			motion.onMotionEnd?.(event);
+		}
+	};
 
 	/** 開閉を切り替えて知らせる。 */
 	const toggle = (id: string): void => {
@@ -150,8 +240,8 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 		}
 	};
 
-	/** 行を作る。 */
-	const item = (row: TreeRow, index: number): VNode => {
+	/** 行を作る。`closing` は閉じた枝に残している行で、操作も読み上げも受けない。 */
+	const item = (row: TreeRow, index: number, closing = false): VNode => {
 		const { node, depth, open } = row;
 		const branch = node.children !== undefined;
 		const checked = selected === node.id;
@@ -159,8 +249,9 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 		return jsx("view", {
 			class: [
 				"ruvo-tree-row",
-				!virtualized.current && "ruvo-tree-enter",
+				!virtualized.current && !closing && "ruvo-tree-enter",
 				checked && "ruvo-checked",
+				closing && "ruvo-leaving",
 			].filter(Boolean).join(" "),
 			style: { "padding-left": `${8 + depth * 20}px` },
 			role: "treeitem",
@@ -169,6 +260,13 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 			"aria-expanded": branch ? open : undefined,
 			"aria-selected": selected === undefined ? undefined : checked,
 			disabled,
+			...(closing && {
+				"aria-hidden": true,
+				pointerEvents: "none" as const,
+				tabIndex: -1,
+				"data-ruvo-motion-end": token,
+				onMotionEnd: token === undefined ? undefined : end(node.id),
+			}),
 			ref: (element: ElementHandle | null) => {
 				if (!element) {
 					handles.current.delete(node.id);
@@ -177,24 +275,26 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 
 				handles.current.set(node.id, element);
 
-				if (pending.current === node.id) {
+				if (!closing && pending.current === node.id) {
 					pending.current = null;
 					element.focus();
 				}
 			},
-			onKeyDown: onKey(row, index),
-			onPress: () => {
-				if (onSelect) {
-					onSelect(node.id, node);
-				} else if (branch) {
-					toggle(node.id);
-				}
-			},
+			onKeyDown: closing ? undefined : onKey(row, index),
+			onPress: closing
+				? undefined
+				: () => {
+					if (onSelect) {
+						onSelect(node.id, node);
+					} else if (branch) {
+						toggle(node.id);
+					}
+				},
 			children: [
 				jsx("view", {
 					class: "ruvo-tree-toggle",
 					"aria-hidden": true,
-					onPress: branch
+					onPress: branch && !closing
 						? (event: ClickEvent) => {
 							event.stopPropagation();
 							toggle(node.id);
@@ -219,6 +319,9 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 		}, node.id);
 	};
 
+	/** `onKeyDown` に渡す番号は、残している行を数えない。 */
+	let position = 0;
+
 	return jsx("view", {
 		role: "tree",
 		...rest,
@@ -234,9 +337,9 @@ export const TreeView: Component<TreeViewProps> = (props) => {
 				height,
 				estimatedItemSize: 36,
 				keyExtractor: (row: TreeRow) => row.node.id,
-				renderItem: item,
+				renderItem: (row: TreeRow, index: number) => item(row, index),
 			})
-			: rows.map(item),
+			: display.map((row) => leaving.has(row) ? item(row, -1, true) : item(row, position++)),
 	});
 };
 

@@ -25,7 +25,7 @@ export default function App() {
 }
 ```
 
-iOS では `Popover` の背景にガラスを使います。従来の矢印付きの面を表示するときは `glass={false}` を指定します。
+iOS では `Popover` の背景にガラスを使い、指す要素へしっぽを向けた吹き出しになります。ガラスを使わない面にするときは `glass={false}` を指定します。
 通常の面は、暗い配色では暗い背景と明るい文字になります。CSS で指定した色が優先します。[View の props](view.md) も使えます。
 
 ## Props
@@ -40,7 +40,9 @@ iOS では `Popover` の背景にガラスを使います。従来の矢印付�
 
 ### `arrow`
 
-`Popover` だけ。指す要素へ向く矢印を出します。`glass` の面には出しません。色を変えた面では、`.ruvo-popover-arrow` の `color` も合わせます。
+`Popover` だけ。指す要素へ向くしっぽ(矢印)を出します。面が出た側に合わせて上下左右のどれかを向き、画面の端で面が反転したりずれたりしても指す要素を向きます。
+
+色を変えた面では、しっぽの色も合わせます。通常の面は `.ruvo-popover-arrow` の `color`、ガラスの面は `.ruvo-popover-arrow` の `background-color` です。向きごとに指定するときは `.ruvo-tip-top`、`.ruvo-tip-bottom`、`.ruvo-tip-left`、`.ruvo-tip-right` を使います。名前は面が指す要素のどちら側に出たかを表します。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|
@@ -66,7 +68,7 @@ iOS では `Popover` の背景にガラスを使います。従来の矢印付�
 
 `Popover` だけ。面を [GlassView](glass-view.md) と同じガラスにします。`true` と `"regular"` は標準のガラス、`"clear"` は背景がより透けるガラスです。`false` で通常の面に戻ります。
 
-iOS 26 以降では、背景に OS の Liquid Glass を使います。OS のガラスが使えない場合は Ruvo が背景をぼかします。ガラスの面には矢印を出しません。
+iOS 26 以降では、面の背景に OS の Liquid Glass を使います。OS のガラスが使えない場合は Ruvo が背景をぼかします。しっぽは小さいので、どの OS でも Ruvo がぼかして描きます。
 
 | 型 | 既定値 | 対応 OS |
 |---|---|---|

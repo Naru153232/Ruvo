@@ -100,7 +100,7 @@ export default function App(): JSXElement {
 | `BottomSheet` | `visible` `onClose` `detents={["auto", "half", "full"]}` `dismissible` `backdrop`（指で引ける面） |
 | `ContextMenu` `MenuButton` | `items={[{ label, onPress, disabled, destructive, checked }]}` `title`、`ContextMenu` は `mode="dropdown"` で押すと下に開く。iOS と Android の長押しは要素のプレビューを浮かせる (iOS は OS のメニュー。`preview` で中身を変更、`false` でプレビューなし)。dropdown と `MenuButton` の位置は `placement` (既定 `auto`) |
 | `SwipeActions` | `leading` `trailing`（`[{ label, onPress, color, destructive }]`） `fullSwipe`。一覧の行を包む |
-| `Popover` `Tooltip` | `visible` `content` `onClose` `placement` `arrow` `glass` / `label` |
+| `Popover` `Tooltip` | `visible` `content` `onClose` `placement` `arrow` `glass` / `label`。`Popover` はガラスでも指す要素へしっぽを向ける |
 | `Pager` | `index` `onChange(next)` `indicator`（子が 1 ページずつ） |
 | `Avatar` `Badge` `Chip` `Card` | `name` `src` `size` / `value` `max` / `label` `selected` `onRemove` / 影の付いた枠 |
 | `Accordion` `FloatingButton` `SearchBar` | `title` `open` `defaultOpen` / `label` `icon` `position` / `value` `onChange(next)` `onSearch` `onCancel` `native` |
@@ -138,7 +138,7 @@ export default function App(): JSXElement {
 | `showToast` `alertDialog` `confirmDialog` `promptDialog` | 通知（`position` `glass`、iOS はガラスが既定）、確認（`cancelable` `destructive`）、文字の入力 |
 | `Alert.alert(題名, 本文, ボタン)` `ActionSheet.show({ actions })` | OS の警告と操作の一覧。`ActionSheet` は選んだ番号か `null` を返す |
 | `useViewport` `animate` `spring` | 画面の大きさ、動き |
-| `Animated` | `visible` `animation="fade" \| "fade_from_bottom" など \| "slide_from_right" など \| "zoom" \| "pop" \| "flip"` `exit` `effect="pulse" \| "blink" \| "bounce" \| "shake" \| "swing" \| "spin"` `duration` `delay` `repeat` `onDismiss`。[使い方](use/animation.md) |
+| `Animated` | `visible` `animation="fade" \| "fade_from_bottom" など \| "slide_from_right" など \| "zoom" \| "pop" \| "flip"` `exit` `effect="pulse" \| "blink" \| "bounce" \| "shake" \| "swing" \| "spin"` `duration` `delay` `repeat` `onDismiss`。[使い方](use/animation.md)。部品の動きは CSS で変える（`.ruvo-menu-panel` などに `animation` `transition`、消える側は `.ruvo-leaving` を足して別に書く。`none` で無効。OS が描くものは `native={false}`） |
 | `openDatabase(name)` `Linking.openURL(url)` | 保存、外部 URL |
 | `OS` `Platform` | `Platform.os === OS.IOS`、`Platform.isMobile` / `isDesktop`、`Platform.select({ [OS.MacOS]: a, mobile: b, default: c })` |
 

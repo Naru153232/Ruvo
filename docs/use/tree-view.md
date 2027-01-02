@@ -38,6 +38,31 @@ export default function App() {
 }
 ```
 
+## 閉じるときの動き
+
+標準では、枝を閉じると中の行はすぐに消えます。アプリの CSS で `.ruvo-tree-row.ruvo-leaving` に動きを指定すると、中の行を残して動かし、終わってから取り除きます。名前、時間、遅延は自由に指定でき、`animation: none` で無効にできます。
+
+```css
+.ruvo-tree-row.ruvo-leaving {
+	animation: tree-out 160ms ease-in 40ms forwards;
+}
+
+@keyframes tree-out {
+	to {
+		opacity: 0;
+		transform: translateY(-6px);
+	}
+}
+```
+
+消えていく行は操作を受けず、支援技術にも伝えません。途中で開き直すと、行は戻ります。次の場合は、すぐに消えます。
+
+- 開いた行が 100 を超えて [VirtualList](virtual-list.md) を使っているとき(残す行を足して 100 を超えるときも含む)
+- OS の「視差効果を減らす」が有効なとき
+- 動きの終了を通知できない古いホスト
+
+動きが終わらない指定(繰り返し続ける、一時停止など)は待ちません。終了の通知が届かないときは、約 10 秒で取り除きます。
+
 ## Props
 
 ### `data`

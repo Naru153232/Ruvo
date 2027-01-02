@@ -9,7 +9,7 @@ import { appIcon, appName, splashColor } from "ruvo/app-info";
 import { jsx } from "ruvo/jsx-runtime";
 import type { Component, ElementProps, VNode } from "ruvo/jsx-runtime";
 import { styleText } from "ruvo/props";
-import { useDismiss, useExitContent, useLingering } from "ruvo/timer";
+import { useDismiss, useExit, useExitContent } from "ruvo/timer";
 
 export type SplashViewProps = ElementProps["view"] & {
 	/** false にすると消える。省略時は表示する。 */
@@ -51,7 +51,9 @@ export const SplashView: Component<SplashViewProps> = (props) => {
 
 	// Engine が動きを省く場合は、退場の終了も待たない。
 	const { reducedMotion } = useViewport();
-	const shown = useLingering(visible, reducedMotion || exit === "none" ? 0 : duration ?? CLOSING);
+	const [shown, leaving] = useExit(
+		visible, reducedMotion || exit === "none" ? 0 : duration ?? CLOSING,
+	);
 
 	const content = useExitContent(visible, shown, children);
 
@@ -80,6 +82,7 @@ export const SplashView: Component<SplashViewProps> = (props) => {
 
 	return jsx("view", {
 		...rest,
+		...leaving,
 		class: ["ruvo-splash", custom, motion].filter(Boolean).join(" "),
 		pointerEvents: visible ? undefined : "none",
 		style: timed,

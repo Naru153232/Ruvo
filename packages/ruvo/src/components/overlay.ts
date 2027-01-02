@@ -11,7 +11,7 @@ import { jsx } from "ruvo/jsx-runtime";
 import type { ClickEvent, Component, ElementProps, VNode } from "ruvo/jsx-runtime";
 import { styleText } from "ruvo/props";
 import { useEffect, useRef, useState } from "ruvo/state";
-import { SYSTEM_CLOSING, useExitContent, useLingering } from "ruvo/timer";
+import { EXIT_LIMIT, SYSTEM_CLOSING, useExit, useExitContent } from "ruvo/timer";
 
 type ViewProps = ElementProps["view"];
 
@@ -37,7 +37,10 @@ export type ModalProps = Omit<ViewProps, "onPress" | "onClick"> & NativeChoice &
 
 export type DrawerProps = ModalProps & { side?: "left" | "right" } & Parts<"overlay" | "panel">;
 
-/** 閉じる動きの長さ(ミリ秒)。default.css の `ruvo-leaving` と合わせる。 */
+/**
+ * 閉じる動きの長さ(ミリ秒)。default.css の `ruvo-leaving` と合わせる。終了を通知できる
+ * ホストでは動きの終わりを待つので、アプリの CSS で長さを変えられる。
+ */
 const CLOSING = { none: 0, fade: 150, slide: 200 };
 
 /** 表示の始めと終わりを知らせる。 */
@@ -105,7 +108,10 @@ function overlay(kind: string, props: ModalProps): VNode | null {
 			}
 		})
 		: undefined;
-	const shown = useLingering(visible, marker ? SYSTEM_CLOSING : CLOSING[animationType]);
+	// OS が閉じる面には CSS の動きがないので、決まった時間だけ待つ。
+	const [shown, exit] = useExit(
+		visible, marker ? SYSTEM_CLOSING : CLOSING[animationType], marker ? 0 : EXIT_LIMIT,
+	);
 	const children = useExitContent(visible, shown, props.children);
 
 	useShown(props, shown);
@@ -141,6 +147,7 @@ function overlay(kind: string, props: ModalProps): VNode | null {
 		style: marker ? { "background-color": "transparent" }
 			: backdrop === undefined ? undefined : { "background-color": backdrop },
 		...modalEvents(closing, close, { back: closable, closeOnBackdrop }),
+		...exit,
 		children: panel,
 	});
 }

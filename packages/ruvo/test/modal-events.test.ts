@@ -4,6 +4,15 @@ import { test } from "node:test";
 import { installMockHost } from "./mock-host.ts";
 
 const host = installMockHost();
+const engine = (globalThis as any).__ruvo;
+const commit = engine.commit.bind(engine);
+const calls: any[][] = [];
+
+/** 要素への命令は取り出し、画面の変更だけを代役に渡す。 */
+engine.commit = (ops: any[][]) => {
+	calls.push(...ops.filter((op) => op[0] === "command"));
+	commit(ops.filter((op) => op[0] !== "command"));
+};
 const { BottomSheet, ContextMenu, Dialog, render, Select, state } = await import("ruvo");
 const { jsx } = await import("ruvo/jsx-runtime");
 
@@ -42,7 +51,15 @@ for (const name of ["BottomSheet", "Select", "Dialog", "ContextMenu"]) {
 			render(app);
 
 			if (name === "Select") {
+				calls.length = 0;
 				host.emit(find("ruvo-select-trigger"), "click", { x: 10, y: 10 });
+
+				// 一覧は欄の位置が分かってから開く。
+				const [[, target, , token]] = calls.splice(0);
+
+				host.emit(target, "measured", {
+					token, x: 10, y: 10, width: 80, height: 30, pageX: 10, pageY: 10,
+				});
 			} else if (name === "ContextMenu") {
 				host.emit(find("anchor"), "contextmenu", { x: 10, y: 10 });
 			}

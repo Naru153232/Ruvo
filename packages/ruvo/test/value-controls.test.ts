@@ -217,7 +217,7 @@ test("SystemButton は削除の色と種類を OS に渡し、無効なときは
 	}
 });
 
-test("Popover points its arrow at the anchor on any side, except on glass", async () => {
+test("Popover points its arrow at the anchor on any side, also on glass", async () => {
 	host.emit(0, "viewport", { width: 400, height: 800 });
 	show(jsx(Popover, { visible: true, placement: "right", content: "x" }));
 	await measured(20, 100, 40, 40);
@@ -229,7 +229,31 @@ test("Popover points its arrow at the anchor on any side, except on glass", asyn
 	show(jsx(Popover, { visible: true, glass: true, content: "x" }));
 	await measured(20, 100, 40, 40);
 	assert.equal(all("ruvo-popover")[0].props["data-glass"], "regular");
-	assert.equal(all("ruvo-popover-arrow").length, 0);
+
+	const [tip] = all("ruvo-popover-arrow");
+
+	// しっぽは面と同じ塗りにするが、OS の面は増やさない。
+	assert.ok(all("ruvo-glass").includes(tip));
+	assert.equal(tip.props["data-glass"], undefined);
+	assert.doesNotMatch(String(tip.props.style), /currentColor/);
+
+	for (const [placement, side] of [
+		["top", "top"], ["bottom", "bottom"], ["left", "left"], ["right", "right"],
+	] as const) {
+		show(jsx(Popover, { visible: true, placement, content: "x" }));
+		await measured(180, 380, 40, 40);
+
+		const [arrow] = all("ruvo-popover-arrow");
+
+		assert.ok(all(`ruvo-tip-${side}`).includes(arrow), placement);
+		assert.match(String(arrow.props.style), /clip-path: polygon/);
+		assert.match(String(arrow.props.style), /currentColor/);
+	}
+
+	// 画面の端の小さな起点でも、しっぽは起点から外れない。
+	show(jsx(Popover, { visible: true, placement: "bottom", content: "x" }));
+	await measured(8, 100, 16, 16);
+	assert.match(String(all("ruvo-popover-arrow")[0].props.style), /left: 16px/);
 });
 
 test("Popover は iOS だけ既定でガラスになり、通常の面と矢印に戻せる", async (t) => {
@@ -250,8 +274,9 @@ test("Popover は iOS だけ既定でガラスになり、通常の面と矢印�
 		const glass = name === "ios";
 
 		assert.equal(panel.props["data-glass"], glass ? "regular" : undefined, name);
-		assert.equal(all("ruvo-glass").length, glass ? 1 : 0, name);
-		assert.equal(all("ruvo-popover-arrow").length, glass ? 0 : 1, name);
+		// ガラスは面としっぽの 2 つに付く。
+		assert.equal(all("ruvo-glass").length, glass ? 2 : 0, name);
+		assert.equal(all("ruvo-popover-arrow").length, 1, name);
 		assert.equal(panel.props.role, "dialog");
 		assert.ok(all("custom-panel").includes(panel));
 	}
@@ -260,7 +285,9 @@ test("Popover は iOS だけ既定でガラスになり、通常の面と矢印�
 	render(jsx(Popover, { ...props, glass: "clear" }));
 	await measured(20, 100, 40, 40);
 
-	const [panel] = all("ruvo-glass-clear");
+	const [panel] = all("ruvo-popover");
+
+	assert.ok(all("ruvo-glass-clear").includes(panel));
 
 	assert.equal(panel.props["data-glass"], "clear");
 	render(jsx(Popover, { ...props, glass: false }));
@@ -462,6 +489,6 @@ test("DatePicker with native={false} draws its own lists", async () => {
 	show(jsx(DatePicker, { native: false }));
 	engine.hostInfo = { dialogs: { menu: true, date: true } };
 	host.emit(all("ruvo-select-trigger")[0].id, "click", { x: 0, y: 0 });
-	await tick();
+	await measured(10, 10, 100, 40);
 	assert.notEqual(all("ruvo-select-list").length, 0);
 });

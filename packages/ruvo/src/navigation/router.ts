@@ -6,10 +6,11 @@ import { getViewport } from "ruvo/app";
 import { Platform } from "ruvo/environment";
 import { localeDirection, systemLocale } from "ruvo/locale";
 import { PanResponder } from "ruvo/pan-responder";
-import type { Child, KeyEvent, VNode } from "ruvo/jsx-runtime";
+import type { Child, KeyEvent, TransitionEvent, VNode } from "ruvo/jsx-runtime";
 import { untracked } from "ruvo/reactive";
 import { state, useEffect, useLayoutEffect, useRef, useState } from "ruvo/state";
-import { clock } from "ruvo/timer";
+import { useMotionEnd } from "ruvo/timer";
+import type { MotionEndProps } from "ruvo/timer";
 import { runtime } from "ruvo/runtime";
 import type { State } from "ruvo/runtime";
 import { connectHistory, initialPage } from "ruvo/history";
@@ -312,10 +313,16 @@ function showLink(owner: Session, path: string): void {
 const CUSTOM_DURATION = 300;
 
 /**
- * アプリの CSS の動きは長さが分からないので、時間の指定がなければこの間だけ画面を残す。
- * 速さは CSS の指定のままにする。
+ * アプリの CSS の動きは長さが分からないので、時間の指定がなく、終了を通知できないホストでは
+ * この間だけ画面を残す。速さは CSS の指定のままにする。
  */
 const CSS_LINGER = 600;
+
+/**
+ * 終了の通知を待つときの打ち切りまでの余裕(ミリ秒)。画面の中の長い動きに引きずられて、
+ * 移り変わりの後始末が遅れ続けないようにする。
+ */
+const SCREEN_LIMIT = 3000;
 
 /** 一画面の動き。`spec` は TS で作った動き。 */
 type Motion = { name: string; duration?: number; spec?: CustomScreenAnimation };
@@ -418,6 +425,10 @@ type Drag = { key: number; dx: number; phase: "drag" | "done" | "cancel" };
 /** 指を離した後に、残りの距離を動かす時間(ミリ秒)。 */
 const SETTLE = 200;
 
+/** 残りの距離を動かす指定。アプリの CSS は変数で速さ、緩急、遅れを変える。 */
+const SETTLING = `transform var(--ruvo-screen-settle-duration, ${SETTLE}ms) `
+	+ "var(--ruvo-screen-settle-easing, ease-out) var(--ruvo-screen-settle-delay, 0ms)";
+
 /**
  * OS の画面の移り変わりに任せられるなら、その種類を返す。iOS の標準の動きを指定していて、
  * Router が画面の幅と下端まで占めるときだけ任せる。OS は画面全体を動かすため。
@@ -455,7 +466,7 @@ function dragStyle(drag: Drag | null, width: number, sign: number) {
 
 	return {
 		transform: `translateX(${sign * dx}px)`,
-		transition: drag.phase === "drag" ? undefined : `transform ${SETTLE}ms ease-out`,
+		transition: drag.phase === "drag" ? undefined : SETTLING,
 	};
 }
 
@@ -491,6 +502,7 @@ function screen(
 	item: Entry, route: Match, visible: boolean, canGoBack: boolean, props: RouterProps,
 	child: VNode, motion: string, role: Role = "", drag: Drag | null = null, width = 0, sign = 1,
 	system?: string, mover?: Motion,
+	wait?: MotionEndProps & { onTransitionEnd?: (event: TransitionEvent) => void },
 ): VNode {
 	const own = motionOf(route, props);
 	// 一緒に動く前の画面は、動かす側の画面の指定に合わせる。
@@ -531,6 +543,8 @@ function screen(
 				? `${duration}ms` : undefined,
 			...(role === "top" ? dragStyle(drag, width, sign) : {}),
 		},
+		// この画面の動きが終わるのを Router が待つ間だけ付ける。
+		...wait,
 		children: child,
 	}, item.key);
 }
@@ -693,14 +707,17 @@ export function Router(props: RouterProps): VNode {
 	const movingRoute = transition ? match(routes, transition.entry.path) : undefined;
 	const leaving = transition?.kind === "pop" && movingRoute ? transition.entry : null;
 
-	useEffect(() => {
-		if (!transition) {
-			return;
-		}
+	// 追加では新しい画面、戻るときは消える画面の動きが終わるまで、両方を見せる。
+	const ending = transition?.kind === "pop" ? transition.entry : shown;
+	const endingRoute = transition ? match(routes, ending.path) : undefined;
+	const arrival = useMotionEnd(
+		endingRoute ? transition : null,
+		endingRoute ? exitTime(ending, endingRoute, props) : 0,
+		() => {
+			if (!transition || moving.current !== transition) {
+				return;
+			}
 
-		// 追加では新しい画面、戻るときは消える画面の長さだけ、両方を見せる。
-		const entry = transition.kind === "pop" ? transition.entry : shown;
-		const timer = clock.setTimeout(() => {
 			// 動き終えた指定は外す。残すと、隠して表示し直すたびに動きがやり直される。
 			if (transition.kind === "push") {
 				motions.set(shown.key, "");
@@ -708,10 +725,9 @@ export function Router(props: RouterProps): VNode {
 
 			moving.current = null;
 			redraw();
-		}, exitTime(entry, required(routes, entry.path), props));
-
-		return () => clock.clearTimeout(timer);
-	}, [transition?.kind, transition?.entry.key, shown.key]);
+		},
+		SCREEN_LIMIT,
+	);
 
 	const stacked = current.tabs[current.selected].stack;
 	const previous = stacked[stacked.length - 2];
@@ -734,29 +750,36 @@ export function Router(props: RouterProps): VNode {
 	}, [swipeable, shown.key, sign]);
 
 	// 指を離した画面だけが終了を待つ。画面の変更と Router の破棄で予約を取り消す。
-	useLayoutEffect(() => {
-		if (!dragging || dragging.phase === "drag") {
+	const settling = dragging && dragging.phase !== "drag" ? dragging : null;
+	/** 終了の通知と時間切れが重なっても、戻る操作を二度頼まない。 */
+	const settled = useRef<Drag | null>(null);
+	const finishDrag = (): void => {
+		if (!settling || settled.current === settling || active.value !== owner
+			|| drag.current !== settling || top(owner.nav.value).key !== settling.key) {
 			return;
 		}
 
-		const timer = clock.setTimeout(() => {
-			if (active.value !== owner || drag.current !== dragging
-				|| top(owner.nav.value).key !== dragging.key) {
-				return;
+		settled.current = settling;
+
+		// ブラウザで履歴の移動が保留になっても、別の画面を戻さない。
+		if (settling.phase === "done" && goBack(owner, (nav) =>
+			active.value === owner && top(nav).key === settling.key ? 1 : 0)) {
+			return;
+		}
+
+		drag.current = null;
+		redraw();
+	};
+	const landed = useMotionEnd(settling, SETTLE, finishDrag, SCREEN_LIMIT);
+	// 画面の中の長い動きを待たずに、画面そのものが移り終えた時点でも完了する。
+	const landing = landed.onMotionEnd ? {
+		...landed,
+		onTransitionEnd: (event: TransitionEvent) => {
+			if (event.propertyName === "transform") {
+				finishDrag();
 			}
-
-			// ブラウザで履歴の移動が保留になっても、別の画面を戻さない。
-			if (dragging.phase === "done" && goBack(owner, (nav) =>
-				active.value === owner && top(nav).key === dragging.key ? 1 : 0)) {
-				return;
-			}
-
-			drag.current = null;
-			redraw();
-		}, SETTLE);
-
-		return () => clock.clearTimeout(timer);
-	}, [owner, dragging]);
+		},
+	} : landed;
 
 	const [responder] = useState(() => {
 		/** 指を離した位置から、戻るか元に戻すかを決める。 */
@@ -844,10 +867,13 @@ export function Router(props: RouterProps): VNode {
 			companion = companionClass(mover.name, "returned");
 		}
 
+		const wait = item !== shown ? undefined
+			: settling ? landing : transition?.kind === "push" ? arrival : undefined;
+
 		return screen(
 			item, route, item === shown, tab.stack.length > 1, props,
 			content(contents, item.key, route, item === shown, index), companion || motion, role,
-			dragging, width.current, sign, system.current, companion ? mover : undefined,
+			dragging, width.current, sign, system.current, companion ? mover : undefined, wait,
 		);
 	}));
 
@@ -860,6 +886,7 @@ export function Router(props: RouterProps): VNode {
 		children.push(screen(
 			leaving, movingRoute, false, false, props,
 			content(contents, leaving.key, movingRoute, false, index), motion, "leaving",
+			null, 0, 1, undefined, undefined, arrival,
 		));
 	}
 

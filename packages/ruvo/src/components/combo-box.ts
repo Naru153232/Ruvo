@@ -10,9 +10,10 @@ import type { VirtualListHandle } from "ruvo/list";
 import { dropdown } from "ruvo/menu-layout";
 import { nativeControl } from "ruvo/native-control";
 import type { NativeChoice } from "ruvo/native-control";
+import { host } from "ruvo/operation";
 import { styleText } from "ruvo/props";
 import { useContext, useEffect, useMemo, useRef, useState } from "ruvo/state";
-import { clock } from "ruvo/timer";
+import { clock, useExit } from "ruvo/timer";
 
 type ViewProps = Omit<ElementProps["view"], "children" | "onChange">;
 type Box = { x: number; y: number; width: number; height: number };
@@ -128,6 +129,16 @@ export const ComboBox: Component<ComboBoxProps> = (props) => {
 	const open = shown && found.length > 0 && box.y + box.height > safeArea.top && box.y < space
 		&& box.x + box.width > safeArea.left && box.x < width - safeArea.right;
 
+	// 終了を通知できるホストだけ、アプリの CSS の退場を待つ。指定がなければ次の描画で消える。
+	const motion = host()?.hostInfo?.motionEnd === true && !viewport.reducedMotion;
+	const [kept, exit] = useExit(open, motion ? 1 : 0);
+	/** 最後に開いていた候補の面。退場が終われば手放す。 */
+	const last = useRef<VNode | null>(null);
+	/** 退場中の行からは選べないようにする。 */
+	const opened = useRef(open);
+
+	opened.current = open;
+
 	/** 閉じるまでの待ち時間を取り消す。 */
 	const stay = (): void => {
 		if (timer.current !== undefined) {
@@ -179,6 +190,10 @@ export const ComboBox: Component<ComboBoxProps> = (props) => {
 	};
 	/** 候補を確定し、変更されたときだけ知らせる。 */
 	const choose = (option: string): void => {
+		if (!opened.current) {
+			return;
+		}
+
 		close();
 
 		if (option !== value) {
@@ -186,7 +201,11 @@ export const ComboBox: Component<ComboBoxProps> = (props) => {
 		}
 	};
 
-	useEffect(() => stay, []);
+	// 部品が消えたら、待ち時間と測定の応答を残さない。
+	useEffect(() => () => {
+		stay();
+		request.current = null;
+	}, []);
 	useEffect(() => {
 		if (disabled || system) {
 			close();
@@ -322,6 +341,23 @@ export const ComboBox: Component<ComboBoxProps> = (props) => {
 		}, value) : found.map(row),
 	}) : null;
 
+	if (list) {
+		last.current = list;
+	} else if (!kept || system) {
+		last.current = null;
+	}
+
+	const previous = list ? null : last.current;
+	// 閉じた後は、操作も読み上げも受けない写しだけを動かす。
+	const leaving = previous && jsx(previous.type, {
+		...previous.props,
+		...exit,
+		class: `${previous.props.class} ruvo-leaving`,
+		pointerEvents: "none",
+		"aria-hidden": true,
+	}, previous.key ?? undefined);
+	const popup = list ?? leaving;
+
 	return jsx("view", {
 		...rest,
 		"aria-label": undefined,
@@ -334,7 +370,7 @@ export const ComboBox: Component<ComboBoxProps> = (props) => {
 			variant ? jsx(GlassView, {
 				ref: anchor, class: "ruvo-combo-field", variant, tint, children: [input, toggle],
 			}) : input,
-			list && withoutTabScroll(list),
+			popup && withoutTabScroll(popup),
 		],
 	});
 };

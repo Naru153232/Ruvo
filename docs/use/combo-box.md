@@ -27,6 +27,25 @@ export default function App() {
 - ソフトウェアキーボードを避け、欄の上か下に候補を出します。一番近い縦の [ScrollView](scroll-view.md) の動きに合わせて、開いている候補が移動します。
 - 長い一覧は [VirtualList](virtual-list.md) を使い、見えている範囲とその前後を描きます。標準の高さで最大6行分の領域を使い、候補ごとの高さは中身に合わせます。
 
+## 閉じる時の動き
+
+標準では、候補はすぐに消えます。閉じる候補の面には `ruvo-leaving` クラスが付くので、アプリの CSS で動き、時間、遅延を指定できます。
+
+```css
+.ruvo-combo-list.ruvo-leaving {
+	animation: city-out 180ms ease-in 40ms forwards;
+}
+
+@keyframes city-out {
+	to {
+		opacity: 0;
+		translate: 0 -8px;
+	}
+}
+```
+
+指定をやめるか `animation: none` にすると、すぐに消えます。退場中の候補は押せず、読み上げもしません。閉じきる前に開き直すと、そのまま表示に戻ります。動きの軽減が有効な環境と、動きの終了を通知できない古いホストでは、指定があってもすぐに消えます。
+
 ## Props
 
 [View の props](view.md) も使えます。
