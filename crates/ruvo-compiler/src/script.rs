@@ -27,7 +27,7 @@ pub(crate) struct Import {
 }
 
 pub(crate) struct Script {
-	pub ui: Option<crate::UiCounts>,
+	pub ui: Option<crate::ui::Analysis>,
 	/// `<WidgetElement>` の定義。
 	pub widgets: Vec<crate::WidgetDefinition>,
 	pub code: String,
@@ -123,7 +123,11 @@ pub(crate) fn compile_as(
 	}
 
 	let scoping = semantic.semantic.into_scoping();
-	let ui = is_jsx_file.then(|| crate::ui::count(&program, &scoping));
+	let ui = is_jsx_file.then(|| {
+		let app = !barrel::is_package(id) && !resolve::is_sdk(id) && !root.as_os_str().is_empty();
+
+		crate::ui::count(&program, &scoping, app.then_some((&marked, original)))
+	});
 	let widgets = crate::widgets::find(&program, &scoping);
 
 	if !widgets.errors.is_empty() {

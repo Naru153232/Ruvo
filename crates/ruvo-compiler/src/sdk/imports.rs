@@ -75,9 +75,15 @@ fn exports(id: &str) -> Option<Exports> {
 	Some(names)
 }
 
+static ROOT: LazyLock<Option<Exports>> = LazyLock::new(|| exports("ruvo"));
+
+/// 名前付き import の分割に使う索引を共有する。索引を作れなければ欠落と断定しない。
+pub(crate) fn missing_export(name: &str) -> bool {
+	ROOT.as_ref().is_some_and(|table| !table.contains_key(name))
+}
+
 /// 全体が必要な名前空間、未知の名前や別名による再公開では元のモジュールを残す。
 fn implementation(source: &str, name: &ImportDeclarationSpecifier<'_>) -> Option<&'static str> {
-	static ROOT: LazyLock<Option<Exports>> = LazyLock::new(|| exports("ruvo"));
 	static DEVICE: LazyLock<Option<Exports>> = LazyLock::new(|| exports("ruvo/device"));
 	static NATIVE: LazyLock<Option<Exports>> = LazyLock::new(|| exports("ruvo/react-native"));
 

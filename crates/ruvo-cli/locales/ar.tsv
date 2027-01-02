@@ -292,6 +292,9 @@ Unsupported condition	شرط غير مدعوم
 Replace it with a supported at-rule and condition.	استبدله بقاعدة at وشرط مدعومين.
 Check for missing parentheses, colons or semicolons.	تحقّق من الأقواس أو النقطتين أو الفواصل المنقوطة الناقصة.
 Warning {}:{} {} {}	تحذير {}:{} {} {}
+{} is deprecated. Use {}.	لم يعد استخدام {} موصى به. استخدم {}.
+{} is unavailable on {}. Provide {}.	{} غير متاح على {}. حدّد {}.
+{} is not exported by ruvo. Try {}.	لا يصدّر ruvo العنصر {}. جرّب {}.
 \n  Did you mean this property: {}	\n  هل كنت تقصد هذه الخاصية: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  طريقة الإصلاح: {} ("CSS warnings" في docs/cli.md)
 Type check failed. {}	فشل فحص الأنواع. {}

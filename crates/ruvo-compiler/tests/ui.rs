@@ -102,3 +102,87 @@ fn reports_only_last_valid_graph() {
 	compiler.apply_changes(&[entry]).unwrap();
 	assert!(compiler.ui_summary().unwrap().is_empty());
 }
+
+/// 宣言元に基づいて別名、名前空間、複合部品を判別し、変換前の位置とともに再利用する。
+#[test]
+fn component_uses_keep_original_locations_and_bindings() {
+	use ruvo_compiler::Component::*;
+
+	let tmp = tempfile::tempdir().unwrap();
+	let source = r#"import { GlassPanel as Panel, SymbolView as Symbol, type Tabs as TypeOnly } from "ruvo";
+import * as UI from "ruvo";
+import { NativeBottomTab as Tab, NativeBottomTabs } from "ruvo/native-tabs";
+import * as Native from "ruvo/native-tabs";
+import { WebView } from "ruvo/web-view";
+import { PdfView } from "ruvo/pdf-view";
+import { AppleSignInButton } from "ruvo/apple-sign-in";
+import { FlatList as Rows } from "ruvo";
+import type { GlassPanel } from "ruvo";
+import { Tabs } from "./own";
+// <Symbol /><Tabs /><UI.GlassPanel />
+function Local(Panel, UI, Tab) { return <><Panel/><UI.Tabs/><Tab.View/></>; }
+export default () => <>日本語<Panel><UI.Tabs /></Panel>
+<NativeBottomTabs /><Tab.View><Tab.Item /></Tab.View><Native.NativeBottomTab.View />
+<Symbol fallback={null}/><Symbol {...props}/><UI.SymbolView/>
+<WebView fallback={<Tabs/>}/><WebView/><PdfView/><AppleSignInButton/>
+<Rows/><TypeOnly/><GlassPanel/><Tabs/><UI.View/>
+{available() ? <Symbol/> : <text/>}{available() && <WebView/>}
+{available() && <UI.GlassPanel/>}
+</>;
+function Guarded() {
+	if (available()) {
+		return <PdfView/>;
+	}
+
+	return <text/>;
+}"#;
+	let app = tmp.path().join("App.tsx");
+
+	fs::write(&app, source).unwrap();
+	fs::write(tmp.path().join("own.ts"), "export const Tabs = () => null;").unwrap();
+	let compile = || {
+		let mut compiler =
+			Compiler::new(tmp.path(), "App.tsx").with_cache(tmp.path().join("cache"));
+
+		compiler.build_all().unwrap();
+		compiler
+	};
+	let expected = [
+		GlassPanel,
+		Tabs,
+		NativeBottomTabs,
+		NativeBottomTab,
+		NativeBottomTab,
+		SymbolView,
+		WebView,
+		PdfView,
+		AppleSignInButton,
+		Missing("FlatList".into()),
+		GlassPanel,
+	];
+
+	for mut compiler in [compile(), compile()] {
+		let uses: Vec<_> = compiler
+			.component_uses()
+			.map(|(file, usage)| {
+				assert_eq!(file, "App.tsx");
+				usage
+			})
+			.collect();
+
+		assert_eq!(
+			uses.iter()
+				.map(|item| item.component.clone())
+				.collect::<Vec<_>>(),
+			expected
+		);
+		assert_eq!(uses[0].line, 13);
+		assert_eq!(
+			uses[0].column,
+			"export default () => <>日本語<".chars().count() as u32 + 1
+		);
+		fs::write(&app, "export default () => <view/>;").unwrap();
+		compiler.apply_changes(std::slice::from_ref(&app)).unwrap();
+		assert!(compiler.component_uses().next().is_none());
+	}
+}

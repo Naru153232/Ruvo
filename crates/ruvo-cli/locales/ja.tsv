@@ -292,6 +292,9 @@ Unsupported condition	未対応の条件
 Replace it with a supported at-rule and condition.	対応している @ ルールと条件に置き換えてください。
 Check for missing parentheses, colons or semicolons.	括弧、コロン、セミコロンの抜けを確認してください。
 Warning {}:{} {} {}	警告 {}:{} {} {}
+{} is deprecated. Use {}.	{} は非推奨です。{} に移行してください。
+{} is unavailable on {}. Provide {}.	{} は {} で使えません。{} を指定してください。
+{} is not exported by ruvo. Try {}.	{} は ruvo から直接読み込めません。{} を試してください。
 \n  Did you mean this property: {}	\n  次のプロパティではありませんか: {candidate}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  解決方法: {}（docs/cli.md の「CSS の警告」）
 Type check failed. {}	型検査に失敗しました。{err:#}

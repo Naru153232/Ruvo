@@ -10,6 +10,8 @@ use std::process::{Child, Command, Stdio};
 use anyhow::{Context, Result, bail, ensure};
 use ruvo_compiler::Compiler;
 
+mod components;
+
 /// 雛形の画面。文は英語で、表示言語に訳して置く。
 const APP: &str = include_str!("../template/App.tsx");
 /// 作成したアプリで AI と人が読む書き方の早見表。
@@ -280,8 +282,7 @@ pub fn has_typescript(root: &Path, source: &Path) -> bool {
 
 /// 依存解決と CSS を Rust で検査し、型検査ではユーザーのビルド成果物を生成しない。
 pub fn check(root: &Path, source: &Path, entry: &str) -> Result<()> {
-	crate::config::Config::load(root)?;
-	checked(root, source, entry).map(|_| ())
+	validate(root, source, entry, Check::Project).map(drop)
 }
 
 /// 配布処理でも、型検査した直後の変換結果をそのまま使う。
@@ -344,6 +345,7 @@ fn type_errors(output: &str) -> String {
 /// 型検査に加える診断と、変換結果をディスクに保存するかを決める。
 enum Check {
 	Build,
+	Project,
 	Lint,
 	Benchmark,
 }
@@ -358,7 +360,7 @@ fn start_typecheck(
 	// 前回の型検査の記録を使い、変わったファイルとその影響先だけを調べ直す。
 	// 記録の照合は TypeScript が行う。指定の違う lint とは別のファイルにする。
 	let (record, flags): (&str, &[&str]) = match check {
-		Check::Build | Check::Benchmark => ("typecheck.tsbuildinfo", &[]),
+		Check::Build | Check::Project | Check::Benchmark => ("typecheck.tsbuildinfo", &[]),
 		Check::Lint => (
 			"lint.tsbuildinfo",
 			&[
@@ -442,12 +444,27 @@ fn validate(
 
 	let output = type_errors(&String::from_utf8_lossy(&checked.stdout));
 
-	if !checked.status.success() {
-		// 表示は呼び出し元で行う。`--json` では位置を分けて返す。
-		return Err(crate::report::TypeErrors::parse(&root, output).into());
+	let errors = if checked.status.success() {
+		eprint!("{output}");
+		None
+	} else {
+		Some(crate::report::TypeErrors::parse(&root, output))
+	};
+
+	if matches!(check, Check::Project | Check::Lint) {
+		components::report(
+			&compiler,
+			settings.platforms.as_deref(),
+			errors
+				.as_ref()
+				.map_or(&[], |errors| errors.diagnostics.as_slice()),
+		);
 	}
 
-	eprint!("{output}");
+	if let Some(errors) = errors {
+		// 表示は呼び出し元で行う。`--json` では位置を分けて返す。
+		return Err(errors.into());
+	}
 
 	crate::styles::report(&root, &update.styles);
 	report_packages(&compiler);

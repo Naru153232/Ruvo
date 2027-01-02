@@ -292,6 +292,9 @@ Unsupported condition	Nicht unterstützte Bedingung
 Replace it with a supported at-rule and condition.	Ersetze sie durch eine unterstützte At-Regel und Bedingung.
 Check for missing parentheses, colons or semicolons.	Prüfe auf fehlende Klammern, Doppelpunkte oder Semikolons.
 Warning {}:{} {} {}	Warnung {}:{} {} {}
+{} is deprecated. Use {}.	{} ist veraltet. Verwende {}.
+{} is unavailable on {}. Provide {}.	{} ist auf {} nicht verfügbar. Gib {} an.
+{} is not exported by ruvo. Try {}.	{} wird von ruvo nicht exportiert. Versuche {}.
 \n  Did you mean this property: {}	\n  Meintest du diese Eigenschaft: {}
 \n  How to fix: {} ("CSS warnings" in docs/cli.md)	\n  Behebung: {} („CSS warnings“ in docs/cli.md)
 Type check failed. {}	Typprüfung fehlgeschlagen. {}
