@@ -112,7 +112,7 @@ pub fn supported(mtm: MainThreadMarker) -> Vec<ControlSupport> {
 			variant: "",
 			width: 0.0,
 			height: 0.0,
-			options: &[],
+			options: ruvo_shell_ios::presentation::OPTIONS,
 		});
 	}
 

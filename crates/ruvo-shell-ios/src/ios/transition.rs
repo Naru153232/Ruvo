@@ -63,7 +63,7 @@ impl Transition {
 }
 
 /// 平行移動だけの変形を作る。
-fn moved(x: f64, y: f64) -> CGAffineTransform {
+pub(super) fn moved(x: f64, y: f64) -> CGAffineTransform {
 	CGAffineTransform {
 		a: 1.0,
 		b: 0.0,
