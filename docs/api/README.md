@@ -105,7 +105,7 @@ const Card: FC<PropsWithChildren> = ({ children }) => <View style={box}>{childre
 | `KeyboardAvoidingView` | キーボードを避ける枠。[使い方](../use/keyboard-avoiding-view.md) |
 | `MacOS` (`ruvo/mac-os`) | macOS だけの機能。[使い方](../use/mac-os.md) |
 | `Windows` (`ruvo/windows`) | Windows だけの機能。[使い方](../use/windows.md) |
-| `Select` / `DatePicker` / `TimePicker` | 候補から選ぶ。[使い方](../use/select.md) |
+| `Select` / `DatePicker` / `TimePicker` / `MonthPicker` | 候補から選ぶ。[使い方](../use/select.md) |
 | `DateTimePicker` / `MultiDatePicker` | 日付と時刻、複数の日。[使い方](../use/date-time-picker.md) |
 | `WheelPicker` | 回して選ぶ。[使い方](../use/wheel-picker.md) |
 | `ColorPicker` | 色を選ぶ。[使い方](../use/color-picker.md) |
