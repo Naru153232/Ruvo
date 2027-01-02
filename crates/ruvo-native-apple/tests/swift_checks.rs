@@ -55,7 +55,16 @@ fn typechecks_optional_services() {
 		"LiveActivitiesModule",
 		&[
 			"swift/LiveActivityAttributes.swift",
+			"swift/Actions.swift",
 			"swift/LiveActivities.swift",
+		],
+	);
+	check_module(
+		"WidgetActionsModule",
+		&[
+			"swift/LiveActivityAttributes.swift",
+			"swift/Actions.swift",
+			"swift/WidgetActions.swift",
 		],
 	);
 }
