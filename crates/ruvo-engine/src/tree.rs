@@ -393,6 +393,11 @@ impl Node {
 }
 
 impl ElementData {
+	/// 子を画面に直接描かず、絵柄として OS の部品に渡すかを返す。
+	pub(crate) fn uses_icon_slots(&self) -> bool {
+		&*self.tag == "native" && self.text("view") == Some("tabBar")
+	}
+
 	/// OS の表示を重ねる種類か、そうする属性を持っているかを返す。
 	fn has_surface(&self) -> bool {
 		matches!(&*self.tag, "video" | "native")
