@@ -47,7 +47,8 @@ fn an_update_replaces_the_stopped_screen() {
 
 	app.update(vec![module("src/App.tsx", LOOPS)], "");
 	assert_eq!(app.texts(), ["前"]);
-	app.advance(100.0);
+	// タイマー登録時の実時間を含め、期限を確実に過ぎる。
+	app.advance(1000.0);
 	assert_eq!(app.errors().len(), 1, "{:?}", app.errors());
 
 	// 止まった後の操作では、同じエラーを繰り返さない。
@@ -84,7 +85,7 @@ fn request_numbers_continue_after_recovery() {
 	"#;
 
 	app.update(vec![module("src/App.tsx", source)], "");
-	app.advance(100.0);
+	app.advance(1000.0);
 	let check = r#"console.log([__ruvo.deviceId, __ruvo.dialogId, __ruvo.mediaId].join());"#;
 
 	app.update(vec![module("src/App.tsx", check)], "");
@@ -127,7 +128,7 @@ fn packaged_apps_restart_once() {
 	});
 
 	for _ in 0..10 {
-		record.borrow_mut().now += 100.0;
+		record.borrow_mut().now += 1000.0;
 		let now = record.borrow().now;
 
 		if record.borrow().wake.is_some_and(|wake| wake <= now) {
