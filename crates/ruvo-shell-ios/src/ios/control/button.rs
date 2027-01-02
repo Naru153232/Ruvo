@@ -15,7 +15,7 @@ use objc2_ui_kit::{
 use ruvo_engine::ContextMenu;
 use ruvo_platform::{Control, ControlEvent, ControlKind, ControlSupport};
 
-use super::{Change, Moment, Part, listen, measured};
+use super::{Change, Moment, Part, listen, measured, ui_color};
 use crate::ios::controller::RootController;
 use crate::ios::menu;
 
@@ -116,8 +116,22 @@ impl Part for Press {
 		&self.view
 	}
 
-	/// 文字を合わせる。
-	fn update(&self, control: &Control, _change: Change<'_>) {
+	/// ガラスは tintColor だけだと文字を黒か白にする。削除の色は設定にも渡す。
+	fn update(&self, control: &Control, change: Change<'_>) {
+		if change.last.and_then(|last| last.tint) != control.tint
+			&& let Some(look) = self.view.configuration()
+		{
+			let color = ui_color(control.tint);
+
+			if control.variant == "prominent" {
+				look.setBaseBackgroundColor(color.as_deref());
+			} else {
+				look.setBaseForegroundColor(color.as_deref());
+			}
+
+			self.view.setConfiguration(Some(&look));
+		}
+
 		retitle(&self.view, control.items.first().map_or("", String::as_str));
 	}
 
