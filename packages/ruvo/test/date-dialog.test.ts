@@ -171,3 +171,17 @@ test("日時の field に対応する部品がなくても日付と時刻の欄�
 	assert.equal(all("ruvo-select-trigger").length, 5);
 	assert.equal(all("ruvo-date-field").length, 0);
 });
+
+test("iOS 日時欄では指定した年だけを標準 Picker の上下限にする", () => {
+	engine.hostInfo = { name: "ios", dialogs };
+	for (const minYear of [undefined, 1980]) {
+		render(jsx(DatePicker, { minYear }));
+		host.emit(all("ruvo-select-trigger")[0]!.id, "click", { x: 0, y: 0 });
+		const next = requests.shift()!;
+
+		assert.equal(next.moment.min, minYear === undefined ? undefined : "1980-01-01");
+		assert.equal(next.moment.max, undefined);
+		host.emit(0, "dialog", { id: next.id, button: 0 });
+		render(null);
+	}
+});

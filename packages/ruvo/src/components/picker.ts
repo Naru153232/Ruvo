@@ -584,7 +584,10 @@ const PlainDate: Component<Omit<DatePickerProps, "display">> = (props) => {
 		// 範囲が逆のときは OS に渡せないので、Ruvo が描く。
 		if (isDay(from) && isDay(to) && from <= to) {
 			return jsx(MomentField, {
-				...rest, kind: "date", value, initial: dayText(new Date())!, min: from, max: to,
+				...rest, kind: "date", value, initial: dayText(new Date())!,
+				// 手動の一覧だけに使う便宜上の年数で OS の候補を制限しない。
+				min: lowest !== undefined || minYear !== undefined ? from : undefined,
+				max: highest !== undefined || maxYear !== undefined ? to : undefined,
 				hint: "YYYY-MM-DD", disabled, change,
 			});
 		}
