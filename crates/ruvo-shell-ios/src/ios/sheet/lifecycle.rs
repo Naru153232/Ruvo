@@ -1,6 +1,6 @@
 //! SDK の表示指示と UIKit の完了通知に合わせて、描画面と開く前の写しを移す。
 
-use block2::RcBlock;
+use block2::{DynBlock, RcBlock};
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadOnly, Message, msg_send};
 use objc2_ui_kit::{NSObjectUIAccessibility, UIView, UIViewAutoresizing, UIViewController};
@@ -239,8 +239,6 @@ impl RootController {
 			sheet.phase = Phase::Closed;
 		}
 
-		super::super::timing::mark("sheet UIKit dismiss completed");
-
 		self.reopen_sheet();
 	}
 
@@ -316,7 +314,29 @@ impl RootController {
 
 		super::super::timing::mark("sheet present");
 
-		screen.show_on(self);
+		screen.show_on(self, None);
+	}
+
+	/// 開いているのに UIKit に出ていないシートがあるか。
+	pub(in crate::ios) fn has_unpresented_sheet(&self) -> bool {
+		self.unpresented_sheet().is_some()
+	}
+
+	/// 下から数えて最初の、出ていないシートの画面。
+	fn unpresented_sheet(&self) -> Option<Retained<SheetScreen>> {
+		(self.ivars().sheets.borrow().iter())
+			.find(|sheet| {
+				sheet.phase == Phase::Open && sheet.screen.presentingViewController().is_none()
+			})
+			.map(|sheet| sheet.screen.clone())
+	}
+
+	/// 出ていないシートを一つ出す。
+	pub(in crate::ios) fn present_unpresented_sheet(&self, next: &DynBlock<dyn Fn()>) {
+		if let Some(screen) = self.unpresented_sheet() {
+			screen.show_on(self, Some(next));
+			self.place_sheet();
+		}
 	}
 
 	/// 届いた指定に合わせて、開いているシートを直す。
@@ -429,8 +449,8 @@ impl RootController {
 			sheet.screen.clone()
 		};
 
-		// メニューを待って出せていないシートは、依頼を取り消して描画面を戻す。
-		if self.cancel_present(&screen) {
+		// UIKit に断られて出ていないシートは、退場を頼まずに描画面を戻す。
+		if self.ivars().blocked.get() && screen.presentingViewController().is_none() {
 			if let Some(sheet) = self.ivars().sheets.borrow_mut().last_mut() {
 				sheet.phase = Phase::Closed;
 			}
@@ -445,8 +465,12 @@ impl RootController {
 
 		let owner = Weak::from_retained(&self.retain());
 		let sender = Weak::from_retained(&screen);
+		// 後から届く完了には、この退場を起こした操作の番号を持たせる。
+		let operations = super::super::timing::operations();
 		let done = RcBlock::new(move || {
 			ruvo_host_apple::callback(|| {
+				super::super::timing::mark_all(&operations, "sheet UIKit dismiss completed");
+
 				if let Some((owner, sender)) = owner.load().zip(sender.load()) {
 					owner.sheet_closed(&sender);
 				}

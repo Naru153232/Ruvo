@@ -1,29 +1,19 @@
-//! メニューが閉じる途中で UIKit が受け付けなかった表示と退場を、閉じ終えた知らせでやり直す。
+//! メニューがまだ外れていないために UIKit が断った表示を、閉じ終えた知らせでやり直す。
 //!
-//! まず普段どおりに依頼し、受け付けられなかったときだけ覚える。決まった時間は待たない。
+//! 画面は別に覚えない。開いているシートとダイアログのうち、まだ出ていないものを出し直すので、
+//! 取り消された画面は残らない。決まった時間は待たない。退場はやり直さない。
 
 use block2::{DynBlock, RcBlock};
 use dispatch2::{DispatchQueue, MainThreadBound};
-use objc2::rc::{Retained, Weak};
-use objc2::{DefinedClass, MainThreadOnly, Message};
+use objc2::rc::Weak;
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message};
 use objc2_ui_kit::UIViewController;
 
 use super::controller::RootController;
 use super::dialog::is_menu;
 use super::timing;
 
-/// やり直しを待つ依頼。
-pub struct Pending {
-	screen: Retained<UIViewController>,
-	request: Request,
-}
-
-enum Request {
-	Present(bool),
-	Dismiss(Option<RcBlock<dyn Fn()>>),
-}
-
-/// この画面の上で、UIKit のメニューがまだ外れていないか。
+/// この画面の上に、UIKit のメニューがまだ残っているか。
 pub(super) fn holds_menu(screen: &UIViewController) -> bool {
 	screen
 		.presentedViewController()
@@ -31,62 +21,39 @@ pub(super) fn holds_menu(screen: &UIViewController) -> bool {
 }
 
 impl RootController {
-	/// 手前の画面の上に出す。先に待っている表示があれば、順番を保って後ろに並べる。
-	pub(super) fn present_screen(&self, screen: &UIViewController, animated: bool) {
-		let waiting = self
-			.ivars()
-			.deferred
-			.borrow()
-			.iter()
-			.any(|pending| matches!(pending.request, Request::Present(_)));
-
-		if !waiting {
-			let top = self.top_screen();
-
-			top.presentViewController_animated_completion(screen, animated, None);
-
-			// UIKit は、受け付けた表示の親をこの呼び出しの中で設定する。
-			if screen.presentingViewController().is_some() || !holds_menu(&top) {
-				return;
-			}
-		}
-
-		timing::mark("present deferred by menu");
-		self.ivars().deferred.borrow_mut().push(Pending {
-			screen: screen.retain(),
-			request: Request::Present(animated),
-		});
-	}
-
-	/// UIKit が退場を始めなかった画面を覚える。
-	pub(super) fn defer_dismiss(
+	/// 手前の画面の上に出す。出せたかを返す。
+	///
+	/// 先に断られた画面があるときは、順番を保つため、ここでは出さない。`retried` はやり直しの
+	/// 呼び出しで、出し終えたら呼ぶ処理を渡す。
+	pub(super) fn present_screen(
 		&self,
 		screen: &UIViewController,
-		done: Option<&DynBlock<dyn Fn()>>,
-	) {
-		timing::mark("dismiss deferred by menu");
-		self.ivars().deferred.borrow_mut().push(Pending {
-			screen: screen.retain(),
-			request: Request::Dismiss(done.map(|done| done.copy())),
-		});
+		animated: bool,
+		retried: Option<&DynBlock<dyn Fn()>>,
+	) -> bool {
+		if retried.is_none() && self.ivars().blocked.get() {
+			self.retry_blocked_later();
+			return false;
+		}
+
+		let top = self.top_screen();
+
+		top.presentViewController_animated_completion(screen, animated, retried);
+
+		// UIKit は、受け付けた表示の親をこの呼び出しの中で設定する。
+		let shown = screen.presentingViewController().is_some();
+
+		if !shown && holds_menu(&top) {
+			self.ivars().blocked.set(true);
+			timing::mark("present refused by menu");
+		}
+
+		shown
 	}
 
-	/// 出す前に不要になった表示を取り消す。待っていたときは `true`。
-	pub(super) fn cancel_present(&self, screen: &UIViewController) -> bool {
-		let mut deferred = self.ivars().deferred.borrow_mut();
-		let before = deferred.len();
-
-		deferred.retain(|pending| {
-			!(matches!(pending.request, Request::Present(_))
-				&& std::ptr::eq(&*pending.screen, screen))
-		});
-
-		deferred.len() != before
-	}
-
-	/// 完了の知らせの処理を抜けてから、待っている依頼をやり直す。
-	pub(super) fn retry_deferred_later(&self) {
-		if self.ivars().deferred.borrow().is_empty() {
+	/// 完了の知らせの処理を抜けてから、断られた表示をやり直す。
+	pub(super) fn retry_blocked_later(&self) {
+		if !self.ivars().blocked.get() {
 			return;
 		}
 
@@ -94,33 +61,36 @@ impl RootController {
 
 		DispatchQueue::main().exec_async(move || {
 			ruvo_host_apple::callback(|| {
-				if let Some(mtm) = objc2::MainThreadMarker::new()
+				if let Some(mtm) = MainThreadMarker::new()
 					&& let Some(owner) = owner.get(mtm).load()
 				{
-					owner.retry_deferred();
+					owner.in_order(Self::present_blocked);
 				}
 			});
 		});
 	}
 
-	/// 届いた順にやり直す。まだ受け付けられなければ、もう一度待つ。
-	fn retry_deferred(&self) {
-		// UIKit の呼び出しから戻ってくる処理があるので、先に取り出す。
-		let waiting = std::mem::take(&mut *self.ivars().deferred.borrow_mut());
+	/// シートを下から順に、その後でダイアログを、一度に一つ出す。
+	fn present_blocked(&self) {
+		if !self.ivars().blocked.replace(false) {
+			return;
+		}
 
-		for Pending { screen, request } in waiting {
-			match request {
-				Request::Present(animated) => {
-					if screen.presentingViewController().is_none() {
-						self.present_screen(&screen, animated);
-					}
+		let owner = Weak::from_retained(&self.retain());
+		let next = RcBlock::new(move || {
+			ruvo_host_apple::callback(|| {
+				if let Some(owner) = owner.load() {
+					owner.retry_blocked_later();
 				}
-				Request::Dismiss(done) => {
-					if screen.presentingViewController().is_some() && !screen.isBeingDismissed() {
-						screen.dismissViewControllerAnimated_completion(true, done.as_deref());
-					}
-				}
-			}
+			});
+		});
+
+		// 出し終えた知らせで残りを出すので、印を立てておく。
+		if self.has_unpresented_sheet() {
+			self.ivars().blocked.set(true);
+			self.present_unpresented_sheet(&next);
+		} else if let Some(screen) = self.unpresented_dialog() {
+			self.present_screen(&screen, true, Some(&next));
 		}
 	}
 }

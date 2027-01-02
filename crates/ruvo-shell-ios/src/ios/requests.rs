@@ -92,6 +92,9 @@ impl RootController {
 		let state = self.ivars();
 
 		state.frame_requested.set(false);
+		// 操作が頼んだ描画だけを記録する。
+		let _scope = timing::frame();
+
 		timing::mark("draw begin");
 		// 描いた画素と重ねた OS の部品の位置を、同じ画面の更新で反映する。
 		let _together = surface::together();
@@ -200,15 +203,21 @@ impl RootController {
 		let snapshot = sheets
 			.as_deref()
 			.and_then(|panels| self.sheet_snapshot(panels));
-		let after = frame.map(|frame| self.present(frame));
+		let after = frame.map(|frame| {
+			let after = self.present(frame);
 
-		timing::mark("present end");
+			timing::mark("present end");
+			after
+		});
 
 		self.sync_back(back);
 		let changed = requests.overlays.is_some();
-		let leaving = requests.overlays.map(|list| self.apply_overlays(list));
+		let leaving = requests.overlays.map(|list| {
+			let leaving = self.apply_overlays(list);
 
-		timing::mark("overlays end");
+			timing::mark("overlays end");
+			leaving
+		});
 		if let Some(sheets) = sheets {
 			let depth = self.ivars().sheets.borrow().len();
 
@@ -410,7 +419,7 @@ impl RootController {
 		}
 
 		self.ivars().frame_requested.set(true);
-		timing::mark("request_frame");
+		timing::request_frame();
 
 		if let Some(link) = &*self.ivars().display_link.borrow()
 			&& link.isPaused()

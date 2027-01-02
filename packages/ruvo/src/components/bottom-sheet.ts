@@ -14,8 +14,9 @@ import type {
 import { PanResponder } from "ruvo/pan-responder";
 import type { PanResponderGestureState } from "ruvo/pan-responder";
 import { styleText } from "ruvo/props";
+import { runtime, trace } from "ruvo/runtime";
 import { useEffect, useRef, useState } from "ruvo/state";
-import { EXIT_LIMIT, SYSTEM_CLOSING, trace, useExit, useExitContent } from "ruvo/timer";
+import { EXIT_LIMIT, SYSTEM_CLOSING, useExit, useExitContent } from "ruvo/timer";
 
 /** 止まる高さ。`auto` は中身の高さ、1 以下の数は画面の高さに対する割合、大きい数は px。 */
 export type SheetDetent = "auto" | "half" | "full" | number;
@@ -101,6 +102,9 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 
 	events.current = { onShow, onDismiss };
 
+	/** このシートを閉じたメニューの選択の番号。後の選択と混ぜない。 */
+	const closedBy = useRef<number | undefined>(undefined);
+
 	useEffect(() => {
 		if (!shown) {
 			return;
@@ -109,16 +113,16 @@ export const BottomSheet: Component<BottomSheetProps> = (props) => {
 		events.current.onShow?.();
 
 		return () => {
-			trace("sheet onDismiss");
+			trace(closedBy.current, "sheet onDismiss");
+			closedBy.current = undefined;
 			events.current.onDismiss?.();
 		};
 	}, [shown]);
 
-	// 副作用は commit の後に動くので、閉じる指定を Engine に渡し終えた時刻になる。
+	// 副作用は commit の後に動くので、閉じる指定を Engine に渡し終えた時点になる。
 	useEffect(() => {
-		if (!visible && shown) {
-			trace("sheet visible=false committed");
-		}
+		closedBy.current = !visible && shown ? runtime.traced : undefined;
+		trace(closedBy.current, "sheet visible=false committed");
 	}, [visible]);
 
 	const [index, setIndex] = useState(initialDetent);

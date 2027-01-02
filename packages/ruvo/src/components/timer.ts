@@ -1,6 +1,5 @@
 // 閉じる動きが終わるまで待つための、部品どうしで共通の時計。アプリは直接使わない。
 import type { Child, MotionEndEvent } from "ruvo/jsx-runtime";
-import { Platform } from "ruvo/environment";
 import { host } from "ruvo/operation";
 import { useEffect, useLayoutEffect, useRef, useState } from "ruvo/state";
 
@@ -12,35 +11,6 @@ export const clock = globalThis as unknown as {
 	setTimeout(callback: () => void, delay: number): number;
 	clearTimeout(id: number): void;
 };
-
-/** 開発版の iOS で計測中の操作。番号はメニューの依頼の番号。 */
-let traced: { id: number; at: number } | undefined;
-
-/** Engine の時計の現在の時刻。iOS の `[timing]` の行と同じ起点から数える。 */
-function traceClock(): number | undefined {
-	const scope = globalThis as unknown as { __ruvoTrace?: boolean; performance?: { now(): number } };
-
-	return scope.__ruvoTrace === true && Platform.os === "ios" ? scope.performance?.now() : undefined;
-}
-
-/** メニューの選択を受け取ったところから、記録を始める。配布版では何もしない。 */
-export function traceBegin(id: number): void {
-	const at = traceClock();
-
-	if (at !== undefined) {
-		traced = { id, at };
-		trace("dialog received");
-	}
-}
-
-/** 今の操作の段階を記録する。選択から5秒を過ぎた後と、配布版では何もしない。 */
-export function trace(step: string): void {
-	const at = traced && traceClock();
-
-	if (traced && at !== undefined && at - traced.at < 5_000) {
-		console.log(`[timing] op=${traced.id} at=${at.toFixed(1)} js ${step}`);
-	}
-}
 
 /** 終了の通知を待てるホストで、通知が来ないときに打ち切るまでの余裕(ミリ秒)。 */
 export const EXIT_LIMIT = 10_000;

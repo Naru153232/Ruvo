@@ -2,7 +2,7 @@
 import type { PopoverWheelColumn } from "ruvo/popover";
 import { onAppEvent } from "ruvo/app";
 import { byteLength, host } from "ruvo/operation";
-import { traceBegin } from "ruvo/timer";
+import { runtime, trace } from "ruvo/runtime";
 
 export type DialogKind = "alert" | "sheet" | "menu" | "date" | "time" | "month" | "color" | "popover";
 
@@ -39,7 +39,12 @@ export type DialogRequest = {
 };
 
 /** 押したボタンの番号と、入力した文字か、選んだ日付、時刻、色。選ばずに閉じたら `button` は null。 */
-export type DialogAnswer = { button: number | null; text: string };
+export type DialogAnswer = {
+	button: number | null;
+	text: string;
+	/** OS のメニューで項目を選んだときの、計測の番号。 */
+	operation?: number;
+};
 
 type Pending = { sent: boolean; menu: boolean; answer: (answer: DialogAnswer) => void };
 const answers = new Map<number, Pending>();
@@ -74,11 +79,23 @@ function finish(id: number, button: number | null, text: string): void {
 
 	answers.delete(id);
 
-	if (pending?.menu) {
-		traceBegin(id);
+	// 取り消しは計測しない。
+	if (!pending?.menu || button === null) {
+		pending?.answer({ button, text });
+		return;
 	}
 
-	pending?.answer({ button, text });
+	runtime.traced = id;
+	trace(id, "dialog received");
+	// 呼び出し元の再評価と副作用が終わった後に動く。
+	queueMicrotask(() => {
+		trace(id, "dialog event handled");
+
+		if (runtime.traced === id) {
+			runtime.traced = undefined;
+		}
+	});
+	pending.answer({ button, text, operation: id });
 }
 
 /** この種類を OS が表示できるか。 */

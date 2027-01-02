@@ -100,7 +100,7 @@ impl RootController {
 					id: request.id,
 					shown: Shown::Popover(popover),
 				});
-				self.present_screen(&screen, true);
+				self.present_screen(&screen, true, None);
 			}
 		}
 	}
@@ -204,7 +204,7 @@ impl RootController {
 			id,
 			shown: Shown::Alert(alert.clone()),
 		});
-		self.present_screen(&alert, true);
+		self.present_screen(&alert, true, None);
 	}
 
 	/// 日付は暦、時刻と年月は回す輪で選ぶ画面を、下から出す。
@@ -304,7 +304,7 @@ impl RootController {
 			id,
 			shown: Shown::Picker(screen.clone()),
 		});
-		self.present_screen(&screen, true);
+		self.present_screen(&screen, true, None);
 	}
 
 	/// 色を選ぶ画面を開く。
@@ -316,7 +316,7 @@ impl RootController {
 			id: request.id,
 			shown: Shown::Color(color),
 		});
-		self.present_screen(&screen, true);
+		self.present_screen(&screen, true, None);
 	}
 
 	/// 今いちばん手前にある画面。共有や撮影の画面の上にも出せるようにする。
@@ -384,7 +384,7 @@ impl RootController {
 			button.finish_if_closed();
 		}
 
-		self.retry_deferred_later();
+		self.retry_blocked_later();
 
 		if let Some(button) = self.menu_button() {
 			button.finish_if_closed();
@@ -405,12 +405,35 @@ impl RootController {
 		}
 	}
 
+	/// 依頼を覚えているのに、UIKit に断られて出ていないダイアログの画面。
+	pub(super) fn unpresented_dialog(&self) -> Option<Retained<UIViewController>> {
+		if !self.ivars().blocked.get() {
+			return None;
+		}
+
+		let slot = self.ivars().dialog.borrow();
+		let screen: &UIViewController = match &slot.as_ref()?.shown {
+			Shown::Alert(alert) => alert,
+			Shown::Picker(screen) => screen,
+			Shown::Popover(popover) => &popover.screen,
+			Shown::Color(color) => &color.screen,
+			Shown::Menu(_) => return None,
+		};
+
+		screen
+			.presentingViewController()
+			.is_none()
+			.then(|| screen.retain())
+	}
+
 	/// 開いた表示を、アプリに答えずに閉じる。
 	pub(super) fn close_dialog(&self, id: u32) {
 		self.dismiss_dialog(id);
 		// 開く前の取り消しでは UIKit から終了通知が届かない。SDK に答えずに解放する。
+		// UIKit が断って出ていない画面も、後から出し直さないように捨てる。
+		let hidden = self.unpresented_dialog().is_some();
 		let removed = self.ivars().dialog.borrow_mut().take_if(|open| {
-			open.id == id && matches!(open.shown, Shown::Popover(_) | Shown::Menu(_))
+			open.id == id && (hidden || matches!(open.shown, Shown::Popover(_) | Shown::Menu(_)))
 		});
 		if let Some(Open {
 			shown: Shown::Menu(button),
@@ -431,19 +454,6 @@ impl RootController {
 			.as_ref()
 			.filter(|open| open.id == id)
 			.map(|open| open.shown.clone());
-
-		// まだ出せていない画面は、依頼を取り消すだけでよい。
-		let deferred = match &shown {
-			Some(Shown::Alert(alert)) => self.cancel_present(alert),
-			Some(Shown::Picker(screen)) => self.cancel_present(screen),
-			Some(Shown::Popover(popover)) => self.cancel_present(&popover.screen),
-			Some(Shown::Color(color)) => self.cancel_present(&color.screen),
-			Some(Shown::Menu(_)) | None => false,
-		};
-
-		if deferred {
-			return;
-		}
 
 		match shown {
 			Some(Shown::Alert(alert)) => {
@@ -485,12 +495,7 @@ impl RootController {
 			}
 
 			super::timing::mark_for(id, "answer_menu");
-			self.drive(move |host| {
-				// この中で、SDK の受信、項目の処理、再評価、commit まで進む。
-				super::timing::mark_for(id, "answer_dialog begin");
-				host.engine.answer_dialog(id, answer);
-				super::timing::mark_for(id, "answer_dialog end");
-			});
+			self.answer_operation(id, answer);
 		}
 	}
 
@@ -509,7 +514,25 @@ impl RootController {
 			button.detach();
 		}
 
-		super::timing::mark_for(id, "finish_dialog");
-		self.drive(move |host| host.engine.answer_dialog(id, answer));
+		self.answer_operation(id, answer);
+	}
+
+	/// 答えを Engine に渡す。項目を選んだときだけ、反映と次の描画まで計測の続きにする。
+	fn answer_operation(&self, id: u32, answer: DialogAnswer) {
+		if answer.button.is_none() {
+			self.drive(move |host| host.engine.answer_dialog(id, answer));
+			return;
+		}
+
+		self.in_order(move |screen| {
+			let _scope = super::timing::cause(id);
+
+			screen.drive_now(|host| {
+				// この中で、SDK の受信、項目の処理、再評価、commit まで進む。
+				super::timing::mark("answer_dialog begin");
+				host.engine.answer_dialog(id, answer);
+				super::timing::mark("answer_dialog end");
+			});
+		});
 	}
 }

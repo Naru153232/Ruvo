@@ -4,9 +4,6 @@
 function developmentModules(modules, load, guard, addLog) {
 	const { makeRecord, evaluate } = moduleScopes(guard);
 
-	// SDK の計測の行は、開発版だけで出す。
-	globalThis.__ruvoTrace = true;
-
 	if (addLog) {
 		forwardConsole(addLog);
 	}

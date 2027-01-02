@@ -18,6 +18,7 @@ use super::SheetScreen;
 use crate::ios::controller::RootController;
 use crate::ios::dialog::is_menu;
 use crate::ios::present::holds_menu;
+use crate::ios::timing;
 use crate::ios::transition::moved;
 
 /// 背景を暗くする強さ。
@@ -187,16 +188,20 @@ impl SheetScreen {
 	}
 
 	/// シートや全画面は UIKit の標準の動きで出す。
-	pub(super) fn show_on(&self, owner: &RootController) {
+	pub(super) fn show_on(&self, owner: &RootController, retried: Option<&DynBlock<dyn Fn()>>) {
 		if let Some(cover) = self
 			.drawer()
 			.filter(|_| !UIAccessibilityIsReduceMotionEnabled())
 		{
 			cover.position(false);
-			owner.present_screen(self, false);
-			cover.slide(true, None);
+			// 出せていない間に動かすと、出し直したときに動きが見えない。
+			if owner.present_screen(self, false, retried) {
+				cover.slide(true, None);
+			} else {
+				cover.position(true);
+			}
 		} else {
-			owner.present_screen(self, true);
+			owner.present_screen(self, true, retried);
 		}
 	}
 
@@ -216,14 +221,9 @@ impl SheetScreen {
 			None => self.dismissViewControllerAnimated_completion(animated, done),
 		}
 
-		// メニューの終了と重なって UIKit が退場を始めなければ、閉じ終えた知らせでやり直す。
-		if menu
-			&& animated
-			&& self.presentingViewController().is_some()
-			&& !self.isBeingDismissed()
-			&& let Some(owner) = self.ivars().owner.load()
-		{
-			owner.defer_dismiss(self, done);
+		// 退場はやり直さない。メニューと重なって始まらない場合があるかは、記録で確かめる。
+		if menu && self.presentingViewController().is_some() && !self.isBeingDismissed() {
+			timing::mark("dismiss not started (menu)");
 		}
 	}
 

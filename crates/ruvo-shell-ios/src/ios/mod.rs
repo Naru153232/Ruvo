@@ -51,6 +51,7 @@ mod startup;
 mod text_query;
 mod text_types;
 mod text_view;
+#[cfg_attr(not(feature = "development"), path = "timing_off.rs")]
 mod timing;
 mod touch;
 mod transition;
