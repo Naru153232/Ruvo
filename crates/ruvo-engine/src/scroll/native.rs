@@ -28,7 +28,7 @@ const MAIN_AREA: f32 = 0.4;
 const SLACK: f32 = 0.5;
 
 /// RGBA8 の中身は最大 32 MiB、そのうち余白は上下合わせて最大 4 MiB とする。
-const MAX_CONTENT_PIXELS: f32 = 8.0 * 1024.0 * 1024.0;
+pub(crate) const MAX_CONTENT_PIXELS: f32 = 8.0 * 1024.0 * 1024.0;
 const MAX_MARGIN_PIXELS: f32 = 512.0 * 1024.0;
 
 /// 余白を物理画素の整数倍に揃える。すぐに描き直すほど余白が狭くなる画面では別面を使わない。

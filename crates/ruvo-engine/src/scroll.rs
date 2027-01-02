@@ -21,6 +21,7 @@ use crate::engine::Engine;
 use crate::hit::{ScrollRange, hit, scroll_range};
 
 pub use bars::Bar;
+pub(crate) use native::MAX_CONTENT_PIXELS;
 pub use native::NativePage;
 pub(crate) use options::{dismisses_keyboard, persistent_bar};
 use overscroll::Pull;
