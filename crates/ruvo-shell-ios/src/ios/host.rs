@@ -227,8 +227,8 @@ impl Host {
 		let base_ms = painted.map(super::trace::millis);
 		let moving_started = traced.map(|_| super::trace::now());
 		// 描き直す前に比べて、手前の面の画素を作り直すかを記録する。
-		let front_redraws =
-			traced.is_some() && front.is_some_and(|front| self.moving.as_ref() != Some(&front.scene));
+		let front_redraws = traced.is_some()
+			&& front.is_some_and(|front| self.moving.as_ref() != Some(&front.scene));
 		let moving = match front {
 			Some(front) => Some(Prepared::new(&mut self.renderer, &mut self.moving, front)?),
 			None => {
