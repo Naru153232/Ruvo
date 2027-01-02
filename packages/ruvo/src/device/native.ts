@@ -22,7 +22,7 @@ export type NativeModuleName =
 	| "contacts" | "calendar" | "photos" | "motion" | "liveActivities" | "purchases" | "review"
 	| "system" | "background" | "push" | "tabBar" | "toolbar" | "symbol"
 	| "webView" | "map" | "pdf" | "quickLook" | "appleSignIn"
-	| "windows" | "mac";
+	| "widgetActions" | "windows" | "mac";
 
 /** 続けて届く値。module と name で種類を見分ける。 */
 export type NativeEvent<T = unknown> = { module: NativeModuleName; name: string; data: T };
